@@ -85,7 +85,7 @@ interface PersistedViewState {
   selectedAiQueue?: unknown;
   recentFilter?: unknown;
   bookmarkFilter?: unknown;
-  folderRailCollapsed?: unknown;
+  folderListCollapsed?: unknown;
   previewPath?: unknown;
   previewHistory?: unknown;
 }
@@ -185,7 +185,7 @@ export class VaultControlCenterView extends ItemView {
   private readonly nativeMarkdownEditor: NativeMarkdownEditorSession;
   private markdownPaneMode: MarkdownPaneMode = "preview";
   private previewBrowserCollapsed = false;
-  private folderRailCollapsed = false;
+  private folderRailCollapsed = true;
   private previewRequestId = 0;
   private previewMoveFile: TFile | null = null;
   private htmlOpenRequestId = 0;
@@ -271,7 +271,6 @@ export class VaultControlCenterView extends ItemView {
     this.activePreviewFile = null;
     this.markdownPaneMode = "preview";
     this.previewBrowserCollapsed = false;
-    this.folderRailCollapsed = false;
   }
 
   getState(): Record<string, unknown> {
@@ -288,7 +287,7 @@ export class VaultControlCenterView extends ItemView {
       selectedAiQueue: this.renderState.selectedAiQueue,
       recentFilter: this.renderState.recentFilter,
       bookmarkFilter: this.renderState.bookmarkFilter,
-      folderRailCollapsed: this.folderRailCollapsed,
+      folderListCollapsed: this.folderRailCollapsed,
       previewPath: this.activePreviewFile?.path || this.pendingPreviewPath,
       previewHistory: this.previewHistory,
     };
@@ -330,8 +329,10 @@ export class VaultControlCenterView extends ItemView {
     if (typeof saved.bookmarkFilter === "string" && BOOKMARK_FILTERS.includes(saved.bookmarkFilter as BookmarkFilter)) {
       this.renderState.bookmarkFilter = saved.bookmarkFilter as BookmarkFilter;
     }
-    if (typeof saved.folderRailCollapsed === "boolean") {
-      this.folderRailCollapsed = saved.folderRailCollapsed;
+    // Older workspaces saved an implicit "open" value. Only restore an
+    // explicit preference saved by the new folder browser.
+    if (typeof saved.folderListCollapsed === "boolean") {
+      this.folderRailCollapsed = saved.folderListCollapsed;
     }
     const savedPreviewPath = typeof saved.previewPath === "string"
       ? normalizeVaultPath(saved.previewPath)
@@ -552,16 +553,7 @@ export class VaultControlCenterView extends ItemView {
     this.renderContent();
 
     if (typeof ResizeObserver !== "undefined") {
-      this.previewResizeObserver = new ResizeObserver(() => {
-        this.updatePreviewLayoutMode();
-        const folderDetail = this.route === "task-folders"
-          ? Boolean(this.renderState.selectedTaskFolderPath && !this.renderState.query.trim())
-          : this.mobileFolderDetail && (this.route === "areas" || this.route === "programs");
-        if (Platform.isMobile && folderDetail) {
-          const collapsed = this.effectiveFolderRailCollapsed();
-          if ((this.rootEl?.getAttribute("data-folder-rail-collapsed") === "true") !== collapsed) this.renderContent();
-        }
-      });
+      this.previewResizeObserver = new ResizeObserver(() => this.updatePreviewLayoutMode());
       this.previewResizeObserver.observe(this.rootEl);
     }
     if (this.activePreviewFile || this.pendingPreviewPath) {
@@ -885,14 +877,9 @@ export class VaultControlCenterView extends ItemView {
       folderRailId: this.folderRailId,
       folderRailCollapsed: this.effectiveFolderRailCollapsed(),
       setFolderRailCollapsed: (collapsed) => {
-        if (this.route === "task-folders") {
-          this.taskFoldersRailCollapsed = collapsed;
-        } else if (Platform.isMobile) {
-          this.mobileRootsOnly = false;
-          this.mobileRootsVisible = !collapsed;
-          this.mobileFolderDetail = collapsed;
-        } else this.folderRailCollapsed = collapsed;
+        this.folderRailCollapsed = collapsed;
         this.syncFolderRailAttribute();
+        void this.app.workspace.requestSaveLayout?.();
       },
       showFolderRoots: () => this.showFolderRoots(),
       clearSearch: () => {
@@ -958,7 +945,6 @@ export class VaultControlCenterView extends ItemView {
         this.renderState.query = "";
         this.htmlCatalogPage = 0;
         if (this.searchInputEl) this.searchInputEl.value = "";
-        this.taskFoldersRailCollapsed = null;
         this.renderContent();
         this.focusFolderHeading();
       },
@@ -1074,6 +1060,8 @@ export class VaultControlCenterView extends ItemView {
     void this.closePreview({ restoreFocus: false });
     const previousRoute = this.route;
     this.route = route;
+    this.mobileRootsOnly = false;
+    this.mobileFolderDetail = false;
     this.syncHtmlCatalog();
     this.syncAllFilesQuery(previousRoute);
     this.renderRouteTabs();
@@ -1116,10 +1104,8 @@ export class VaultControlCenterView extends ItemView {
     if (this.route === "task-folders") {
       this.renderState.selectedTaskFolderPath = "";
       this.renderState.selectedTaskSubfolderPath = "";
-      this.taskFoldersRailCollapsed = null;
     } else {
       this.mobileRootsOnly = true;
-      this.mobileRootsVisible = true;
       this.mobileFolderDetail = false;
     }
     this.renderState.query = "";
@@ -1152,30 +1138,25 @@ export class VaultControlCenterView extends ItemView {
     }
   }
 
-  private taskFoldersRailCollapsed: boolean | null = null;
   private mobileRootsOnly = false;
   private mobileFolderDetail = false;
-  private mobileRootsVisible: boolean | null = null;
 
   private folderBrowserWidth(): number {
     return this.contentRegionEl?.querySelector<HTMLElement>(".fjg-vcc-program-layout")?.clientWidth || this.contentRegionEl?.clientWidth || 0;
   }
 
   private effectiveFolderRailCollapsed(): boolean {
-    if (this.route === "task-folders") {
-      if (!this.renderState.selectedTaskFolderPath || this.renderState.query.trim()) return false;
-      return this.taskFoldersRailCollapsed ?? (Platform.isMobile && this.folderBrowserWidth() < 560);
+    if (this.route === "task-folders" && (!this.renderState.selectedTaskFolderPath || this.renderState.query.trim())) {
+      return false; // The Tasks picker is the only content until a root is selected.
     }
-    if (Platform.isMobile && this.mobileRootsVisible !== null) return !this.mobileRootsVisible;
-    return this.folderRailCollapsed || Boolean(Platform?.isMobile && this.mobileFolderDetail &&
-      this.contentRegionEl && this.folderBrowserWidth() < 560);
+    if (Platform.isMobile && this.mobileRootsOnly) return false; // Explicit Back to list, not a preference change.
+    return this.folderRailCollapsed;
   }
 
   private focusFolderHeading(): void {
     if (Platform?.isMobile) {
       if (this.route !== "task-folders") {
         this.mobileRootsOnly = false;
-        this.mobileRootsVisible = null;
         this.mobileFolderDetail = true;
         this.renderContent();
         const path = this.currentFolderPath();

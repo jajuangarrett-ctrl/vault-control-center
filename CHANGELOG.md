@@ -1,3 +1,7 @@
+## 0.3.40
+
+- Start with the left folder list closed in Areas, Programs, and opened Tasks folders. The Show/Hide choice stays in effect as you browse and is restored with the workspace. The Tasks folder picker and explicit Back to list remain available.
+
 ## 0.3.39
 
 - Show only the top navigation tabs in phone portrait and reclaim the bottom dock space. Keep the existing landscape dock and Home capture controls.

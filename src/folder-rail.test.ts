@@ -108,25 +108,19 @@ class AttributeHost {
 }
 
 describe("folder rail state", () => {
-  it("persists and restores the collapsed preference", async () => {
+  it("starts closed even with an older workspace default, and restores an explicit choice", async () => {
     const source = makeView();
+    expect(source.getState().folderListCollapsed).toBe(true);
+    await source.setState({ route: "areas", folderRailCollapsed: false }, {} as never);
+    expect(source.getState().folderListCollapsed).toBe(true);
 
-    await source.setState({ route: "areas", folderRailCollapsed: true }, {} as never);
-    const saved = source.getState();
+    const internals = source as unknown as FolderRailViewInternals;
+    internals.data = dashboardData({});
+    internals.renderContext().setFolderRailCollapsed(false);
+    expect(source.app.workspace.requestSaveLayout).toHaveBeenCalledOnce();
     const restored = makeView();
-    await restored.setState(saved, {} as never);
-
-    expect(saved).toMatchObject({
-      route: "areas",
-      folderRailCollapsed: true,
-    });
-    expect(restored.getState()).toMatchObject({
-      route: "areas",
-      folderRailCollapsed: true,
-    });
-
-    await restored.setState({ folderRailCollapsed: false }, {} as never);
-    expect(restored.getState().folderRailCollapsed).toBe(false);
+    await restored.setState(source.getState(), {} as never);
+    expect(restored.getState()).toMatchObject({ route: "areas", folderListCollapsed: false });
   });
 
   it("synchronizes the collapsed layout attribute through the render context", () => {
@@ -141,11 +135,11 @@ describe("folder rail state", () => {
     context.setFolderRailCollapsed(true);
 
     expect(root.getAttribute("data-folder-rail-collapsed")).toBe("true");
-    expect(view.getState().folderRailCollapsed).toBe(true);
+    expect(view.getState().folderListCollapsed).toBe(true);
 
     context.setFolderRailCollapsed(false);
     expect(root.getAttribute("data-folder-rail-collapsed")).toBeNull();
-    expect(view.getState().folderRailCollapsed).toBe(false);
+    expect(view.getState().folderListCollapsed).toBe(false);
   });
 
   it("only applies the layout attribute on Areas and Programs routes", () => {
@@ -328,6 +322,7 @@ function makeView(knownFolderPaths: ReadonlySet<string> = new Set()): VaultContr
   return new VaultControlCenterView(
     {
       app: {
+        workspace: { requestSaveLayout: vi.fn() },
         vault: {
           getAbstractFileByPath: (path: string) =>
             knownFolderPaths.has(path) ? folder : null,
@@ -430,16 +425,16 @@ describe("mobile folder detail navigation", () => {
     expect(scrollIntoView).toHaveBeenCalledWith({block:"start",behavior:"instant"});
     expect(view.rootEl.getAttribute("data-mobile-folder-detail")).toBe("true");
     expect(dispatchEvent).toHaveBeenCalledOnce();
-    expect(view.folderRailCollapsed).toBe(false); // temporary mobile drill-down is not a saved desktop preference
+    expect(view.folderRailCollapsed).toBe(true);
     view.renderContext().setFolderRailCollapsed(false);
     expect(view.rootEl.getAttribute("data-folder-rail-collapsed")).toBeNull();
     expect(view.currentFolderPath()).toBe("03 Areas/Department/Subfolder");
-    expect(view.rootEl.getAttribute("data-mobile-folder-detail")).toBeNull();
-    view.mobileFolderDetail=true;
-    view.contentRegionEl.querySelector=()=>({clientWidth:867});
+    expect(view.rootEl.getAttribute("data-mobile-folder-detail")).toBe("true");
+    view.contentRegionEl.querySelector=(selector:string)=>selector.includes("heading")?{focus}:selector.includes("program-layout")?{clientWidth:867}:{scrollIntoView};
+    view.focusFolderHeading();
     expect(view.effectiveFolderRailCollapsed()).toBe(false);
   });
-  it("keeps desktop selection focus without scrolling or hiding the roots",()=>{
+  it("keeps desktop selection focus without changing the preference",()=>{
     const view=makeView() as any;
     const focus=vi.fn();
     view.contentRegionEl={querySelector:()=>({focus})};
@@ -493,7 +488,7 @@ describe("mobile Back and tab return",()=>{
   view.contentRegionEl={clientWidth:867,querySelector:()=>null};
   view.renderContext().setFolderRailCollapsed(true);
   expect(view.effectiveFolderRailCollapsed()).toBe(true);
-  expect(view.folderRailCollapsed).toBe(false);
+  expect(view.folderRailCollapsed).toBe(true);
   view.renderContext().setFolderRailCollapsed(false);
   expect(view.effectiveFolderRailCollapsed()).toBe(false);
  });
