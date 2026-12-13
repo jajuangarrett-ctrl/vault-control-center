@@ -547,6 +547,8 @@ export class VaultControlCenterView extends ItemView {
       attr: { role: "tablist", "aria-label": "Dashboard views", id: `${this.browserRegionId}-tabs` },
     });
     this.renderRouteTabs();
+    const readingControls = this.rootEl.createDiv({ cls: "fjg-vcc-reading-controls" });
+    this.createPreviewDashboardToggle(readingControls);
     this.contentFrameEl = this.rootEl.createDiv({ cls: "fjg-vcc-content-frame" });
     this.contentRegionEl = this.contentFrameEl.createEl("main", {
       cls: "fjg-vcc-content",
@@ -1420,10 +1422,11 @@ export class VaultControlCenterView extends ItemView {
           : `${file.extension.toLocaleUpperCase() || "FILE"} preview`,
     });
     const headingId = `fjg-vcc-preview-title-${requestId}`;
+    const previewTitle = normalizeFileTitle(file.name) || file.name;
     const heading = headingGroup.createEl("h2", {
       cls: "fjg-vcc-preview-title",
-      text: normalizeFileTitle(file.name) || file.name,
-      attr: { id: headingId, tabindex: "-1" },
+      text: previewTitle,
+      attr: { id: headingId, tabindex: "-1", title: previewTitle },
     });
     pane.setAttribute("aria-labelledby", headingId);
     pane.removeAttribute("aria-label");
@@ -1472,7 +1475,6 @@ export class VaultControlCenterView extends ItemView {
       onClick: () => void this.plugin.openVaultFileInTab(file.path),
     });
     this.createPreviewBrowserToggle(actions);
-    this.createPreviewDashboardToggle(actions);
     const pathBar = pane.createDiv({ cls: "fjg-vcc-preview-pathbar" });
     pathBar.createSpan({ cls: "fjg-vcc-preview-path", text: file.path });
     pathBar.createSpan({
@@ -1546,7 +1548,7 @@ export class VaultControlCenterView extends ItemView {
 
   private createPreviewDashboardToggle(parent: HTMLElement): void {
     const button = createButton(parent, {
-      label: "Hide dashboard controls",
+      label: "Hide header & tabs",
       icon: "panel-top",
       className: "fjg-vcc-button fjg-vcc-preview-dashboard-toggle",
       onClick: () => {
@@ -1558,7 +1560,7 @@ export class VaultControlCenterView extends ItemView {
     });
     button.setAttribute("aria-controls", `${this.browserRegionId}-header ${this.browserRegionId}-tabs`);
     const syncButton = () => {
-      const label = this.previewDashboardHidden ? "Show dashboard controls" : "Hide dashboard controls";
+      const label = this.previewDashboardHidden ? "Show header & tabs" : "Hide header & tabs";
       button.setAttribute("aria-label", label);
       button.title = label;
       button.setAttribute("aria-expanded", String(!this.previewDashboardHidden));

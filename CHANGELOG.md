@@ -1,3 +1,8 @@
+## 0.3.43
+
+- Move the labeled **Hide header & tabs** / **Show header & tabs** control above the file area, out of the filename's way.
+- Keep long preview titles at two lines in split view; the full filename remains in the path bar. Checkbox saving is unchanged.
+
 ## 0.3.42
 
 - Check or uncheck standard Markdown tasks directly in the file preview. Saves only the selected checkbox in the original note. Use Edit for text and custom task statuses.

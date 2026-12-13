@@ -38,7 +38,7 @@ Additional features:
 - Compact **Back**, Markdown **Edit** / **Preview**, **Open in tab**, and **Hide files** / **Show files** controls that remain accessible when labels collapse in constrained panes
 - **Hide files** / **Show files** can still temporarily give the read-only note nearly the full dashboard width without changing the root-rail state
 - Tap standard Markdown checkboxes directly in **Preview** to save them in the original note; use **Edit** for text or custom task states.
-- The **Hide dashboard controls** top-panel button hides the header and tabs while a file is open. Tap it again to restore them, or close the preview to return to the dashboard.
+- The labeled **Hide header & tabs** button above the file area hides those controls while a file is open. Tap it again to restore them, or close the preview to return to the dashboard.
 - Full-pane Markdown layout plus responsive title/path controls so note text uses the available preview width without clipping at larger display scales
 - Markdown, text/CSV/HTML source, JSON, image, audio, video, PDF, and Canvas-summary previews; Markdown **Edit** embeds Obsidian's real `MarkdownView` and CodeMirror editor, while **Open in tab** preserves the dashboard and reuses one separate editor tab
 - Coordinated throwback dark and light themes derived from deep navy, golden yellow, orange, royal blue, and warm cream
