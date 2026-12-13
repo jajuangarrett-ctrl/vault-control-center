@@ -4,7 +4,7 @@ import {
   ReusableFileLeafController,
   type ReusableFileLeafOpenResult,
 } from "./reusable-file-leaf";
-import { hasWideTalkToVaultWorkspace, TalkToVaultHome } from "./talk-to-vault";
+import { launchTalkToVault, type TalkToVaultSelection } from "./talk-to-vault";
 import { VaultControlCenterSettingTab } from "./settings";
 import { applyDashboardTheme, clearDashboardTheme } from "./theme";
 import { DASHBOARD_VIEW_TYPE, DEFAULT_SETTINGS, type DashboardSettings } from "./types";
@@ -23,7 +23,7 @@ type CommandHost = {
     commands?: Record<string, unknown>;
   };
   plugins?: {
-    getPlugin?: (id: string) => { manifest?: { version?: string } } | null;
+    getPlugin?: (id: string) => { openVaultVoice?: (selection: TalkToVaultSelection) => void } | null;
   };
 };
 
@@ -40,7 +40,6 @@ export default class VaultControlCenterPlugin extends Plugin {
   settings: DashboardSettings = structuredClone(DEFAULT_SETTINGS);
   private refreshTimer: number | null = null;
   private reusableFileLeafController: ReusableFileLeafController | null = null;
-  private talkToVault!: TalkToVaultHome<WorkspaceLeaf>;
   private mailRelay?: ReturnType<typeof createRemoteMailRelay>;
 
   get mobileMailHostAvailable(): boolean { return Platform.isDesktopApp && Platform.isMacOS; }
@@ -95,7 +94,6 @@ export default class VaultControlCenterPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
     this.fileReview = new FileReviewStore(this.app);
-    this.talkToVault = new TalkToVaultHome(this.app.workspace);
     this.applyTheme();
 
     this.registerView(
@@ -132,8 +130,6 @@ export default class VaultControlCenterPlugin extends Plugin {
 
     this.app.workspace.onLayoutReady(() => {
       this.startMobileMailRelay();
-      this.talkToVault.rememberActiveLeaf(this.app.workspace.activeLeaf);
-      this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => this.talkToVault.rememberActiveLeaf(leaf)));
       const updateReview = (file: { path: string }, oldPath?: string) => {
         if (isRemoteMailPath(file.path) && (!oldPath || isRemoteMailPath(oldPath))) return;
         this.scheduleRefresh();
@@ -157,7 +153,6 @@ export default class VaultControlCenterPlugin extends Plugin {
   onunload(): void {
     this.mailRelay?.stop();
     if (this.refreshTimer !== null) window.clearTimeout(this.refreshTimer);
-    this.talkToVault?.dispose();
     this.reusableFileLeafController?.reset();
     this.reusableFileLeafController = null;
     clearDashboardTheme();
@@ -280,7 +275,6 @@ export default class VaultControlCenterPlugin extends Plugin {
   }
 
   async openDashboard(): Promise<void> {
-    this.talkToVault.rememberActiveLeaf(this.app.workspace.activeLeaf);
     const existing = this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE)[0];
     if (existing) {
       await this.app.workspace.revealLeaf(existing);
@@ -292,24 +286,20 @@ export default class VaultControlCenterPlugin extends Plugin {
     await this.app.workspace.revealLeaf(leaf);
   }
 
-  async openTalkToVault(origin: WorkspaceLeaf): Promise<void> {
+  openTalkToVault(origin: WorkspaceLeaf, selection: TalkToVaultSelection = { folder: "", note: "" }): void {
     const host = this.app as unknown as CommandHost;
-    const workspace = this.app.workspace;
-    const commands = host.commands;
-    const outcome = await this.talkToVault.launch(origin, {
-      wide: () => Platform.isMobile && hasWideTalkToVaultWorkspace(workspace.containerEl),
-      providerInfo: ({ pluginId, command }) => ({
-        version: host.plugins?.getPlugin?.(pluginId)?.manifest?.version,
-        registered: commands?.commands ? Object.prototype.hasOwnProperty.call(commands.commands, command) : undefined,
-      }),
-      execute: (id) => commands?.executeCommandById?.(id) ?? false,
+    const outcome = launchTalkToVault(this.app.workspace, origin, {
+      selection,
+      entryPoint: ({ pluginId }) => {
+        const provider = host.plugins?.getPlugin?.(pluginId);
+        return typeof provider?.openVaultVoice === "function" ? provider.openVaultVoice.bind(provider) : undefined;
+      },
+      execute: (id) => host.commands?.executeCommandById?.(id) ?? false,
     });
     if (outcome.outcome === "unavailable") {
       new Notice("To use Talk to Vault, enable FJG File Focus Duo or FJG Objective Manager in Community plugins.");
     } else if (outcome.outcome === "failed") {
       new Notice("Talk to Vault could not open. Try opening it directly from its provider plugin.");
-    } else if (outcome.outcome === "opened" && outcome.suggestUpdate) {
-      new Notice(`For side-by-side chat, update ${outcome.provider.name} to ${outcome.provider.wideSince} or later.`);
     }
   }
 

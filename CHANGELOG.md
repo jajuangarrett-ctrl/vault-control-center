@@ -1,3 +1,8 @@
+## 0.3.46
+
+- Handle Talk to Vault on the first mobile tap and use File Focus Duo's chat launcher directly when available. Keep Vault Control Center in view instead of switching to a previously visited note.
+- Open the same chat from a file preview without going back to Home. Existing provider controls and sessions are reused; a compact workspace still uses the provider's compact layout.
+
 ## 0.3.45
 
 - Open the chosen folder in place in narrow Programs, Areas, and Tasks panes rather than placing it below the folder picker. Back returns to the picker without changing the wide layout preference.

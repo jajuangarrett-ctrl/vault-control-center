@@ -1,3 +1,4 @@
+import { bindNavigationTap } from "./mobile-tab-tap";
 import { createControlButton } from "./dom";
 import { Menu, Notice, Platform, setIcon } from "obsidian";
 import { TASK_INBOX_PATH } from "./data";
@@ -298,7 +299,7 @@ function renderTalkToVault(parent: HTMLElement, context: DashboardRenderContext)
   createIcon(button, "audio-lines");
   button.createSpan({ text: "Talk to Vault" });
   createIcon(button, "chevron-right");
-  button.addEventListener("click", context.openTalkToVault);
+  bindNavigationTap(button, Platform.isMobile, context.openTalkToVault);
 }
 
 function renderCaptureActions(parent: HTMLElement, context: DashboardRenderContext): void {

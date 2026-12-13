@@ -550,6 +550,18 @@ export class VaultControlCenterView extends ItemView {
     });
     this.renderRouteTabs();
     const readingControls = this.rootEl.createDiv({ cls: "fjg-vcc-reading-controls" });
+    const chat = createControlButton(readingControls, {
+      cls: "fjg-vcc-preview-talk-to-vault",
+      attr: { type: "button" },
+    });
+    createIcon(chat, "audio-lines");
+    chat.createSpan({ text: "Talk to Vault" });
+    bindNavigationTap(chat, Platform.isMobile, () => {
+      const file = this.activePreviewFile;
+      const note = file && !isExcludedPath(file.path) && !isSensitivePath(file.path) ? file.path : "";
+      const folder = note && file?.parent && !file.parent.isRoot() ? file.parent.path : "";
+      this.plugin.openTalkToVault(this.leaf, { folder, note });
+    });
     this.createPreviewDashboardToggle(readingControls);
     this.contentFrameEl = this.rootEl.createDiv({ cls: "fjg-vcc-content-frame" });
     this.contentRegionEl = this.contentFrameEl.createEl("main", {
