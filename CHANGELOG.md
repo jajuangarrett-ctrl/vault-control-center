@@ -1,3 +1,8 @@
+## 0.3.42
+
+- Check or uncheck standard Markdown tasks directly in the file preview. Saves only the selected checkbox in the original note. Use Edit for text and custom task statuses.
+- Use **Hide dashboard controls** (top-panel icon) to reclaim reading space without closing the preview or changing your scroll position. The pane remembers your choice, and the dashboard remains visible when no file is open.
+
 ## 0.3.41
 
 - Show the Today & Related overview on Home when Capture & Relate 0.0.7 or newer is enabled.

@@ -1,3 +1,4 @@
+import { confirmsPreviewTask, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
 import { createControlButton, createPanel } from "./dom";
 import { mountCaptureToday } from "./capture-today";
 import { bindNavigationTap } from "./mobile-tab-tap";
@@ -88,6 +89,7 @@ interface PersistedViewState {
   bookmarkFilter?: unknown;
   folderListCollapsed?: unknown;
   previewPath?: unknown;
+  previewDashboardHidden?: unknown;
   previewHistory?: unknown;
 }
 
@@ -187,6 +189,7 @@ export class VaultControlCenterView extends ItemView {
   private readonly nativeMarkdownEditor: NativeMarkdownEditorSession;
   private markdownPaneMode: MarkdownPaneMode = "preview";
   private previewBrowserCollapsed = false;
+  private previewDashboardHidden = false;
   private folderRailCollapsed = true;
   private previewRequestId = 0;
   private previewMoveFile: TFile | null = null;
@@ -298,6 +301,7 @@ export class VaultControlCenterView extends ItemView {
       folderListCollapsed: this.folderRailCollapsed,
       previewPath: this.activePreviewFile?.path || this.pendingPreviewPath,
       previewHistory: this.previewHistory,
+      previewDashboardHidden: this.previewDashboardHidden,
     };
   }
 
@@ -341,6 +345,9 @@ export class VaultControlCenterView extends ItemView {
     // explicit preference saved by the new folder browser.
     if (typeof saved.folderListCollapsed === "boolean") {
       this.folderRailCollapsed = saved.folderListCollapsed;
+    }
+    if (typeof saved.previewDashboardHidden === "boolean") {
+      this.previewDashboardHidden = saved.previewDashboardHidden;
     }
     const savedPreviewPath = typeof saved.previewPath === "string"
       ? normalizeVaultPath(saved.previewPath)
@@ -488,11 +495,12 @@ export class VaultControlCenterView extends ItemView {
       cls: "fjg-vcc",
       attr: {
         "data-theme": this.plugin.settings.theme,
+        ...(this.previewDashboardHidden ? { "data-preview-dashboard-hidden": "true" } : {}),
         ...(this.previewBrowserCollapsed ? { "data-browser-collapsed": "true" } : {}),
       },
     });
     this.syncFolderRailAttribute();
-    const header = this.rootEl.createEl("header", { cls: "fjg-vcc-header" });
+    const header = this.rootEl.createEl("header", { cls: "fjg-vcc-header", attr: { id: `${this.browserRegionId}-header` } });
     const titleGroup = header.createDiv({ cls: "fjg-vcc-title-group" });
     titleGroup.createEl("h1", { cls: "fjg-vcc-title", text: "Vault Control Center" });
     titleGroup.createEl("p", { cls: "fjg-vcc-subtitle", text: "Live vault operations" });
@@ -536,7 +544,7 @@ export class VaultControlCenterView extends ItemView {
 
     this.routeTabsEl = this.rootEl.createDiv({
       cls: "fjg-vcc-route-tabs",
-      attr: { role: "tablist", "aria-label": "Dashboard views" },
+      attr: { role: "tablist", "aria-label": "Dashboard views", id: `${this.browserRegionId}-tabs` },
     });
     this.renderRouteTabs();
     this.contentFrameEl = this.rootEl.createDiv({ cls: "fjg-vcc-content-frame" });
@@ -1464,6 +1472,7 @@ export class VaultControlCenterView extends ItemView {
       onClick: () => void this.plugin.openVaultFileInTab(file.path),
     });
     this.createPreviewBrowserToggle(actions);
+    this.createPreviewDashboardToggle(actions);
     const pathBar = pane.createDiv({ cls: "fjg-vcc-preview-pathbar" });
     pathBar.createSpan({ cls: "fjg-vcc-preview-path", text: file.path });
     pathBar.createSpan({
@@ -1535,6 +1544,101 @@ export class VaultControlCenterView extends ItemView {
     await this.renderPreview(file, true);
   }
 
+  private createPreviewDashboardToggle(parent: HTMLElement): void {
+    const button = createButton(parent, {
+      label: "Hide dashboard controls",
+      icon: "panel-top",
+      className: "fjg-vcc-button fjg-vcc-preview-dashboard-toggle",
+      onClick: () => {
+        this.previewDashboardHidden = !this.previewDashboardHidden;
+        this.rootEl?.toggleAttribute("data-preview-dashboard-hidden", this.previewDashboardHidden);
+        syncButton();
+        void this.app.workspace.requestSaveLayout?.();
+      },
+    });
+    button.setAttribute("aria-controls", `${this.browserRegionId}-header ${this.browserRegionId}-tabs`);
+    const syncButton = () => {
+      const label = this.previewDashboardHidden ? "Show dashboard controls" : "Hide dashboard controls";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.setAttribute("aria-expanded", String(!this.previewDashboardHidden));
+      const text = button.lastElementChild;
+      if (text) text.textContent = label;
+    };
+    syncButton();
+  }
+
+  private bindPreviewTasks(
+    file: TFile, body: HTMLElement, session: Component, requestId: number, markdown: string
+  ): void {
+    const path = file.path;
+    const tasksIn = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLInputElement>(
+      "li.task-list-item > input.task-list-item-checkbox[type=checkbox]"
+    )).filter(input => !input.closest(".internal-embed, .markdown-embed, .block-language-dataview, .block-language-tasks"));
+    const values = (inputs: HTMLInputElement[]) => inputs.map(input =>
+      input.parentElement?.getAttribute("data-task") || "");
+    const boxes = tasksIn(body);
+    if (!boxes.length) return;
+    const offsets = previewTaskOffsets(markdown, this.app.metadataCache.getFileCache(file)?.listItems ?? []);
+    let snapshot = markdown;
+    let saving = false;
+
+    session.registerDomEvent(body, "click", (event: MouseEvent) => {
+      const index = boxes.indexOf(event.target as HTMLInputElement);
+      if (index < 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (saving || !this.isCurrentPreviewRequest(requestId, path)) return;
+      const box = boxes[index];
+      const before = values(boxes);
+      if (before[index] && !/^[xX]$/.test(before[index])) {
+        new Notice("Edit the note to change this custom checkbox status.");
+        return;
+      }
+      const offset = offsets[index] ?? -1;
+      const next = offsets.length === boxes.length ? togglePreviewTask(snapshot, offset) : null;
+      if (!next || (snapshot[offset] === " ") !== (before[index] === "")) {
+        new Notice("This checkbox could not be matched safely. Reopen the preview or use Edit.");
+        return;
+      }
+      saving = true;
+      box.setAttribute("aria-busy", "true");
+      void (async () => {
+        const probe = new Component();
+        probe.load();
+        try {
+          const target = body.ownerDocument.createElement("div");
+          const expected = next[offset].trim();
+          await MarkdownRenderer.render(this.app, next, target, path, probe);
+          if (!confirmsPreviewTask(before, values(tasksIn(target)), index, expected)) {
+            throw new Error("This checkbox could not be matched safely. Reopen the preview or use Edit.");
+          }
+          if (!this.isCurrentPreviewRequest(requestId, path)) return;
+          await this.app.vault.process(file, current => {
+            if (!this.isCurrentPreviewRequest(requestId, path) || file.path !== path || current !== snapshot) {
+              throw new Error("The note changed. Reopen the preview before checking it off.");
+            }
+            return next;
+          });
+          snapshot = next;
+          if (!this.isCurrentPreviewRequest(requestId, path)) return;
+          box.checked = Boolean(expected);
+          box.toggleAttribute("checked", box.checked);
+          box.parentElement?.setAttribute("data-task", expected);
+          box.parentElement?.classList.toggle("is-checked", box.checked);
+        } catch (error) {
+          if (this.isCurrentPreviewRequest(requestId, path)) {
+            new Notice(error instanceof Error ? error.message : "Could not save this checkbox.");
+          }
+        } finally {
+          probe.unload();
+          box.removeAttribute("aria-busy");
+          saving = false;
+        }
+      })();
+    }, { capture: true });
+  }
+
   private createPreviewBrowserToggle(parent: HTMLElement): void {
     const label = this.previewBrowserCollapsed ? "Show files" : "Hide files";
     let button: HTMLButtonElement;
@@ -1590,6 +1694,9 @@ export class VaultControlCenterView extends ItemView {
           else new Notice("That linked file is no longer available.");
         }, { capture: true });
         await MarkdownRenderer.render(this.app, markdown, body, file.path, session);
+        if (this.isCurrentPreviewRequest(requestId, file.path)) {
+          this.bindPreviewTasks(file, body, session, requestId, markdown);
+        }
         return;
       }
       case "text": {
