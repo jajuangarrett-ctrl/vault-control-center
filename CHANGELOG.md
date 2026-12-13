@@ -1,3 +1,7 @@
+## 0.3.47
+
+- Keep Talk to Vault usable if Obsidian cannot focus the dashboard tab during a mobile tap. The Duo provider can open against the visible workspace without switching tabs or falling through to a second provider.
+
 ## 0.3.46
 
 - Handle Talk to Vault on the first mobile tap and use File Focus Duo's chat launcher directly when available. Keep Vault Control Center in view instead of switching to a previously visited note.

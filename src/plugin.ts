@@ -290,6 +290,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     const host = this.app as unknown as CommandHost;
     const outcome = launchTalkToVault(this.app.workspace, origin, {
       selection,
+      mobile: Platform.isMobile,
       entryPoint: ({ pluginId }) => {
         const provider = host.plugins?.getPlugin?.(pluginId);
         return typeof provider?.openVaultVoice === "function" ? provider.openVaultVoice.bind(provider) : undefined;

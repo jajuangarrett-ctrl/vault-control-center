@@ -54,4 +54,14 @@ describe("Vault Control Center chat", () => {
     expect(f.launch()).toEqual({outcome:"failed"});
     expect(f.opts.execute).not.toHaveBeenCalled();
   });
+  it("opens Duo on mobile even if Obsidian refuses the no-focus active-tab request", () => {
+    const f = fixture();
+    f.workspace.activeLeaf = f.previous;
+    f.workspace.setActiveLeaf.mockImplementationOnce(() => { throw Error("native focus refused"); });
+    f.opts.entryPoint.mockReturnValueOnce(f.open);
+    expect(launchTalkToVault(f.workspace, f.home, {...f.opts, mobile:true})).toMatchObject({outcome:"opened", direct:true});
+    expect(f.open).toHaveBeenCalledExactlyOnceWith(f.opts.selection);
+    expect(f.opts.execute).not.toHaveBeenCalled();
+  });
+
 });

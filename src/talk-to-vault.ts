@@ -17,6 +17,7 @@ type LaunchOptions = {
   entryPoint(provider: Provider): EntryPoint | undefined;
   execute(id: string): boolean;
   selection: TalkToVaultSelection;
+  mobile?: boolean;
 };
 export type TalkToVaultResult =
   | { outcome: "opened"; provider: Provider; direct: boolean }
@@ -34,13 +35,20 @@ export function launchTalkToVault<L extends Leaf>(
     const candidates = PROVIDERS.map(provider => ({ provider, open: options.entryPoint(provider) }));
     // Touch activation may precede Obsidian's native click-to-focus. Select the
     // pane the user actually tapped, without focusing a note or showing a keyboard.
-    if (workspace.activeLeaf !== origin) workspace.setActiveLeaf(origin, { focus: false });
-    if (workspace.activeLeaf !== origin) return { outcome: "superseded" };
+    if (workspace.activeLeaf !== origin) {
+      try { workspace.setActiveLeaf(origin, { focus: false }); }
+      catch (error) { if (!options.mobile) throw error; }
+    }
+    const anchored = workspace.activeLeaf === origin;
+    if (!anchored && !options.mobile) return { outcome: "superseded" };
     for (const { provider, open } of candidates) {
-      if (!open) continue;
+      // Mobile Duo docks against the workspace geometry, not the active
+      // tab. The current preview context was provided explicitly by the caller.
+      if (!open || (!anchored && provider.pluginId !== "fjg-file-focus-duo")) continue;
       open(options.selection);
       return { outcome: "opened", provider, direct: true };
     }
+    if (!anchored) return { outcome: "superseded" };
     for (const provider of PROVIDERS) {
       if (options.execute(provider.command)) return { outcome: "opened", provider, direct: false };
     }
