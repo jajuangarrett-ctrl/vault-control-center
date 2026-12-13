@@ -1,3 +1,7 @@
+## 0.3.41
+
+- Show the Today & Related overview on Home when Capture & Relate 0.0.7 or newer is enabled.
+
 ## 0.3.40
 
 - Start with the left folder list closed in Areas, Programs, and opened Tasks folders. The Show/Hide choice stays in effect as you browse and is restored with the workspace. The Tasks folder picker and explicit Back to list remain available.

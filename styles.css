@@ -4308,3 +4308,5 @@ body.is-mobile .fjg-vcc[data-mobile-folder-roots="true"] .fjg-vcc-folder-rail-to
 body.is-mobile .fjg-vcc .fjg-vcc-all-files :is(.fjg-vcc-panel-header button, .fjg-vcc-folder-chip, .fjg-vcc-row) {
   min-height: 44px;
 }
+
+.fjg-vcc-capture-today { margin-block: var(--size-4-3); }

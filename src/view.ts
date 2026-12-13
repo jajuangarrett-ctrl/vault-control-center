@@ -1,4 +1,5 @@
-import { createControlButton } from "./dom";
+import { createControlButton, createPanel } from "./dom";
+import { mountCaptureToday } from "./capture-today";
 import { bindNavigationTap } from "./mobile-tab-tap";
 import { filterReviewRows, nextReviewPath } from "./file-review";
 import { isMobileHtmlPath, renderMobileHtml, usesMobileHtmlViewer, MOBILE_HTML_BUILD } from "./mobile-html";
@@ -154,6 +155,7 @@ export class VaultControlCenterView extends ItemView {
   private readonly htmlCatalogFeed: HtmlViewerCatalogFeed;
   private htmlCatalogPage = 0;
   private disposeRoute?: () => void;
+  private captureContext = "";
   private htmlThumbnailsGenerating = false;
   private fileReviewRefreshing = false;
   private reviewOrder: string[] = [];
@@ -227,8 +229,14 @@ export class VaultControlCenterView extends ItemView {
   async onOpen(): Promise<void> {
     this.contentEl.empty();
     this.contentEl.addClass("fjg-vcc-host");
+    this.captureContext = this.app.workspace.getActiveFile()?.path ?? "";
     this.renderShell();
     this.syncHtmlCatalog();
+    this.registerEvent(this.app.workspace.on("file-open", (file) => {
+      if (!file || this.captureContext === file.path) return;
+      this.captureContext = file.path;
+      if (this.route === "home" && this.data && this.contentEl.isShown()) this.renderContent();
+    }));
     const ownerDocument = this.contentEl.ownerDocument;
     this.registerDomEvent(ownerDocument, "keydown", (event: KeyboardEvent) => this.handleKeyboard(event));
     if (this.pendingPreviewPath) {
@@ -729,7 +737,24 @@ export class VaultControlCenterView extends ItemView {
       return;
     }
     this.syncFolderRailAttribute();
-    this.disposeRoute = renderRoute(this.route, region, this.renderContext());
+    const disposeRoute = renderRoute(this.route, region, this.renderContext());
+    let disposeCapture: (() => void) | undefined;
+    const routeRoot = region.firstElementChild;
+    if (this.route === "home" && routeRoot instanceof HTMLElement) {
+      const registry = (this.app as typeof this.app & { plugins?: { getPlugin?: (id: string) => unknown } }).plugins;
+      const capture = registry?.getPlugin?.("fjg-capture-relate");
+      const createHost = () => {
+        const shell = createPanel(routeRoot, "", { className: "fjg-vcc-capture-today" });
+        shell.header.remove();
+        const signals = routeRoot.querySelector(".fjg-vcc-work-grid");
+        if (signals) routeRoot.insertBefore(shell.panel, signals);
+        return shell.body;
+      };
+      // Optional bridge consumes the capture plugin's existing in-memory index.
+      // Vault Control Center never scans, classifies, or writes capture notes.
+      disposeCapture = mountCaptureToday(capture, createHost, this.captureContext, this.leaf);
+    }
+    this.disposeRoute = () => { disposeCapture?.(); disposeRoute?.(); };
     this.syncPreviewSelection();
   }
 
