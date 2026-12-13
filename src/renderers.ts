@@ -1,5 +1,5 @@
 import { createControlButton } from "./dom";
-import { Notice, Platform, setIcon } from "obsidian";
+import { Menu, Notice, Platform, setIcon } from "obsidian";
 import { TASK_INBOX_PATH } from "./data";
 import type {
   AiFolderKey,
@@ -138,8 +138,7 @@ export function renderRoute(
       renderHome(view, context);
       break;
     case "all-files":
-      renderAllFiles(view, context);
-      break;
+      return renderAllFiles(view, context);
     case "areas":
       renderAreas(view, context);
       break;
@@ -323,7 +322,7 @@ function renderCaptureActions(parent: HTMLElement, context: DashboardRenderConte
   }
 }
 
-function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): void {
+function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (() => void) | undefined {
   const snapshot = context.allFiles;
   if (!snapshot) return;
   const panel = createPanel(parent, "All Files", {
@@ -332,37 +331,60 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): v
     actionIcon: "arrow-left",
     onAction: () => context.navigate("home"),
   });
-  const toolbar = panel.body.createDiv({ cls: "fjg-vcc-folder-toolbar" });
-  if (snapshot.path) createButton(toolbar, {
-    label: "Up",
-    icon: "arrow-up",
-    ariaLabel: "Go up one folder",
-    className: "fjg-vcc-folder-up",
-    onClick: () => context.selectVaultFolder(vaultFolderParent(snapshot.path)),
-  });
-
-  const breadcrumbs = toolbar.createEl("nav", {
-    cls: "fjg-vcc-folder-breadcrumbs",
-    attr: { "aria-label": "Vault folder path" },
+  const toolbar = panel.body.createEl("nav", {
+    cls: "fjg-vcc-folder-toolbar fjg-vcc-all-files-location",
+    attr: { "aria-label": "Vault folder navigation" },
   });
   const last = snapshot.breadcrumbs[snapshot.breadcrumbs.length - 1];
-  for (const item of snapshot.breadcrumbs) {
-    if (item === last) {
-      breadcrumbs.createSpan({ cls: "fjg-vcc-folder-current", text: item.name, attr: { "aria-current": "page" } });
-    } else {
-      createButton(breadcrumbs, {
-        label: item.name,
-        className: "fjg-vcc-folder-crumb",
-        onClick: () => context.selectVaultFolder(item.path),
-      });
-      breadcrumbs.createSpan({ cls: "fjg-vcc-folder-separator", text: "/", attr: { "aria-hidden": "true" } });
-    }
+  const ancestors = snapshot.breadcrumbs.slice(0, -1).reverse();
+  let pathMenu: Menu | null = null;
+  if (ancestors.length) {
+    const up = createControlButton(toolbar, {
+      cls: "fjg-vcc-folder-up",
+      attr: { type: "button", "aria-label": "Go up one folder", title: `Up to ${ancestors[0].name}` },
+    });
+    createIcon(up, "arrow-up");
+    up.addEventListener("click", () => context.selectVaultFolder(vaultFolderParent(snapshot.path)));
   }
-  panel.body.createEl("h3", {
+  const heading = toolbar.createEl("h3", {
     cls: "fjg-vcc-folder-heading",
-    text: last.name,
     attr: { tabindex: "-1" },
   });
+  if (!ancestors.length) {
+    heading.createSpan({ cls: "fjg-vcc-all-files-folder-name", text: last.name });
+  } else {
+    const trigger = createControlButton(heading, {
+      cls: "fjg-vcc-all-files-path-toggle",
+      attr: {
+        type: "button",
+        title: snapshot.path,
+        "aria-label": `${last.name}: jump to a parent folder`,
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+      },
+    });
+    trigger.createSpan({ cls: "fjg-vcc-all-files-folder-name", text: last.name });
+    createIcon(trigger, "chevron-down");
+    trigger.addEventListener("click", () => {
+      if (pathMenu) { pathMenu.close(); return; }
+      const menu = new Menu().setUseNativeMenu(false);
+      pathMenu = menu;
+      for (const ancestor of ancestors) {
+        menu.addItem(item => item
+          .setTitle(ancestor.name)
+          .setIcon(ancestor.path ? "folder" : "home")
+          .onClick(() => context.selectVaultFolder(ancestor.path)));
+      }
+      menu.onHide(() => {
+        pathMenu = null;
+        trigger.setAttribute("aria-expanded", "false");
+        if (trigger.isConnected) trigger.focus({ preventScroll: true });
+      });
+      const rect = trigger.getBoundingClientRect();
+      trigger.setAttribute("aria-expanded", "true");
+      menu.showAtPosition({ x: rect.left, y: rect.bottom }, trigger.ownerDocument);
+    });
+  }
 
   const query = context.allFilesQuery;
   const folders = snapshot.folders.filter(({ name }) => matchesQuery(query, name));
@@ -393,6 +415,7 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): v
       "folder-search"
     );
   }
+  return () => pathMenu?.close();
 }
 
 function renderSignals(parent: HTMLElement, context: DashboardRenderContext): void {

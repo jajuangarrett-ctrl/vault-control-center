@@ -4301,8 +4301,42 @@ body.is-mobile .fjg-vcc[data-mobile-folder-roots="true"] .fjg-vcc-folder-rail-to
 }
 
 
-.fjg-vcc .fjg-vcc-all-files .fjg-vcc-folder-toolbar {
-  flex-wrap: wrap;
+.fjg-vcc .fjg-vcc-all-files-location {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 3px 10px;
+}
+.fjg-vcc .fjg-vcc-all-files-location .fjg-vcc-folder-up {
+  width: 44px;
+  min-height: 44px;
+}
+.fjg-vcc .fjg-vcc-all-files-location .fjg-vcc-folder-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  font-size: 14px;
+}
+.fjg-vcc .fjg-vcc-all-files-path-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--vcc-text);
+}
+.fjg-vcc .fjg-vcc-all-files-path-toggle:hover,
+.fjg-vcc .fjg-vcc-all-files-path-toggle[aria-expanded="true"] {
+  background: var(--vcc-surface-hover);
+}
+.fjg-vcc .fjg-vcc-all-files-folder-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 body.is-mobile .fjg-vcc .fjg-vcc-all-files :is(.fjg-vcc-panel-header button, .fjg-vcc-folder-chip, .fjg-vcc-row) {

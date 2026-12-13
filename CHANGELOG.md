@@ -1,3 +1,7 @@
+## 0.3.44
+
+- Replace the stacked **All Files** breadcrumbs and repeated folder title with one compact row. Tap the arrow to go up one level, or tap the folder name to jump to any parent, including Vault root.
+
 ## 0.3.43
 
 - Move the labeled **Hide header & tabs** / **Show header & tabs** control above the file area, out of the filename's way.
