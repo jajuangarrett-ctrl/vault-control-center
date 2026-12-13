@@ -1,3 +1,8 @@
+## 0.3.45
+
+- Open the chosen folder in place in narrow Programs, Areas, and Tasks panes rather than placing it below the folder picker. Back returns to the picker without changing the wide layout preference.
+- Show direct files first in folders with both files and subfolders. Switch to **Subfolders** from the same header; a folder with only subfolders shows them immediately.
+
 ## 0.3.44
 
 - Replace the stacked **All Files** breadcrumbs and repeated folder title with one compact row. Tap the arrow to go up one level, or tap the folder name to jump to any parent, including Vault root.

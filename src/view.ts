@@ -61,6 +61,7 @@ import {
   type BookmarkFilter,
   type DashboardRenderContext,
   type DashboardRenderState,
+  type FolderContentsTab,
   type RecentFilter,
 } from "./renderers";
 import { fetchTaskboardSnapshot, type TaskboardSnapshot } from "./taskboard";
@@ -191,6 +192,7 @@ export class VaultControlCenterView extends ItemView {
   private previewBrowserCollapsed = false;
   private previewDashboardHidden = false;
   private folderRailCollapsed = true;
+  private folderContentsChoice: { path: string; tab: FolderContentsTab } | null = null;
   private previewRequestId = 0;
   private previewMoveFile: TFile | null = null;
   private htmlOpenRequestId = 0;
@@ -917,6 +919,8 @@ export class VaultControlCenterView extends ItemView {
         void this.app.workspace.requestSaveLayout?.();
       },
       showFolderRoots: () => this.showFolderRoots(),
+      folderContentsTab: (path) => this.folderContentsChoice?.path === path ? this.folderContentsChoice.tab : "files",
+      setFolderContentsTab: (path, tab) => { this.folderContentsChoice = { path, tab }; },
       clearSearch: () => {
         this.renderState.query = "";
         this.htmlCatalogPage = 0;
@@ -937,7 +941,6 @@ export class VaultControlCenterView extends ItemView {
         if (!area) return;
         this.renderState.selectedAreaPath = area.path;
         this.renderState.selectedAreaFolderPath = area.path;
-        this.renderContent();
         this.focusFolderHeading();
       },
       selectAreaFolder: (path) => {
@@ -950,13 +953,11 @@ export class VaultControlCenterView extends ItemView {
         if (!area) return;
         this.renderState.selectedAreaPath = area.path;
         this.renderState.selectedAreaFolderPath = resolveProgramFolderPath(area, path);
-        this.renderContent();
         this.focusFolderHeading();
       },
       selectProgram: (path) => {
         this.renderState.selectedProgramPath = path;
         this.renderState.selectedProgramFolderPath = path;
-        this.renderContent();
         this.focusFolderHeading();
       },
       selectProgramFolder: (path) => {
@@ -969,7 +970,6 @@ export class VaultControlCenterView extends ItemView {
           program,
           path
         );
-        this.renderContent();
         this.focusFolderHeading();
       },
       selectTaskFolder: (path) => {
@@ -980,14 +980,12 @@ export class VaultControlCenterView extends ItemView {
         this.renderState.query = "";
         this.htmlCatalogPage = 0;
         if (this.searchInputEl) this.searchInputEl.value = "";
-        this.renderContent();
         this.focusFolderHeading();
       },
       selectTaskSubfolder: (path) => {
         const root = this.data?.taskFolders.find((folder) => folder.path === this.renderState.selectedTaskFolderPath);
         if (!root || !pathIsWithin(path, root.path)) return;
         this.renderState.selectedTaskSubfolderPath = resolveProgramFolderPath(root, path);
-        this.renderContent();
         this.focusFolderHeading();
       },
       copyFolderPath: (path) => void this.copyCurrentFolderPath(path),
@@ -1158,6 +1156,10 @@ export class VaultControlCenterView extends ItemView {
     const folderBrowserVisible = taskRoute || !searching;
     const rootsOnly = taskRoute ? searching || !this.renderState.selectedTaskFolderPath : this.mobileRootsOnly;
     const folderDetail = taskRoute ? !rootsOnly : this.mobileFolderDetail;
+    if (activeRoute && folderBrowserVisible && rootsOnly) this.rootEl?.setAttribute("data-folder-picker", "true");
+    else this.rootEl?.removeAttribute("data-folder-picker");
+    if (activeRoute && folderBrowserVisible && folderDetail) this.rootEl?.setAttribute("data-folder-drill-down", "true");
+    else this.rootEl?.removeAttribute("data-folder-drill-down");
     if (Platform.isMobile && activeRoute && folderBrowserVisible && rootsOnly) {
       this.rootEl?.setAttribute("data-mobile-folder-roots", "true");
     } else this.rootEl?.removeAttribute("data-mobile-folder-roots");
@@ -1184,29 +1186,29 @@ export class VaultControlCenterView extends ItemView {
     if (this.route === "task-folders" && (!this.renderState.selectedTaskFolderPath || this.renderState.query.trim())) {
       return false; // The Tasks picker is the only content until a root is selected.
     }
-    if (Platform.isMobile && this.mobileRootsOnly) return false; // Explicit Back to list, not a preference change.
+    if (this.mobileRootsOnly) return false; // Explicit Back to list, not a preference change.
     return this.folderRailCollapsed;
   }
 
   private focusFolderHeading(): void {
-    if (Platform?.isMobile) {
-      if (this.route !== "task-folders") {
-        this.mobileRootsOnly = false;
-        this.mobileFolderDetail = true;
-        this.renderContent();
-        const path = this.currentFolderPath();
-        if (path) window.dispatchEvent(new CustomEvent("fjg-vcc-folder-context", { detail: { path } }));
-      }
+    this.folderContentsChoice = null;
+    if (this.route !== "task-folders") {
+      this.mobileRootsOnly = false;
+      this.mobileFolderDetail = true;
     }
+    this.renderContent();
+    if (Platform.isMobile && this.route !== "task-folders") {
+      const path = this.currentFolderPath();
+      if (path) window.dispatchEvent(new CustomEvent("fjg-vcc-folder-context", { detail: { path } }));
+    }
+    const route = this.route;
     window.setTimeout(() => {
+      if (route !== this.route) return;
       const heading = this.contentRegionEl?.querySelector<HTMLElement>(".fjg-vcc-folder-heading");
       heading?.focus({ preventScroll: true });
-      if (Platform?.isMobile) {
-        // Keep the folder controls and opened contents in view, rather than below the roots list.
-        const target = this.contentRegionEl?.querySelector<HTMLElement>(
-          this.folderBrowserWidth() < 560 ? ".fjg-vcc-folder-rail" : ".fjg-vcc-folder-toolbar"
-        );
-        target?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
+      if (Platform.isMobile || this.folderBrowserWidth() < 560) {
+        this.contentRegionEl?.querySelector<HTMLElement>(".fjg-vcc-folder-toolbar")
+          ?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
       }
     }, 0);
   }

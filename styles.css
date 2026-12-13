@@ -1826,7 +1826,7 @@ a.fjg-vcc-row {
   overflow-wrap: anywhere;
 }
 
-.fjg-vcc-program-browser > .fjg-vcc-section-label {
+.fjg-vcc-folder-contents > .fjg-vcc-section-label {
   padding: 8px 12px 0;
 }
 
@@ -1887,7 +1887,7 @@ a.fjg-vcc-row {
   font-size: 10px;
 }
 
-.fjg-vcc-program-browser > .fjg-vcc-files-label {
+.fjg-vcc-folder-contents > .fjg-vcc-files-label {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--vcc-border);
 }
@@ -4406,4 +4406,42 @@ body.is-mobile .fjg-vcc .fjg-vcc-all-files :is(.fjg-vcc-panel-header button, .fj
     grid-column: 1 / -1;
     flex-wrap: wrap;
   }
+}
+
+/* A narrow folder browser is a picker or a detail view, not two stacked lists. */
+.fjg-vcc .fjg-vcc-narrow-folder-back {
+  display: none;
+}
+@container fjg-vcc-route (max-width: 559px) {
+  .fjg-vcc[data-folder-drill-down="true"] .fjg-vcc-program-layout > .fjg-vcc-folder-rail,
+  .fjg-vcc[data-folder-picker="true"] .fjg-vcc-program-layout > .fjg-vcc-panel:not(.fjg-vcc-folder-rail) {
+    display: none;
+  }
+  .fjg-vcc .fjg-vcc-narrow-folder-back {
+    display: inline-flex;
+  }
+}
+.fjg-vcc-folder-content-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 10px 4px;
+  border-bottom: 1px solid var(--vcc-border);
+}
+.fjg-vcc .fjg-vcc-folder-content-option {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--vcc-border);
+  border-radius: var(--vcc-radius-sm);
+  background: var(--vcc-surface);
+  color: var(--vcc-text);
+  box-shadow: none;
+}
+.fjg-vcc .fjg-vcc-folder-content-option[aria-pressed="true"] {
+  border-color: var(--vcc-blue);
+  background: var(--vcc-surface-hover);
+  font-weight: 700;
+}
+body.is-mobile .fjg-vcc .fjg-vcc-folder-content-option {
+  min-height: 44px;
 }

@@ -45,6 +45,7 @@ import { vaultFolderParent, type VaultFolderListing } from "./vault-browser";
 
 export type RecentFilter = "all" | DashboardFileCategory;
 export type BookmarkFilter = "all" | DashboardBookmark["type"];
+export type FolderContentsTab = "files" | "folders";
 
 export interface DashboardRenderState {
   query: string;
@@ -81,6 +82,8 @@ export interface DashboardRenderContext {
   folderRailCollapsed: boolean;
   setFolderRailCollapsed: (collapsed: boolean) => void;
   showFolderRoots: () => void;
+  folderContentsTab: (path: string) => FolderContentsTab;
+  setFolderContentsTab: (path: string, tab: FolderContentsTab) => void;
   clearSearch: () => void;
   navigate: (route: DashboardRoute) => void;
   openFile: (path: string) => void;
@@ -724,11 +727,11 @@ function renderFolderCollection(
 
   const browser = detail.body.createDiv({ cls: "fjg-vcc-program-browser" });
   const toolbar = browser.createDiv({ cls: "fjg-vcc-folder-toolbar" });
-  if (options.showRootPaths || Platform.isMobile || folderView.parentPath) {
+  {
     createButton(toolbar, {
       label: folderView.parentPath ? (Platform.isMobile ? "Back" : "Up") : `Back to ${options.title}`,
       icon: Platform.isMobile ? "arrow-left" : "arrow-up",
-      className: "fjg-vcc-folder-up",
+      className: `fjg-vcc-folder-up${!options.showRootPaths && !Platform.isMobile && !folderView.parentPath ? " fjg-vcc-narrow-folder-back" : ""}`,
       ariaLabel: folderView.parentPath ? (Platform.isMobile ? `Go back from ${folderView.name}` : `Go up from ${folderView.name}`) : `Back to ${options.title} list`,
       onClick: () => folderView.parentPath ? options.selectFolder(folderView.parentPath) : context.showFolderRoots(),
     });
@@ -782,44 +785,65 @@ function renderFolderCollection(
     fileMatches(file, context.state.query)
   );
 
-  if (visibleFolders.length) {
-    browser.createDiv({ cls: "fjg-vcc-section-label", text: "Folders" });
-    const folderList = browser.createDiv({
-      cls: "fjg-vcc-folder-list",
-      attr: { "aria-label": `Folders in ${folderView.name}` },
-    });
-    for (const folder of visibleFolders) {
-      const button = createControlButton(folderList, {
-        cls: "fjg-vcc-folder-chip",
-        attr: {
-          type: "button",
-          "aria-label": `Open folder ${folder.name}, ${folder.count} file${folder.count === 1 ? "" : "s"}`,
-        },
+  const mixed = visibleFolders.length > 0 && visibleFiles.length > 0;
+  const chooser = mixed ? browser.createDiv({
+    cls: "fjg-vcc-folder-content-switch",
+    attr: { role: "group", "aria-label": "Folder contents" },
+  }) : null;
+  const contents = browser.createDiv({ cls: "fjg-vcc-folder-contents" });
+  const renderContents = (tab: FolderContentsTab) => {
+    contents.empty();
+    if (tab === "files") {
+      if (!mixed) contents.createDiv({ cls: "fjg-vcc-section-label fjg-vcc-files-label", text: "Files in this folder" });
+      renderFileList(contents, visibleFiles, context);
+    } else {
+      if (!mixed) contents.createDiv({ cls: "fjg-vcc-section-label", text: "Folders" });
+      const folderList = contents.createDiv({
+        cls: "fjg-vcc-folder-list",
+        attr: { "aria-label": `Folders in ${folderView.name}` },
       });
-      createIcon(button, "folder-closed");
-      button.createSpan({ cls: "fjg-vcc-folder-name", text: folder.name });
-      button.createSpan({ cls: "fjg-vcc-folder-count", text: String(folder.count) });
-      button.addEventListener("click", () => options.selectFolder(folder.path));
+      for (const folder of visibleFolders) {
+        const button = createControlButton(folderList, {
+          cls: "fjg-vcc-folder-chip",
+          attr: {
+            type: "button",
+            "aria-label": `Open folder ${folder.name}, ${folder.count} file${folder.count === 1 ? "" : "s"}`,
+          },
+        });
+        createIcon(button, "folder-closed");
+        button.createSpan({ cls: "fjg-vcc-folder-name", text: folder.name });
+        button.createSpan({ cls: "fjg-vcc-folder-count", text: String(folder.count) });
+        button.addEventListener("click", () => options.selectFolder(folder.path));
+      }
     }
-  }
-
-  if (visibleFiles.length) {
-    browser.createDiv({ cls: "fjg-vcc-section-label fjg-vcc-files-label", text: "Files in this folder" });
-    renderFileList(browser, visibleFiles, context);
-  } else if (!visibleFolders.length) {
+  };
+  if (chooser) {
+    const buttons = new Map<FolderContentsTab, HTMLButtonElement>();
+    const activate = (tab: FolderContentsTab) => {
+      for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === tab));
+      renderContents(tab);
+    };
+    for (const [tab, count] of [["files", visibleFiles.length], ["folders", visibleFolders.length]] as const) {
+      const label = tab === "files" ? "Files" : "Subfolders";
+      buttons.set(tab, createButton(chooser, {
+        label: `${label} · ${count}`,
+        className: "fjg-vcc-folder-content-option",
+        onClick: () => {
+          context.setFolderContentsTab(folderView.path, tab);
+          activate(tab);
+        },
+      }));
+    }
+    activate(context.folderContentsTab(folderView.path));
+  } else if (visibleFiles.length || visibleFolders.length) {
+    renderContents(visibleFiles.length ? "files" : "folders");
+  } else {
     createEmptyState(
-      browser,
+      contents,
       context.state.query ? "No items match" : "This folder is empty",
-      context.state.query
-        ? "Clear search or go up to another folder."
-        : "Go up to choose another folder.",
+      context.state.query ? "Clear search or go up to another folder." : "Go up to choose another folder.",
       "folder-search"
     );
-  } else {
-    browser.createEl("p", {
-      cls: "fjg-vcc-program-folder-note",
-      text: "Choose a folder to keep drilling down.",
-    });
   }
 }
 

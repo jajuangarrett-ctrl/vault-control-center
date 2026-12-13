@@ -40,6 +40,7 @@ Additional features:
 - Tap standard Markdown checkboxes directly in **Preview** to save them in the original note; use **Edit** for text or custom task states.
 - The labeled **Hide header & tabs** button above the file area hides those controls while a file is open. Tap it again to restore them, or close the preview to return to the dashboard.
 - In **All Files**, the compact location row shows the current folder. Use the up arrow for one level or tap the folder name to jump to an ancestor.
+- In narrow **Programs**, **Areas**, and **Tasks** panes, selecting a folder replaces the picker. **Files** opens first when both files and subfolders exist; choose **Subfolders** to drill deeper or **Back** to return.
 - Full-pane Markdown layout plus responsive title/path controls so note text uses the available preview width without clipping at larger display scales
 - Markdown, text/CSV/HTML source, JSON, image, audio, video, PDF, and Canvas-summary previews; Markdown **Edit** embeds Obsidian's real `MarkdownView` and CodeMirror editor, while **Open in tab** preserves the dashboard and reuses one separate editor tab
 - Coordinated throwback dark and light themes derived from deep navy, golden yellow, orange, royal blue, and warm cream

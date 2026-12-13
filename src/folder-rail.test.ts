@@ -424,6 +424,7 @@ describe("mobile folder detail navigation", () => {
     expect(view.rootEl.getAttribute("data-folder-rail-collapsed")).toBe("true");
     expect(scrollIntoView).toHaveBeenCalledWith({block:"start",behavior:"instant"});
     expect(view.rootEl.getAttribute("data-mobile-folder-detail")).toBe("true");
+    expect(view.rootEl.getAttribute("data-folder-drill-down")).toBe("true");
     expect(dispatchEvent).toHaveBeenCalledOnce();
     expect(view.folderRailCollapsed).toBe(true);
     view.renderContext().setFolderRailCollapsed(false);
@@ -437,13 +438,14 @@ describe("mobile folder detail navigation", () => {
   it("keeps desktop selection focus without changing the preference",()=>{
     const view=makeView() as any;
     const focus=vi.fn();
-    view.contentRegionEl={querySelector:()=>({focus})};
+    view.contentRegionEl={clientWidth:867,querySelector:()=>({focus})};
     view.renderContent=vi.fn();
     vi.stubGlobal("window",{setTimeout:(fn:()=>void)=>fn()});
     view.focusFolderHeading();
     expect(focus).toHaveBeenCalledWith({preventScroll:true});
-    expect(view.renderContent).not.toHaveBeenCalled();
-    expect(view.mobileFolderDetail).toBe(false);
+    expect(view.renderContent).toHaveBeenCalledOnce();
+    expect(view.mobileFolderDetail).toBe(true);
+    expect(view.effectiveFolderRailCollapsed()).toBe(true);
   });
 });
 
