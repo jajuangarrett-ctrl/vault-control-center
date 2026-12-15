@@ -45,6 +45,13 @@ export class VaultControlCenterSettingTab extends PluginSettingTab {
         })
       );
 
+    new Setting(containerEl)
+      .setName("Glass Home cards")
+      .setDesc("Use soft gradients and rounded surfaces on Home. File previews and other Obsidian views stay unchanged.")
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.glassHomeCards).onChange((enabled) => this.plugin.setGlassHomeCards(enabled))
+      );
+
     if (this.plugin.mobileMailHostAvailable) {
       new Setting(containerEl)
         .setName("Mobile Mail Cache Sync")

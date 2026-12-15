@@ -107,6 +107,7 @@ export interface DashboardRenderContext {
   resetTemplate: (id: ClipboardTemplateId) => void;
   setTheme: (theme: DashboardTheme) => void;
   setShellTheme: (enabled: boolean) => void;
+  setGlassHomeCards: (enabled: boolean) => void;
   openNativeSettings: () => void;
 }
 
@@ -255,6 +256,7 @@ export function renderFileReview(parent: HTMLElement, context: DashboardRenderCo
 }
 
 function renderHome(parent: HTMLElement, context: DashboardRenderContext): void {
+  parent.toggleAttribute("data-glass-cards", context.settings.glassHomeCards);
   renderTalkToVault(parent, context);
   renderCaptureActions(parent, context);
   renderSignals(parent, context);
@@ -1068,6 +1070,14 @@ function renderSettings(parent: HTMLElement, context: DashboardRenderContext): v
     button.createSpan({ text: theme === "dark" ? "Throwback dark" : "Throwback light" });
     button.addEventListener("click", () => context.setTheme(theme));
   }
+  const glassLabel = appearance.createEl("label", { cls: "fjg-vcc-toggle-row" });
+  const glassToggle = glassLabel.createEl("input", {
+    attr: { type: "checkbox", "data-glass-home-cards-toggle": "" },
+  });
+  glassToggle.checked = context.settings.glassHomeCards;
+  glassLabel.createSpan({ text: "Glass Home cards" });
+  glassToggle.addEventListener("change", () => context.setGlassHomeCards(glassToggle.checked));
+
   const shellLabel = appearance.createEl("label", { cls: "fjg-vcc-toggle-row" });
   const shellToggle = shellLabel.createEl("input", { attr: { type: "checkbox" } });
   shellToggle.checked = context.settings.applyShellTheme;

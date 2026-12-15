@@ -1018,6 +1018,7 @@ export class VaultControlCenterView extends ItemView {
       resetTemplate: (id) => void this.resetTemplate(id),
       setTheme: (theme) => void this.setTheme(theme),
       setShellTheme: (enabled) => void this.setShellTheme(enabled),
+      setGlassHomeCards: (enabled) => void this.plugin.setGlassHomeCards(enabled),
       openNativeSettings: () => this.openNativeSettings(),
     };
   }
@@ -2126,6 +2127,14 @@ export class VaultControlCenterView extends ItemView {
     await this.plugin.saveSettings();
     this.plugin.applyTheme();
     this.renderShell();
+  }
+
+  syncHomeCardStyle(): void {
+    const enabled = this.plugin.settings.glassHomeCards;
+    this.rootEl?.querySelector('.fjg-vcc-route-view[data-route="home"]')
+      ?.toggleAttribute("data-glass-cards", enabled);
+    const toggle = this.rootEl?.querySelector<HTMLInputElement>("[data-glass-home-cards-toggle]");
+    if (toggle) toggle.checked = enabled;
   }
 
   private async setShellTheme(enabled: boolean): Promise<void> {

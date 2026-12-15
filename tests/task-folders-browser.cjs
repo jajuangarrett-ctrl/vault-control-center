@@ -55,8 +55,8 @@ export class SecretComponent {}
 export class Setting {}
 export class Plugin {
   constructor(app) {this.app=app;}
-  async loadData() { return {}; }
-  async saveData() {}
+  async loadData() { return JSON.parse(sessionStorage.getItem("fixture-settings") || "{}"); }
+  async saveData(value) { sessionStorage.setItem("fixture-settings", JSON.stringify(value)); }
   registerView() {}
   addRibbonIcon() {}
   addCommand() {}
@@ -308,6 +308,64 @@ async function main() {
       assert.equal(await capture.getByRole("button",{name:"Capture Program update"}).count(),0);
       assert.equal(await tabs.getByRole("tab",{name:"All Files"}).count(),0);
       if (process.env.VCC_FIXTURE_OUTPUT_DIR) await page.screenshot({path:`${process.env.VCC_FIXTURE_OUTPUT_DIR}/all-files-home-${width}.png`});
+      if (process.env.VCC_GLASS_ONLY) {
+        const homeTab=tabs.getByRole("tab",{name:"Home",exact:true});
+        const settingsTab=tabs.getByRole("tab",{name:"Settings",exact:true});
+        const areasTab=tabs.getByRole("tab",{name:"Areas",exact:true});
+        const homeRoute=page.locator('.fjg-vcc-route-view[data-route="home"]');
+        const card=capture.getByRole("button",{name:"All Files",exact:true});
+        const toggle=page.getByRole("checkbox",{name:"Glass Home cards",exact:true});
+        const style=()=>card.evaluate(el=>{
+          const cs=getComputedStyle(el);
+          return {radius:cs.borderRadius,background:cs.backgroundImage,color:cs.color,height:el.getBoundingClientRect().height};
+        });
+        const classic=await style();
+        assert.equal(await homeRoute.getAttribute("data-glass-cards"),null);
+        await activate(settingsTab);
+        assert.equal(await toggle.isChecked(),false);
+        await activate(toggle);
+        assert.equal(await toggle.isChecked(),true);
+        await activate(homeTab);
+        assert.equal(await homeRoute.getAttribute("data-glass-cards"),"");
+        const glass=await style();
+        assert.equal(glass.radius,"14px");
+        assert.match(glass.background,/linear-gradient/);
+        assert.equal(glass.height,classic.height,"glass does not increase card height");
+        assert.equal(glass.color,classic.color,"text palette stays intact");
+        if(mobile) assert.ok(glass.height>=44);
+        await activate(card);
+        assert.ok(await page.locator(".fjg-vcc-all-files").isVisible(),"styled card still opens All Files");
+        assert.equal(await page.locator("[data-glass-cards]").count(),0,"other routes stay unstyled");
+        await activate(page.getByRole("button",{name:"Back to Home",exact:true}));
+        if (process.env.VCC_FIXTURE_OUTPUT_DIR && width===867) {
+          await page.screenshot({path:`${process.env.VCC_FIXTURE_OUTPUT_DIR}/home-glass-dark.png`});
+        }
+        await activate(settingsTab);
+        await activate(page.getByRole("button",{name:"Throwback light",exact:true}));
+        await activate(homeTab);
+        const light=await style();
+        assert.equal(light.radius,"14px");
+        assert.notEqual(light.background,glass.background);
+        if (process.env.VCC_FIXTURE_OUTPUT_DIR && width===867) {
+          await page.screenshot({path:`${process.env.VCC_FIXTURE_OUTPUT_DIR}/home-glass-light.png`});
+        }
+        await activate(areasTab);
+        assert.equal(await page.locator("[data-glass-cards]").count(),0);
+        await page.reload();
+        await page.addStyleTag({content:readFileSync("styles.css","utf8")});
+        await page.addScriptTag({content:bundle});
+        await page.waitForFunction(()=>Boolean(window.fixture));
+        assert.equal(await homeRoute.getAttribute("data-glass-cards"),"","style survives reload");
+        await activate(settingsTab);
+        assert.equal(await toggle.isChecked(),true);
+        await activate(toggle);
+        await activate(homeTab);
+        assert.equal(await homeRoute.getAttribute("data-glass-cards"),null,"toggle off restores original look");
+        assert.deepEqual(errors,[]);
+        console.log(`Glass Home cards passed at ${width}px (${mobile ? "touch" : "desktop"})`);
+        await page.close();
+        continue;
+      }
       const voice=page.getByRole("button",{name:"Talk to Vault",exact:true});
       const voiceBox=await voice.boundingBox();
       assert.ok(voiceBox && voiceBox.height>=44 && voiceBox.x>=0 && voiceBox.x+voiceBox.width<=width, "Voice entry stays reachable within the viewport");

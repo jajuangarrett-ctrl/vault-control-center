@@ -25,6 +25,7 @@ export interface DashboardSettings {
   schemaVersion: number;
   theme: DashboardTheme;
   applyShellTheme: boolean;
+  glassHomeCards: boolean;
   areasFolder: string;
   programsFolder: string;
   contactListPath: string;
@@ -76,6 +77,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   schemaVersion: 7,
   theme: "dark",
   applyShellTheme: true,
+  glassHomeCards: false,
   areasFolder: "03 Areas",
   programsFolder: "Programs",
   contactListPath: "People/Contacts.md",

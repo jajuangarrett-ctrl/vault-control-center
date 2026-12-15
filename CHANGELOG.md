@@ -1,3 +1,7 @@
+## 0.3.49
+
+- Add optional **Glass Home cards** in Settings → Appearance. Soft static gradients, rounded borders, and subtle depth restyle the existing Home cards in dark and light modes without changing their spacing. File previews, other routes, and Obsidian chrome are unchanged.
+
 ## 0.3.48
 
 - Use one slim file preview toolbar on mobile, including unfolded Duo layouts, with 44 px action targets. Tap the filename to reveal its path and size; tap again to return to reading. Desktop controls and document formatting are unchanged.

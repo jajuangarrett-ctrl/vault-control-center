@@ -4553,3 +4553,51 @@ body.is-mobile .fjg-vcc .fjg-vcc-preview-pathbar[data-file-details-open] {
     justify-content: flex-start;
   }
 }
+
+/* Optional Home-only glass look. Static layers avoid blur and motion and keep
+   the existing grid, padding, hit targets, document preview, and shell intact. */
+.fjg-vcc [data-route="home"][data-glass-cards] {
+  --vcc-home-glass: linear-gradient(142deg, #243565 0%, #1a2854 48%, #151d45 100%);
+  --vcc-home-glass-hero: radial-gradient(ellipse at top right, #354478 0%, transparent 56%), var(--vcc-home-glass);
+  --vcc-home-glass-hover: linear-gradient(142deg, #32457b, #1d2e5b 65%);
+  --vcc-home-glass-line: #53679b;
+  --vcc-home-glass-rim: rgb(232 238 255 / 0.16);
+  --vcc-home-glass-depth: rgb(4 11 36 / 0.24);
+}
+
+.fjg-vcc[data-theme="light"] [data-route="home"][data-glass-cards] {
+  --vcc-home-glass: linear-gradient(142deg, #fff 0%, #edf2ff 55%, #eeeafb 100%);
+  --vcc-home-glass-hero: radial-gradient(ellipse at top right, #dfdcfc 0%, transparent 56%), var(--vcc-home-glass);
+  --vcc-home-glass-hover: linear-gradient(142deg, #f9fbff, #e3eaff 65%);
+  --vcc-home-glass-line: #acb9dc;
+  --vcc-home-glass-rim: rgb(255 255 255 / 0.9);
+  --vcc-home-glass-depth: rgb(39 54 108 / 0.12);
+}
+
+.fjg-vcc [data-route="home"][data-glass-cards] :is(
+  .fjg-vcc-capture-action, .fjg-vcc-talk-to-vault, .fjg-vcc-panel, .fjg-vcc-signal-strip
+) {
+  border-color: var(--vcc-home-glass-line);
+  border-radius: 14px;
+  background: var(--vcc-home-glass);
+  box-shadow: inset 0 1px 0 var(--vcc-home-glass-rim), 0 3px 10px var(--vcc-home-glass-depth);
+}
+
+.fjg-vcc [data-route="home"][data-glass-cards] :is(.fjg-vcc-talk-to-vault, .fjg-vcc-current-work) {
+  background: var(--vcc-home-glass-hero);
+}
+
+.fjg-vcc [data-route="home"][data-glass-cards] :is(.fjg-vcc-talk-to-vault, .fjg-vcc-capture-action):hover {
+  background: var(--vcc-home-glass-hover);
+}
+
+.fjg-vcc [data-route="home"][data-glass-cards] :is(.fjg-vcc-talk-to-vault, .fjg-vcc-capture-action):focus-visible {
+  outline: 2px solid var(--vcc-blue);
+  outline-offset: 1px;
+}
+
+@media (forced-colors: active) {
+  .fjg-vcc [data-route="home"][data-glass-cards] :is(.fjg-vcc-talk-to-vault, .fjg-vcc-capture-action):focus-visible {
+    outline-color: Highlight;
+  }
+}

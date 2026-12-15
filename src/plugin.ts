@@ -172,6 +172,7 @@ export default class VaultControlCenterPlugin extends Plugin {
       schemaVersion: DEFAULT_SETTINGS.schemaVersion,
       theme: saved.theme === "light" ? "light" : "dark",
       applyShellTheme: booleanSetting(saved.applyShellTheme, DEFAULT_SETTINGS.applyShellTheme),
+      glassHomeCards: booleanSetting(saved.glassHomeCards, DEFAULT_SETTINGS.glassHomeCards),
       areasFolder: stringSetting(saved.areasFolder, DEFAULT_SETTINGS.areasFolder),
       programsFolder: stringSetting(saved.programsFolder, DEFAULT_SETTINGS.programsFolder),
       contactListPath: stringSetting(saved.contactListPath, DEFAULT_SETTINGS.contactListPath),
@@ -244,6 +245,14 @@ export default class VaultControlCenterPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+  }
+
+  async setGlassHomeCards(enabled: boolean): Promise<void> {
+    this.settings.glassHomeCards = enabled;
+    for (const leaf of this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE)) {
+      if (leaf.view instanceof VaultControlCenterView) leaf.view.syncHomeCardStyle();
+    }
+    await this.saveSettings();
   }
 
   async onExternalSettingsChange(): Promise<void> {
