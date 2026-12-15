@@ -9,6 +9,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-cor
 
 const obsidianMock = `
 export class App {}
+export class Menu {}
+
 export class WorkspaceLeaf {}
 export class Component {
   unload() {}
@@ -135,6 +137,7 @@ for(const path of ['00 Inbox','01 Daily Notes','03 Areas','Artifacts','Artifacts
 file('Root note.md');
 file('api_keys.txt');
 file('Artifacts/Project 2/Report.txt');
+file('Artifacts/Project 2/Schedule and Office Adjustments for the Student Support Services Weekly Workshop.md');
 file('Artifacts/Project 2/Attachment.zip');
 file('Artifacts/.private/Hidden.txt');
 const handlers=new Map();
@@ -309,6 +312,7 @@ async function main() {
       const voiceBox=await voice.boundingBox();
       assert.ok(voiceBox && voiceBox.height>=44 && voiceBox.x>=0 && voiceBox.x+voiceBox.width<=width, "Voice entry stays reachable within the viewport");
       assert.equal(await voice.evaluate(button=>getComputedStyle(button).borderTopWidth),"1px");
+      if (!process.env.VCC_PREVIEW_ONLY) {
       const duo="fjg-file-focus-duo:talk-to-vault";
       const objectives="fjg-task-manager:talk-to-dashboard";
       assert.deepEqual(await page.evaluate(()=>fixture.voiceResult()),{calls:[],notices:[]});
@@ -398,6 +402,7 @@ async function main() {
         }
         await page.evaluate(()=>fixture.returnHome());
       }
+      }
       const globalSearch=page.getByRole("searchbox",{name:"Search the current dashboard tab"});
       await globalSearch.fill("old home search");
       await activate(capture.getByRole("button",{name:"All Files",exact:true}));
@@ -431,11 +436,55 @@ async function main() {
       if (mobile) assert.ok((await report.boundingBox()).height>=44);
       await activate(report);
       await page.getByText("Fixture preview of Report",{exact:true}).waitFor();
+      const details=page.getByRole("button",{name:"Report, file details",exact:true});
+      const pathbar=page.locator(".fjg-vcc-preview-pathbar");
+      const previewHeader=page.locator(".fjg-vcc-preview-header");
+      if (mobile) {
+        const close=page.getByRole("button",{name:"Close preview and return to the dashboard"});
+        if (width > 759) {
+          await activate(page.getByRole("button",{name:"Hide files while previewing this file"}));
+          assert.equal(await page.getByRole("button",{name:"Show files while previewing this file"}).count(),1);
+        }
+        assert.ok((await previewHeader.boundingBox()).height <= 50,"mobile preview toolbar fits on one row");
+        assert.ok((await close.boundingBox()).height >= 44,"Back keeps its touch target");
+        assert.equal(await pathbar.isVisible(),false);
+        await activate(details);
+        assert.equal(await details.getAttribute("aria-expanded"),"true");
+        assert.ok(await pathbar.getByText("Artifacts/Project 2/Report.txt",{exact:true}).isVisible());
+        await activate(details);
+        assert.equal(await details.getAttribute("aria-expanded"),"false");
+        assert.equal(await pathbar.isVisible(),false);
+      } else {
+        assert.equal(await details.isVisible(),false);
+        assert.ok(await pathbar.isVisible(),"desktop still shows the path");
+      }
       await activate(page.getByRole("button",{name:"Close preview and return to the dashboard"}));
       await activate(allFiles.getByRole("button",{name:"Preview Attachment, in Artifacts/Project 2/Attachment.zip",exact:true}));
       await page.getByText("Native preview required",{exact:true}).waitFor();
       await page.getByRole("button",{name:"Open in tab",exact:true}).waitFor();
       await activate(page.getByRole("button",{name:"Close preview and return to the dashboard"}));
+      if (process.env.VCC_PREVIEW_ONLY) {
+        const longTitle="Schedule and Office Adjustments for the Student Support Services Weekly Workshop";
+        await activate(allFiles.getByRole("button",{name:`Preview ${longTitle}, in Artifacts/Project 2/${longTitle}.md`,exact:true}));
+        await page.getByText(`Fixture preview of ${longTitle}`,{exact:true}).waitFor();
+        if (mobile) {
+          const box=await previewHeader.boundingBox();
+          assert.ok(box && box.height<=50,"a long Markdown title still leaves room for the file");
+          const actions=previewHeader.locator("button:visible");
+          for (const btn of await actions.all()) {
+            const b=await btn.boundingBox();
+            assert.ok(b && b.height>=44 && b.x>=box.x && b.x+b.width<=box.x+box.width+1);
+          }
+          await activate(page.getByRole("button",{name:"Hide header & tabs",exact:true}));
+          assert.ok(await page.getByRole("button",{name:"Show header & tabs",exact:true}).isVisible());
+          assert.ok(await page.getByText(`Fixture preview of ${longTitle}`,{exact:true}).isVisible());
+        }
+        await activate(page.getByRole("button",{name:"Close preview and return to the dashboard"}));
+        assert.deepEqual(errors, []);
+        console.log(`File preview passed at ${width}px (${mobile ? "touch" : "desktop"})`);
+        await page.close();
+        continue;
+      }
       await activate(allFiles.getByRole("button",{name:"Vault root",exact:true}));
       assert.equal(await allHeading.textContent(),"Vault root");
       await page.evaluate(()=>window.fixture.setAllFilesFolder("Artifacts/Removed/Child"));

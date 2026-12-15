@@ -4450,3 +4450,106 @@ body.is-mobile .fjg-vcc :is(.fjg-vcc-talk-to-vault, .fjg-vcc-preview-talk-to-vau
   min-height: 44px;
   touch-action: manipulation;
 }
+
+/* Focus on the file, not its chrome. Touch sizes are unchanged on the Duo,
+   including its unfolded / wide layout where viewport rules leave labels on. */
+.fjg-vcc .fjg-vcc-preview-details-toggle {
+  display: none;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: 4px;
+  padding: 2px 4px;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-actions {
+  grid-column: auto;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header :is(
+  .fjg-vcc-preview-back, .fjg-vcc-preview-actions > button
+) {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header :is(
+  .fjg-vcc-preview-back, .fjg-vcc-preview-actions > button
+):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--vcc-surface-hover);
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header :is(
+  .fjg-vcc-preview-back, .fjg-vcc-preview-actions > button
+) > span:last-child,
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header .fjg-vcc-preview-kicker,
+body.is-mobile .fjg-vcc .fjg-vcc-preview-title-label,
+body.is-mobile .fjg-vcc .fjg-vcc-preview-pathbar:not([data-file-details-open]) {
+  display: none;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-title {
+  display: block;
+  margin: 0;
+  font-size: 14px;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-details-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-details-toggle > span:first-child {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-details-toggle > .fjg-vcc-icon {
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-details-toggle[aria-expanded="true"] > .fjg-vcc-icon {
+  transform: rotate(180deg);
+}
+
+body.is-mobile .fjg-vcc .fjg-vcc-preview-pathbar[data-file-details-open] {
+  min-height: 0;
+  padding: 4px 10px;
+  gap: 2px 8px;
+}
+
+@container fjg-vcc-preview (max-width: 290px) {
+  body.is-mobile .fjg-vcc .fjg-vcc-preview-header {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  body.is-mobile .fjg-vcc .fjg-vcc-preview-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}

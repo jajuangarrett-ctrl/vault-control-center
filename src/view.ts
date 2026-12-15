@@ -1439,9 +1439,23 @@ export class VaultControlCenterView extends ItemView {
     const previewTitle = normalizeFileTitle(file.name) || file.name;
     const heading = headingGroup.createEl("h2", {
       cls: "fjg-vcc-preview-title",
-      text: previewTitle,
       attr: { id: headingId, tabindex: "-1", title: previewTitle },
     });
+    heading.createSpan({ cls: "fjg-vcc-preview-title-label", text: previewTitle });
+    const pathId = `${headingId}-file-details`;
+    const detailsButton = createButton(heading, {
+      label: previewTitle,
+      className: "fjg-vcc-preview-details-toggle",
+      ariaLabel: `${previewTitle}, file details`,
+      title: "Show or hide the full file path",
+      onClick: () => {
+        const expanded = pathBar.toggleAttribute("data-file-details-open");
+        detailsButton.setAttribute("aria-expanded", String(expanded));
+      },
+    });
+    detailsButton.setAttribute("aria-expanded", "false");
+    detailsButton.setAttribute("aria-controls", pathId);
+    createIcon(detailsButton, "chevron-down");
     pane.setAttribute("aria-labelledby", headingId);
     pane.removeAttribute("aria-label");
 
@@ -1489,7 +1503,10 @@ export class VaultControlCenterView extends ItemView {
       onClick: () => void this.plugin.openVaultFileInTab(file.path),
     });
     this.createPreviewBrowserToggle(actions);
-    const pathBar = pane.createDiv({ cls: "fjg-vcc-preview-pathbar" });
+    const pathBar = pane.createDiv({
+      cls: "fjg-vcc-preview-pathbar",
+      attr: { id: pathId },
+    });
     pathBar.createSpan({ cls: "fjg-vcc-preview-path", text: file.path });
     pathBar.createSpan({
       cls: "fjg-vcc-preview-size",

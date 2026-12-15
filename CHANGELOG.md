@@ -1,3 +1,7 @@
+## 0.3.48
+
+- Use one slim file preview toolbar on mobile, including unfolded Duo layouts, with 44 px action targets. Tap the filename to reveal its path and size; tap again to return to reading. Desktop controls and document formatting are unchanged.
+
 ## 0.3.47
 
 - Keep Talk to Vault usable if Obsidian cannot focus the dashboard tab during a mobile tap. The Duo provider can open against the visible workspace without switching tabs or falling through to a second provider.
