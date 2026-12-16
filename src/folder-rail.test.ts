@@ -65,6 +65,46 @@ describe("background dashboard refresh", () => {
   });
 });
 
+describe("background Markdown preview preservation", () => {
+  function setup() {
+    const file = { path: "note.md" };
+    const rendered = { file, path: file.path, body: { isConnected: true }, source: "- [ ] A" };
+    const read = vi.fn().mockResolvedValue(rendered.source);
+    const instance = Object.assign(Object.create(VaultControlCenterView.prototype), {
+      markdownPreview: rendered,
+      activePreviewFile: file,
+      markdownPaneMode: "preview",
+      previewTaskWrites: new Map<string, Promise<void>>(),
+      app: { vault: { getAbstractFileByPath: () => file, read } },
+    });
+    return { instance, rendered, read };
+  }
+
+  it("keeps the mounted note after waiting for a checkbox already updated in place", async () => {
+    const { instance, rendered, read } = setup();
+    let finish!: () => void;
+    const write = new Promise<void>(resolve => { finish = resolve; }).finally(() => {
+      rendered.source = "- [x] A";
+      read.mockResolvedValue(rendered.source);
+      instance.previewTaskWrites.delete("note.md");
+    });
+    instance.previewTaskWrites.set("note.md", write);
+    const keep = instance.keepCurrentMarkdownPreview();
+    expect(read).not.toHaveBeenCalled();
+    finish();
+    await expect(keep).resolves.toBe(true);
+  });
+
+  it("allows real source edits and renames to refresh the preview", async () => {
+    const { instance, rendered, read } = setup();
+    read.mockResolvedValue("- [ ] A changed elsewhere");
+    await expect(instance.keepCurrentMarkdownPreview()).resolves.toBe(false);
+    read.mockResolvedValue(rendered.source);
+    rendered.file.path = "renamed.md";
+    await expect(instance.keepCurrentMarkdownPreview()).resolves.toBe(false);
+  });
+});
+
 interface FolderRailViewInternals {
   route: string;
   rootEl: HTMLElement | null;

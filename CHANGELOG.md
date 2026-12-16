@@ -1,3 +1,7 @@
+## 0.3.54
+
+- Keep the Markdown preview, open callouts and scroll position in place when saving checkboxes. The dashboard still updates, and changes made elsewhere can still refresh the preview.
+
 ## 0.3.53
 
 - Save rapid preview checkbox changes in batches and wait for pending saves before rendering the same note again. If the note changed elsewhere, report the conflict instead of overwriting it.

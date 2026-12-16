@@ -186,6 +186,7 @@ export class VaultControlCenterView extends ItemView {
   private pendingPreviewPath = "";
   private previewReturnFocusEl: HTMLElement | null = null;
   private previewComponent: Component | null = null;
+  private markdownPreview: { file: TFile; path: string; body: HTMLElement; source: string } | null = null;
   private readonly nativeMarkdownEditor: NativeMarkdownEditorSession;
   private markdownPaneMode: MarkdownPaneMode = "preview";
   private previewBrowserCollapsed = false;
@@ -471,8 +472,9 @@ export class VaultControlCenterView extends ItemView {
         const keepMobilePage = usesMobileHtmlViewer(Platform) && !forceRemote && file &&
           this.app.vault.getAbstractFileByPath(file.path) === file &&
           mobileFrame?.dataset.sourceRevision === `${file.path}:${file.stat.mtime}:${file.stat.size}`;
-        if (!this.nativeMarkdownEditor.isEditing(activePath) && !keepMobilePage) {
-          void this.restoreActivePreview();
+        if (!this.nativeMarkdownEditor.isEditing(activePath) && !keepMobilePage &&
+          (forceRemote || !await this.keepCurrentMarkdownPreview())) {
+          await this.restoreActivePreview();
         }
       }
     } catch (error) {
@@ -1332,6 +1334,29 @@ export class VaultControlCenterView extends ItemView {
     await this.renderPreview(target, options.focus !== false);
   }
 
+  private async keepCurrentMarkdownPreview(): Promise<boolean> {
+    const rendered = this.markdownPreview;
+    if (!rendered || !rendered.body.isConnected || this.activePreviewFile !== rendered.file ||
+        this.markdownPaneMode !== "preview") return false;
+    const path = rendered.path;
+    if (this.app.vault.getAbstractFileByPath(path) !== rendered.file) return false;
+    try {
+      // Vault writes refresh the dashboard. Keep the rendered note if the only
+      // changes were the checkboxes we already updated in that same DOM.
+      do {
+        await this.previewTaskWrites.get(path);
+        if (this.markdownPreview !== rendered) return true; // user already navigated
+        const current = await this.app.vault.read(rendered.file);
+        if (this.markdownPreview !== rendered) return true;
+        if (!this.previewTaskWrites.has(path)) {
+          return current === rendered.source && rendered.file.path === path;
+        }
+      } while (true);
+    } catch {
+      return this.markdownPreview !== rendered;
+    }
+  }
+
   private async restoreActivePreview(): Promise<void> {
     const path = normalizeVaultPath(
       this.activePreviewFile?.path || this.pendingPreviewPath
@@ -1628,6 +1653,7 @@ export class VaultControlCenterView extends ItemView {
     const boxes = tasksIn(body);
     if (!boxes.length) return;
     const offsets = previewTaskOffsets(markdown, this.app.metadataCache.getFileCache(file)?.listItems ?? []);
+    const preview = this.markdownPreview;
     let snapshot = markdown;
     const pending: number[] = [];
     let running: Promise<void> | undefined;
@@ -1669,6 +1695,7 @@ export class VaultControlCenterView extends ItemView {
             return next;
           });
           snapshot = next;
+          if (preview && this.markdownPreview === preview) preview.source = next;
           for (const [index, state] of expected) {
             const box = boxes[index];
             box.checked = Boolean(state);
@@ -1773,6 +1800,7 @@ export class VaultControlCenterView extends ItemView {
         }, { capture: true });
         await MarkdownRenderer.render(this.app, markdown, body, file.path, session);
         if (this.isCurrentPreviewRequest(requestId, file.path)) {
+          this.markdownPreview = { file, path: file.path, body, source: markdown };
           this.bindPreviewTasks(file, body, session, requestId, markdown);
         }
         return;
@@ -1992,6 +2020,7 @@ export class VaultControlCenterView extends ItemView {
   }
 
   private disposePreviewComponent(): void {
+    this.markdownPreview = null;
     if (!this.previewComponent) return;
     try {
       this.removeChild(this.previewComponent);
