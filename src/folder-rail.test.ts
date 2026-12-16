@@ -81,13 +81,13 @@ interface FolderRailViewInternals {
   syncFolderRailAttribute: () => void;
   currentFolderPath: () => string;
   canCopyCurrentFolderPath: () => boolean;
-  copyCurrentFolderPath: (path?: string) => Promise<boolean>;
+  copyCurrentFolderPath: (path?: string, fullPath?: boolean) => Promise<boolean>;
   renderContext: () => {
     setFolderRailCollapsed: (collapsed: boolean) => void;
     clearSearch: () => void;
     selectAreaFolder: (path: string) => void;
     selectProgramFolder: (path: string) => void;
-    copyFolderPath: (path: string) => void;
+    copyFolderPath: (path: string, fullPath?: boolean) => void;
   };
 }
 
@@ -291,6 +291,29 @@ describe("copy current folder path", () => {
     expect(writeText.mock.calls.flat().join("\n")).not.toContain("/Users/");
   });
 
+  it("copies the full path of the currently browsed folder, never a stale selection or a file", async () => {
+    const root = "03 Areas/Career";
+    const child = `${root}/Teaching`;
+    const file = `${child}/Lesson.md`;
+    const area = folderRoot("Career", root, [dashboardFile(file, "areas")]);
+    const data = dashboardData({ areas: [area] });
+    const getFullPath = vi.fn((path: string) => `/Vault Test/${path}`);
+    const view = makeView(folderPaths(data), { getFullPath });
+    const internals = view as unknown as FolderRailViewInternals;
+    internals.data = data;
+    internals.route = "areas";
+    internals.renderState.selectedAreaPath = root;
+    internals.renderState.selectedAreaFolderPath = root;
+    const context = internals.renderContext();
+    context.selectAreaFolder(child);
+    expect(await internals.copyCurrentFolderPath(root, true)).toBe(false);
+    expect(await internals.copyCurrentFolderPath(file, true)).toBe(false);
+    expect(await internals.copyCurrentFolderPath(child)).toBe(true);
+    context.copyFolderPath(child, true);
+    await vi.waitFor(() => expect(writeText.mock.calls.flat()).toEqual([child, `/Vault Test/${child}`]));
+    expect(getFullPath.mock.calls).toEqual([[child]]);
+  });
+
   it("rejects copying outside Areas or Programs and never writes an absolute path", async () => {
     const program = folderRoot(
       "Rising Scholar Program",
@@ -317,13 +340,14 @@ describe("copy current folder path", () => {
   });
 });
 
-function makeView(knownFolderPaths: ReadonlySet<string> = new Set()): VaultControlCenterView {
+function makeView(knownFolderPaths: ReadonlySet<string> = new Set(), adapter: object = {}): VaultControlCenterView {
   const folder = Object.create(TFolder.prototype) as TFolder;
   return new VaultControlCenterView(
     {
       app: {
         workspace: { requestSaveLayout: vi.fn() },
         vault: {
+          adapter,
           getAbstractFileByPath: (path: string) =>
             knownFolderPaths.has(path) ? folder : null,
         },

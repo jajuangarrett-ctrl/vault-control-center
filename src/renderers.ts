@@ -98,7 +98,7 @@ export interface DashboardRenderContext {
   selectProgramFolder: (path: string) => void;
   selectTaskFolder: (path: string) => void;
   selectTaskSubfolder: (path: string) => void;
-  copyFolderPath: (path: string) => void;
+  copyFolderPath: (path: string, fullPath?: boolean) => void;
   selectAiQueue: (key: AiFolderKey) => void;
   setRecentFilter: (filter: RecentFilter) => void;
   setBookmarkFilter: (filter: BookmarkFilter) => void;
@@ -766,7 +766,19 @@ function renderFolderCollection(
       });
     }
   }
-  createButton(toolbar, {
+  const copyActions = toolbar.createDiv({
+    cls: "fjg-vcc-folder-copy-actions",
+    attr: { role: "group", "aria-label": "Copy folder paths" },
+  });
+  createButton(copyActions, {
+    label: "Copy folder path",
+    icon: "folder-closed",
+    className: "fjg-vcc-folder-copy-path",
+    ariaLabel: `Copy full folder path for ${folderView.name}`,
+    title: "Copy the current folder's full path on this device",
+    onClick: () => context.copyFolderPath(folderView.path, true),
+  });
+  createButton(copyActions, {
     label: "Copy path",
     icon: "copy",
     className: "fjg-vcc-folder-copy-path",

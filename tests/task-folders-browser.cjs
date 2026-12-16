@@ -203,7 +203,7 @@ const app={
     getFileByPath:path=>entries.get(path) instanceof TFile ? entries.get(path) : null,
     getFolderByPath:path=>entries.get(path) instanceof TFolder ? entries.get(path) : null,
     cachedRead:async e=>'Fixture preview of '+e.basename,
-    adapter:{exists:async path=>entries.has(path),read:async()=>'',stat:async()=>null},
+    adapter:{exists:async path=>entries.has(path),read:async()=>'',stat:async()=>null,getFullPath:path=>"/Fixture Vault/"+path},
   },
 };
 const plugin=new VaultControlCenterPlugin(app);
@@ -281,9 +281,36 @@ async function main() {
       await page.addStyleTag({content:"html,body{margin:0;height:100%;width:100%;}#workspace,.workspace-split,#host{height:100%;width:100%;}.workspace-split{display:flex;box-sizing:border-box;}#native-note{flex:1 1 auto;min-width:0;}#host[hidden],#native-note[hidden]{display:none!important;}"});
       await page.addScriptTag({content:bundle});
       await page.waitForFunction(()=>Boolean(window.fixture));
+      await page.evaluate(()=>{
+        window.copiedPaths=[];
+        Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>window.copiedPaths.push(text)}});
+      });
       const activate=locator=>mobile?locator.tap():locator.click();
       const tabs=page.getByRole("tablist",{name:"Dashboard views"});
       const tasks=tabs.getByRole("tab",{name:"Tasks",exact:true});
+      if (process.env.VCC_COPY_PATHS_ONLY) {
+        await activate(tabs.getByRole("tab",{name:"Areas",exact:true}));
+        await activate(page.getByRole("button",{name:/^Open folder Operations,/}));
+        await activate(page.getByRole("button",{name:/^Open folder Operations Tasks,/}));
+        const fullCopy=page.getByRole("button",{name:"Copy full folder path for Operations Tasks",exact:true});
+        const relativeCopy=page.getByRole("button",{name:"Copy vault-relative path for Operations Tasks",exact:true});
+        assert.equal(await fullCopy.evaluate(el=>el.nextElementSibling?.getAttribute("aria-label")),
+          "Copy vault-relative path for Operations Tasks");
+        for(const control of [fullCopy,relativeCopy]){
+          const box=await control.boundingBox();
+          assert.ok(box && box.x>=0 && box.x+box.width<=width,"copy buttons fit the visible header");
+          if(mobile) assert.ok(box.width>=44 && box.height>=44,"mobile targets remain 44px");
+          await activate(control);
+        }
+        assert.deepEqual(await page.evaluate(()=>window.copiedPaths),[
+          "/Fixture Vault/03 Areas/Operations/Operations Tasks",
+          "03 Areas/Operations/Operations Tasks",
+        ]);
+        assert.deepEqual(errors,[]);
+        console.log(`Folder-path buttons verified at ${width}px (${mobile?"touch":"desktop"})`);
+        await page.close();
+        continue;
+      }
       if (mobile && width <= 759) {
         const dock=page.locator(".fjg-vcc-mobile-dock");
         const dashboard=page.locator(".fjg-vcc");
@@ -355,6 +382,10 @@ async function main() {
         await page.addStyleTag({content:readFileSync("styles.css","utf8")});
         await page.addScriptTag({content:bundle});
         await page.waitForFunction(()=>Boolean(window.fixture));
+      await page.evaluate(()=>{
+        window.copiedPaths=[];
+        Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>window.copiedPaths.push(text)}});
+      });
         assert.equal(await homeRoute.getAttribute("data-glass-cards"),"","style survives reload");
         await activate(settingsTab);
         assert.equal(await toggle.isChecked(),true);

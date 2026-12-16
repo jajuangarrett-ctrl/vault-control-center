@@ -857,17 +857,24 @@ export class VaultControlCenterView extends ItemView {
     return Boolean(this.currentFolderPath());
   }
 
-  async copyCurrentFolderPath(path = this.currentFolderPath()): Promise<boolean> {
+  async copyCurrentFolderPath(path = this.currentFolderPath(), fullPath = false): Promise<boolean> {
     const normalizedPath = normalizeVaultPath(path);
     const currentPath = this.currentFolderPath();
     if (!normalizedPath || !currentPath || normalizedPath !== currentPath) {
       new Notice("Choose a folder in Areas, Programs, or Tasks before copying its path.");
       return false;
     }
-    return copyText(
-      normalizedPath,
-      `Copied folder path: ${normalizedPath}`
-    );
+    if (fullPath) {
+      const adapter = this.app.vault.adapter;
+      if (adapter && "getFullPath" in adapter && typeof adapter.getFullPath === "function") {
+        const resolvedPath: unknown = adapter.getFullPath(normalizedPath);
+        if (typeof resolvedPath === "string" && resolvedPath && resolvedPath !== normalizedPath) {
+          return copyText(resolvedPath, "Copied full folder path.");
+        }
+      }
+      return copyText(normalizedPath, "Full folder path unavailable. Copied vault-relative path instead.");
+    }
+    return copyText(normalizedPath, `Copied folder path: ${normalizedPath}`);
   }
 
   private renderContext(): DashboardRenderContext {
@@ -1000,7 +1007,7 @@ export class VaultControlCenterView extends ItemView {
         this.renderState.selectedTaskSubfolderPath = resolveProgramFolderPath(root, path);
         this.focusFolderHeading();
       },
-      copyFolderPath: (path) => void this.copyCurrentFolderPath(path),
+      copyFolderPath: (path, fullPath) => void this.copyCurrentFolderPath(path, fullPath),
       selectAiQueue: (key) => {
         this.renderState.selectedAiQueue = key;
         this.renderContent();

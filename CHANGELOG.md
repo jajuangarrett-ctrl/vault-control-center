@@ -1,3 +1,7 @@
+## 0.3.50
+
+- Add **Copy folder path** beside **Copy path** in the Areas, Programs, and Tasks folder toolbar. The new button copies the open folder’s full device path; the existing button still copies the vault-relative path. Narrow panes show both as compact buttons.
+
 ## 0.3.49
 
 - Add optional **Glass Home cards** in Settings → Appearance. Soft static gradients, rounded borders, and subtle depth restyle the existing Home cards in dark and light modes without changing their spacing. File previews, other routes, and Obsidian chrome are unchanged.

@@ -1727,6 +1727,20 @@ a.fjg-vcc-row {
 
 .fjg-vcc-program-browser {
   min-width: 0;
+  container: fjg-vcc-folder-browser / inline-size;
+}
+
+.fjg-vcc-folder-copy-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+@container fjg-vcc-folder-browser (max-width: 440px) {
+  .fjg-vcc-folder-copy-actions .fjg-vcc-folder-copy-path > span:not(.fjg-vcc-icon) {
+    display: none;
+  }
 }
 
 .fjg-vcc-folder-search-layout {
