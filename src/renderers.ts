@@ -457,15 +457,15 @@ function renderSignals(parent: HTMLElement, context: DashboardRenderContext): vo
     if (signal.attention) value.createSpan({ cls: "fjg-vcc-attention-dot", attr: { "aria-hidden": "true" } });
     button.addEventListener("click", () => context.navigate(signal.route));
   }
-  const documents = createControlButton(strip, {
+  const triage = createControlButton(strip, {
     cls: "fjg-vcc-signal",
-    attr: { type: "button", "aria-label": "Browse documents" },
+    attr: { type: "button", "aria-label": "Open Comprehensive Email Triage" },
   });
-  documents.createSpan({ cls: "fjg-vcc-signal-emoji", text: "📄", attr: { "aria-hidden": "true" } });
-  const copy = documents.createSpan({ cls: "fjg-vcc-signal-copy" });
-  copy.createSpan({ cls: "fjg-vcc-signal-label", text: "Documents" });
-  copy.createSpan({ cls: "fjg-vcc-signal-value fjg-vcc-signal-action", text: "Browse" });
-  documents.addEventListener("click", context.openAllFiles);
+  triage.createSpan({ cls: "fjg-vcc-signal-emoji", text: "📄", attr: { "aria-hidden": "true" } });
+  const copy = triage.createSpan({ cls: "fjg-vcc-signal-copy" });
+  copy.createSpan({ cls: "fjg-vcc-signal-label", text: "Email Triage" });
+  copy.createSpan({ cls: "fjg-vcc-signal-value fjg-vcc-signal-action", text: "Open" });
+  triage.addEventListener("click", () => context.openFile("00 Inbox/Email Triage/Comprehensive Email Triage.md"));
 }
 
 function renderCurrentWork(parent: HTMLElement, context: DashboardRenderContext): void {

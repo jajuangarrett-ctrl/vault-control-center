@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmsPreviewTask, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
+import { confirmsPreviewTaskBatch, confirmsPreviewTask, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
 
 const item = (offset: number, task = " ") => ({task, position: { start: {offset}, end: {offset: 0} }});
 
@@ -22,4 +22,13 @@ describe("preview task saving", () => {
     expect(confirmsPreviewTask(["", "", "x"], ["x", "x", "x"], 1, "x")).toBe(false);
     expect(confirmsPreviewTask(["", "", "x"], ["", "x"], 1, "x")).toBe(false);
   });
+});
+
+it("validates a batch without accepting extra changes, shifts, or no-ops", () => {
+  const before = ["", "", "x", ""];
+  const expected = new Map([[0, "x"], [2, ""]]);
+  expect(confirmsPreviewTaskBatch(before, ["x", "", "", ""], expected)).toBe(true);
+  expect(confirmsPreviewTaskBatch(before, ["x", "x", "", ""], expected)).toBe(false);
+  expect(confirmsPreviewTaskBatch(before, ["", "x", "", ""], expected)).toBe(false);
+  expect(confirmsPreviewTaskBatch(before, ["x", "", "", ""], new Map([[0, "x"], [1, ""], [2, ""]]))).toBe(false);
 });

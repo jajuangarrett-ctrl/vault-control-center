@@ -1,3 +1,8 @@
+## 0.3.53
+
+- Save rapid preview checkbox changes in batches and wait for pending saves before rendering the same note again. If the note changed elsewhere, report the conflict instead of overwriting it.
+- Open Comprehensive Email Triage directly from the Home signal strip.
+
 ## 0.3.52
 
 - Keep the Dark Blue dashboard unchanged while restoring readable folder and file labels in the standard Obsidian file explorer. Dark callouts now use navy surfaces with softer accents in notes and Vault Control Center previews.

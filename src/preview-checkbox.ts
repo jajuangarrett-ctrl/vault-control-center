@@ -25,7 +25,15 @@ export function togglePreviewTask(markdown: string, offset: number): string | nu
 /** A detached render of the proposed change must alter exactly the tapped
  * rendered item. This rejects stale metadata, embeds, and ambiguous mappings. */
 export function confirmsPreviewTask(before: string[], after: string[], index: number, expected: string): boolean {
-  return index >= 0 && index < before.length && before.length === after.length &&
-    before[index] !== expected &&
-    before.every((state, i) => after[i] === (i === index ? expected : state));
+  return confirmsPreviewTaskBatch(before, after, new Map([[index, expected]]));
+}
+
+/** Validate all queued changes in one render without allowing any bystander
+ * checkbox to change or move. */
+export function confirmsPreviewTaskBatch(
+  before: string[], after: string[], expected: ReadonlyMap<number, string>
+): boolean {
+  return expected.size > 0 && before.length === after.length &&
+    Array.from(expected).every(([i, state]) => i >= 0 && i < before.length && before[i] !== state) &&
+    before.every((state, i) => after[i] === (expected.get(i) ?? state));
 }

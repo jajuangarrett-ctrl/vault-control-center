@@ -1,4 +1,4 @@
-import { confirmsPreviewTask, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
+import { confirmsPreviewTaskBatch, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
 import { createControlButton, createPanel } from "./dom";
 import { mountCaptureToday } from "./capture-today";
 import { bindNavigationTap } from "./mobile-tab-tap";
@@ -193,6 +193,7 @@ export class VaultControlCenterView extends ItemView {
   private folderRailCollapsed = true;
   private folderContentsChoice: { path: string; tab: FolderContentsTab } | null = null;
   private previewRequestId = 0;
+  private readonly previewTaskWrites = new Map<string, Promise<void>>();
   private previewMoveFile: TFile | null = null;
   private htmlOpenRequestId = 0;
   private previewHistory: string[] = [];
@@ -1418,7 +1419,10 @@ export class VaultControlCenterView extends ItemView {
 
     const requestId = ++this.previewRequestId;
     this.disposePreviewComponent();
+    await this.previewTaskWrites.get(file.path);
+    if (!this.isCurrentPreviewRequest(requestId, file.path)) return;
     await this.nativeMarkdownEditor.dispose();
+    if (!this.isCurrentPreviewRequest(requestId, file.path)) return;
     pane.empty();
     pane.hidden = false;
     pane.setAttribute("aria-hidden", "false");
@@ -1612,70 +1616,104 @@ export class VaultControlCenterView extends ItemView {
     file: TFile, body: HTMLElement, session: Component, requestId: number, markdown: string
   ): void {
     const path = file.path;
+    // Loose lists wrap the checkbox in a paragraph. Match both render forms.
+    const taskRow = (input: HTMLInputElement) => input.closest<HTMLLIElement>("li.task-list-item");
     const tasksIn = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLInputElement>(
-      "li.task-list-item > input.task-list-item-checkbox[type=checkbox]"
-    )).filter(input => !input.closest(".internal-embed, .markdown-embed, .block-language-dataview, .block-language-tasks"));
+      "li.task-list-item input.task-list-item-checkbox[type=checkbox]"
+    )).filter(input => (input.parentElement === taskRow(input) ||
+      (input.parentElement?.tagName === "P" && input.parentElement.parentElement === taskRow(input))) &&
+      !input.closest(".internal-embed, .markdown-embed, .block-language-dataview, .block-language-tasks"));
     const values = (inputs: HTMLInputElement[]) => inputs.map(input =>
-      input.parentElement?.getAttribute("data-task") || "");
+      taskRow(input)?.getAttribute("data-task") || "");
     const boxes = tasksIn(body);
     if (!boxes.length) return;
     const offsets = previewTaskOffsets(markdown, this.app.metadataCache.getFileCache(file)?.listItems ?? []);
     let snapshot = markdown;
-    let saving = false;
+    const pending: number[] = [];
+    let running: Promise<void> | undefined;
+
+    const drain = async () => {
+      while (pending.length) {
+        const batch = pending.splice(0);
+        const before = values(boxes);
+        const expected = new Map<number, string>();
+        let next = snapshot;
+        const probe = new Component();
+        probe.load();
+        try {
+          const toggles = new Set<number>();
+          for (const index of batch) {
+            if (toggles.has(index)) toggles.delete(index);
+            else toggles.add(index);
+          }
+          for (const index of toggles) {
+            const offset = offsets[index];
+            const changed = togglePreviewTask(next, offset);
+            if (changed === null || (next[offset] === " ") !== (before[index] === "")) {
+              throw new Error("These checks could not be matched safely. Reopen the preview and try again.");
+            }
+            next = changed;
+            expected.set(index, next[offset].trim());
+          }
+          if (!expected.size) continue;
+
+          const target = body.ownerDocument.createElement("div");
+          await MarkdownRenderer.render(this.app, next, target, path, probe);
+          if (!confirmsPreviewTaskBatch(before, values(tasksIn(target)), expected)) {
+            throw new Error("These checks could not be matched safely. Reopen the preview and try again.");
+          }
+          await this.app.vault.process(file, current => {
+            if (file.path !== path || current !== snapshot) {
+              throw new Error("The note changed before the checks saved. Reopen it and try those checks again.");
+            }
+            return next;
+          });
+          snapshot = next;
+          for (const [index, state] of expected) {
+            const box = boxes[index];
+            box.checked = Boolean(state);
+            box.toggleAttribute("checked", box.checked);
+            taskRow(box)?.setAttribute("data-task", state);
+            taskRow(box)?.classList.toggle("is-checked", box.checked);
+          }
+        } catch (error) {
+          for (const index of pending.splice(0)) boxes[index].removeAttribute("aria-busy");
+          new Notice(error instanceof Error ? error.message : "Could not save these checks.");
+        } finally {
+          probe.unload();
+          for (const index of batch) {
+            if (!pending.includes(index)) boxes[index].removeAttribute("aria-busy");
+          }
+        }
+      }
+    };
 
     session.registerDomEvent(body, "click", (event: MouseEvent) => {
       const index = boxes.indexOf(event.target as HTMLInputElement);
       if (index < 0) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (saving || !this.isCurrentPreviewRequest(requestId, path)) return;
-      const box = boxes[index];
-      const before = values(boxes);
-      if (before[index] && !/^[xX]$/.test(before[index])) {
+      if (!this.isCurrentPreviewRequest(requestId, path)) return;
+      const status = taskRow(boxes[index])?.getAttribute("data-task") || "";
+      if (status && !/^[xX]$/.test(status)) {
         new Notice("Edit the note to change this custom checkbox status.");
         return;
       }
-      const offset = offsets[index] ?? -1;
-      const next = offsets.length === boxes.length ? togglePreviewTask(snapshot, offset) : null;
-      if (!next || (snapshot[offset] === " ") !== (before[index] === "")) {
+      if (offsets.length !== boxes.length || (offsets[index] ?? -1) < 0) {
         new Notice("This checkbox could not be matched safely. Reopen the preview or use Edit.");
         return;
       }
-      saving = true;
-      box.setAttribute("aria-busy", "true");
-      void (async () => {
-        const probe = new Component();
-        probe.load();
-        try {
-          const target = body.ownerDocument.createElement("div");
-          const expected = next[offset].trim();
-          await MarkdownRenderer.render(this.app, next, target, path, probe);
-          if (!confirmsPreviewTask(before, values(tasksIn(target)), index, expected)) {
-            throw new Error("This checkbox could not be matched safely. Reopen the preview or use Edit.");
-          }
-          if (!this.isCurrentPreviewRequest(requestId, path)) return;
-          await this.app.vault.process(file, current => {
-            if (!this.isCurrentPreviewRequest(requestId, path) || file.path !== path || current !== snapshot) {
-              throw new Error("The note changed. Reopen the preview before checking it off.");
-            }
-            return next;
-          });
-          snapshot = next;
-          if (!this.isCurrentPreviewRequest(requestId, path)) return;
-          box.checked = Boolean(expected);
-          box.toggleAttribute("checked", box.checked);
-          box.parentElement?.setAttribute("data-task", expected);
-          box.parentElement?.classList.toggle("is-checked", box.checked);
-        } catch (error) {
-          if (this.isCurrentPreviewRequest(requestId, path)) {
-            new Notice(error instanceof Error ? error.message : "Could not save this checkbox.");
-          }
-        } finally {
-          probe.unload();
-          box.removeAttribute("aria-busy");
-          saving = false;
-        }
-      })();
+
+      pending.push(index);
+      boxes[index].setAttribute("aria-busy", "true");
+      if (!running) {
+        const write: Promise<void> = Promise.resolve().then(drain).finally(() => {
+          running = undefined;
+          if (this.previewTaskWrites.get(path) === write) this.previewTaskWrites.delete(path);
+        });
+        running = write;
+        this.previewTaskWrites.set(path, write);
+      }
     }, { capture: true });
   }
 
@@ -1713,7 +1751,7 @@ export class VaultControlCenterView extends ItemView {
   ): Promise<void> {
     switch (kind) {
       case "markdown": {
-        const markdown = await this.app.vault.cachedRead(file);
+        const markdown = await this.app.vault.read(file);
         if (!this.isCurrentPreviewRequest(requestId, file.path)) return;
         body.empty();
         body.addClass("markdown-rendered", "fjg-vcc-preview-markdown");
