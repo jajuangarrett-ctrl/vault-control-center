@@ -113,6 +113,15 @@ const folder=path=>{
 const file=path=>{const e=new TFile(path);entries.set(path,e);return e;};
 const inbox='08 Tasks/Inbox/Files';
 const program='02 Programs/CalWORKs/CalWORKs Tasks';
+const whitespaceRoot='03 Areas/Operations/Teaching ';
+if(location.search.includes('exact-path')) {
+  folder(whitespaceRoot);
+  folder(whitespaceRoot+'/Winter');
+  file(whitespaceRoot+'/Winter/Exact path.md');
+  folder(whitespaceRoot.trimEnd());
+  folder(whitespaceRoot.trimEnd()+'/Winter');
+  file(whitespaceRoot.trimEnd()+'/Winter/Exact path.md');
+}
 const child=program+'/2026';
 const taskContainer='03 Areas/Operations/Operations Tasks';
 const event=taskContainer+'/Spring Workshop Tasks 2030';
@@ -272,7 +281,7 @@ async function main() {
       await page.route("**/*",route=>route.request().url().startsWith("http://vcc-task-folders.test")
         ? route.fulfill({contentType:"text/html",body:"<!doctype html><html><body><div id='workspace'><div class='workspace-split mod-root'><div id='host' class='view-content'></div><article id='native-note' hidden></article></div></div></body></html>"})
         : route.abort());
-      await page.goto(`http://vcc-task-folders.test/${mobile?"#mobile":""}`);
+      await page.goto(`http://vcc-task-folders.test/${process.env.VCC_EXACT_PATH_ONLY?"?exact-path":""}${mobile?"#mobile":""}`);
       page.setDefaultTimeout(5000);
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
@@ -288,6 +297,28 @@ async function main() {
       const activate=locator=>mobile?locator.tap():locator.click();
       const tabs=page.getByRole("tablist",{name:"Dashboard views"});
       const tasks=tabs.getByRole("tab",{name:"Tasks",exact:true});
+      if (process.env.VCC_EXACT_PATH_ONLY) {
+        const root="03 Areas/Operations/Teaching ";
+        const current=root+"/Winter";
+        await activate(tabs.getByRole("tab",{name:"Areas",exact:true}));
+        await activate(page.getByRole("button",{name:/^Open folder Operations,/}));
+        // Both names render as Teaching; pick the row with the trailing space.
+        const teaching=page.getByRole("button",{name:/^Open folder Teaching\s*,/});
+        const attrs=await teaching.evaluateAll(els=>els.map(el=>el.getAttribute("aria-label")));
+        assert.equal(attrs.length,2,"distinct folders do not collapse into one");
+        await activate(teaching.filter({hasText:"Teaching"}).and(page.locator('[aria-label^="Open folder Teaching ,"]')));
+        await activate(page.getByRole("button",{name:/^Open folder Winter,/}));
+        await activate(page.getByRole("button",{name:"Copy full folder path for Winter",exact:true}));
+        await activate(page.getByRole("button",{name:"Copy vault-relative path for Winter",exact:true}));
+        assert.deepEqual(await page.evaluate(()=>window.copiedPaths),["/Fixture Vault/"+current,current]);
+        await activate(page.getByRole("button",{name:/^Preview Exact path/}));
+        await page.waitForFunction(()=>document.querySelector(".fjg-vcc-preview-pane")?.getAttribute("aria-hidden")==="false");
+        assert.ok((await page.locator(".fjg-vcc-preview-pane").textContent()).includes(current+"/Exact path.md"));
+        assert.deepEqual(errors,[]);
+        console.log(`Exact-path folder and preview verified at ${width}px (${mobile?"touch":"desktop"})`);
+        await page.close();
+        continue;
+      }
       if (process.env.VCC_COPY_PATHS_ONLY) {
         await activate(tabs.getByRole("tab",{name:"Areas",exact:true}));
         await activate(page.getByRole("button",{name:/^Open folder Operations,/}));

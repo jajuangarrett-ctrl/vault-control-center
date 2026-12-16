@@ -14,7 +14,6 @@ import {
   TFile,
   TFolder,
   Vault,
-  normalizePath,
   parseLinktext,
   type ViewStateResult,
   type WorkspaceLeaf,
@@ -371,7 +370,7 @@ export class VaultControlCenterView extends ItemView {
             (candidate) =>
               !isExcludedPath(candidate) &&
               !isSensitivePath(candidate) &&
-              this.app.vault.getAbstractFileByPath(normalizePath(candidate)) instanceof TFile
+              this.app.vault.getAbstractFileByPath(candidate) instanceof TFile
           ),
           [] as string[]
         );
@@ -849,7 +848,7 @@ export class VaultControlCenterView extends ItemView {
     ) {
       return "";
     }
-    const folder = this.app.vault.getAbstractFileByPath(normalizePath(folderPath));
+    const folder = this.app.vault.getAbstractFileByPath(folderPath);
     return folder instanceof TFolder ? folderPath : "";
   }
 
@@ -1302,7 +1301,7 @@ export class VaultControlCenterView extends ItemView {
       return;
     }
 
-    const target = this.app.vault.getAbstractFileByPath(normalizePath(normalizedPath));
+    const target = this.app.vault.getAbstractFileByPath(normalizedPath);
     if (!(target instanceof TFile)) {
       new Notice("That file is no longer available.");
       return;
@@ -1341,7 +1340,7 @@ export class VaultControlCenterView extends ItemView {
       await this.closePreview({ restoreFocus: false });
       return;
     }
-    const target = this.app.vault.getAbstractFileByPath(normalizePath(path));
+    const target = this.app.vault.getAbstractFileByPath(path);
     if (!(target instanceof TFile)) {
       this.activePreviewFile = null;
       this.pendingPreviewPath = path;
@@ -2011,7 +2010,7 @@ export class VaultControlCenterView extends ItemView {
       file.path,
       (path) => {
         if (isExcludedPath(path) || isSensitivePath(path)) return false;
-        return this.app.vault.getAbstractFileByPath(normalizePath(path)) instanceof TFile;
+        return this.app.vault.getAbstractFileByPath(path) instanceof TFile;
       }
     );
     if (!this.data) return;
@@ -2076,7 +2075,7 @@ export class VaultControlCenterView extends ItemView {
       new Notice("That bookmark is not available from the dashboard.");
       return;
     }
-    const target = this.app.vault.getAbstractFileByPath(normalizePath(targetPath));
+    const target = this.app.vault.getAbstractFileByPath(targetPath);
     if (target instanceof TFile) {
       await this.openPreview(target.path);
       return;

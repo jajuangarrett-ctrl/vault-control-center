@@ -33,6 +33,16 @@ describe("vault path helpers", () => {
     );
   });
 
+  it("keeps distinct folder names intact without weakening dashboard filters", () => {
+    const path = "03 Areas/Teaching / Course/Overview.md";
+    expect(normalizeVaultPath(path)).toBe(path);
+    expect(pathIsWithin(path, "03 Areas/Teaching ")).toBe(true);
+    expect(pathIsWithin(path, "03 Areas/Teaching")).toBe(false);
+    expect(isExcludedPath("03 Areas/ Archived /Overview.md")).toBe(true);
+    expect(isExcludedPath("03 Areas/ .obsidian /Overview.md")).toBe(true);
+    expect(isSensitivePath("03 Areas/ Passwords /Overview.md")).toBe(true);
+  });
+
   it("uses folder boundaries instead of prefix matches", () => {
     expect(pathIsWithin("Operations/Email Queue/a.md", "Operations/Email Queue")).toBe(true);
     expect(pathIsWithin("Operations/Email Queue-old/a.md", "Operations/Email Queue")).toBe(false);

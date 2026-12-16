@@ -249,14 +249,19 @@ interface BookmarkRecord {
   items?: unknown;
 }
 
+/** Canonicalize path syntax without rewriting actual vault entry names. */
 export function normalizeVaultPath(value: string): string {
+  return normalizePathSegments(value, false);
+}
+
+function normalizePathSegments(value: string, trimSegments: boolean): string {
   const normalizedSegments: string[] = [];
   const rawSegments = String(value ?? "")
     .replace(/\\/g, "/")
     .split("/");
 
   for (const rawSegment of rawSegments) {
-    const segment = rawSegment.trim();
+    const segment = trimSegments ? rawSegment.trim() : rawSegment;
     if (!segment || segment === ".") continue;
     if (segment === "..") {
       normalizedSegments.pop();
@@ -286,7 +291,8 @@ export function isSensitivePath(path: string): boolean {
 }
 
 export function isExcludedPath(path: string): boolean {
-  const normalized = normalizeVaultPath(path);
+  // Keep the established conservative filters for aliases that contain padding.
+  const normalized = normalizePathSegments(path, true);
   if (isRemoteMailPath(normalized)) return true;
   const segments = normalized
     .split("/")
@@ -981,7 +987,7 @@ function validDate(value: Date): Date {
 }
 
 function decodePathForInspection(path: string): string {
-  const normalized = normalizeVaultPath(String(path ?? "").replace(/\+/g, " "));
+  const normalized = normalizePathSegments(String(path ?? "").replace(/\+/g, " "), true);
   try {
     return decodeURIComponent(normalized);
   } catch {

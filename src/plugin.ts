@@ -1,4 +1,4 @@
-import { Notice, Platform, Plugin, TFile, WorkspaceLeaf, normalizePath } from "obsidian";
+import { Notice, Platform, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { isExcludedPath, isSensitivePath, normalizeVaultPath } from "./data";
 import {
   ReusableFileLeafController,
@@ -347,7 +347,7 @@ export default class VaultControlCenterPlugin extends Plugin {
       new Notice("That file is not available from the dashboard.");
       return;
     }
-    const file = this.app.vault.getAbstractFileByPath(normalizePath(normalizedPath));
+    const file = this.app.vault.getAbstractFileByPath(normalizedPath);
     if (!(file instanceof TFile)) {
       new Notice("That file is no longer available.");
       return;
@@ -370,7 +370,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     ) {
       return "fallback";
     }
-    const file = this.app.vault.getAbstractFileByPath(normalizePath(normalizedPath));
+    const file = this.app.vault.getAbstractFileByPath(normalizedPath);
     if (!(file instanceof TFile) || !/^html?$/i.test(file.extension)) {
       return "fallback";
     }

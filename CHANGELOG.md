@@ -1,3 +1,7 @@
+## 0.3.51
+
+- Preserve exact folder and file names when browsing, opening, or copying paths. Names with leading or trailing spaces no longer cause a false missing-file notice, and similar paths remain distinct.
+
 ## 0.3.50
 
 - Add **Copy folder path** beside **Copy path** in the Areas, Programs, and Tasks folder toolbar. The new button copies the open folder’s full device path; the existing button still copies the vault-relative path. Narrow panes show both as compact buttons.
