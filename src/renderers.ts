@@ -426,7 +426,6 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (
 
 function renderSignals(parent: HTMLElement, context: DashboardRenderContext): void {
   const { metrics } = context.data;
-  const taskCount = context.taskboard.status === "ready" ? context.taskboard.openCount : metrics.openTasks;
   const signals: Array<{
     label: string;
     value: number;
@@ -443,13 +442,6 @@ function renderSignals(parent: HTMLElement, context: DashboardRenderContext): vo
       attention: metrics.aiQueues > 0,
     },
     { label: "Agenda files", value: metrics.agenda, icon: "notebook-tabs", route: "people" },
-    {
-      label: "Open tasks",
-      value: taskCount,
-      icon: "circle-check-big",
-      route: "home",
-      attention: taskCount > 0,
-    },
   ];
   const strip = parent.createDiv({ cls: "fjg-vcc-signal-strip", attr: { "aria-label": "Vault signals" } });
 
@@ -465,6 +457,15 @@ function renderSignals(parent: HTMLElement, context: DashboardRenderContext): vo
     if (signal.attention) value.createSpan({ cls: "fjg-vcc-attention-dot", attr: { "aria-hidden": "true" } });
     button.addEventListener("click", () => context.navigate(signal.route));
   }
+  const documents = createControlButton(strip, {
+    cls: "fjg-vcc-signal",
+    attr: { type: "button", "aria-label": "Browse documents" },
+  });
+  documents.createSpan({ cls: "fjg-vcc-signal-emoji", text: "📄", attr: { "aria-hidden": "true" } });
+  const copy = documents.createSpan({ cls: "fjg-vcc-signal-copy" });
+  copy.createSpan({ cls: "fjg-vcc-signal-label", text: "Documents" });
+  copy.createSpan({ cls: "fjg-vcc-signal-value fjg-vcc-signal-action", text: "Browse" });
+  documents.addEventListener("click", context.openAllFiles);
 }
 
 function renderCurrentWork(parent: HTMLElement, context: DashboardRenderContext): void {

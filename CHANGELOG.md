@@ -1,3 +1,9 @@
+## 0.3.52
+
+- Keep the Dark Blue dashboard unchanged while restoring readable folder and file labels in the standard Obsidian file explorer. Dark callouts now use navy surfaces with softer accents in notes and Vault Control Center previews.
+
+- Replace the Open tasks signal with a 📄 Documents shortcut to All Files.
+
 ## 0.3.51
 
 - Preserve exact folder and file names when browsing, opening, or copying paths. Names with leading or trailing spaces no longer cause a false missing-file notice, and similar paths remain distinct.
