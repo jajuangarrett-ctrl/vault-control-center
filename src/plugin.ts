@@ -327,7 +327,13 @@ export default class VaultControlCenterPlugin extends Plugin {
   openTalkToVault(origin: WorkspaceLeaf, selection: TalkToVaultSelection = { folder: "", note: "" }): void {
     const host = this.app as unknown as CommandHost;
     const outcome = launchTalkToVault(this.app.workspace, origin, {
-      selection,
+      selection: {
+        ...selection,
+        previewResult: async (path) => {
+          const file = this.app.vault.getAbstractFileByPath(path);
+          return file instanceof TFile && this.companionBridge.preview(origin, file);
+        },
+      },
       mobile: Platform.isMobile,
       entryPoint: ({ pluginId }) => {
         const provider = host.plugins?.getPlugin?.(pluginId);

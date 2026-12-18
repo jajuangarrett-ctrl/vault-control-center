@@ -11,7 +11,7 @@ type Workspace<L extends Leaf> = {
   iterateRootLeaves(callback: (leaf: L) => unknown): void;
   setActiveLeaf(leaf: L, options: { focus: false }): void;
 };
-export type TalkToVaultSelection = { folder: string; note: string };
+export type TalkToVaultSelection = { folder: string; note: string; previewResult?: (path: string) => Promise<boolean> };
 type EntryPoint = (selection: TalkToVaultSelection) => void;
 type LaunchOptions = {
   entryPoint(provider: Provider): EntryPoint | undefined;
