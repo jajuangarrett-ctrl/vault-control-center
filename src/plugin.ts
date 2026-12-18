@@ -24,7 +24,7 @@ type CommandHost = {
     commands?: Record<string, unknown>;
   };
   plugins?: {
-    getPlugin?: (id: string) => { openVaultVoice?: (selection: TalkToVaultSelection) => void } | null;
+    getPlugin?: (id: string) => { openVaultVoice?: (selection: TalkToVaultSelection) => void; openFolderNavigatorAtPath?: (path: string, preview: (path: string) => Promise<void>) => boolean } | null;
   };
 };
 
@@ -345,6 +345,33 @@ export default class VaultControlCenterPlugin extends Plugin {
       new Notice("To use Talk to Vault, enable FJG File Focus Duo or FJG Objective Manager in Community plugins.");
     } else if (outcome.outcome === "failed") {
       new Notice("Talk to Vault could not open. Try opening it directly from its provider plugin.");
+    }
+  }
+
+  browseFileFolder(origin: WorkspaceLeaf, path: string): void {
+    const view = this.companionView(origin);
+    if (!view) return;
+    const file = this.app.vault.getAbstractFileByPath(path);
+    const folder = file instanceof TFile ? file.parent : null;
+    if (!file || !folder || !view.companionEntryIsLive(file) || !view.companionEntryIsLive(folder)) {
+      new Notice("That file is not available from the dashboard.");
+      return;
+    }
+    const navigator = (this.app as unknown as CommandHost).plugins?.getPlugin?.("fjg-note-navigator-toolbar");
+    if (!navigator?.openFolderNavigatorAtPath) {
+      new Notice("Enable or update FJG Note Navigator Toolbar to browse this file’s folder.");
+      return;
+    }
+    try {
+      const opened = navigator.openFolderNavigatorAtPath(folder.path, async (selectedPath) => {
+        const selected = this.app.vault.getAbstractFileByPath(selectedPath);
+        if (!(selected instanceof TFile) || !await this.companionBridge.preview(origin, selected)) {
+          new Notice("That file is not available from the dashboard.");
+        }
+      });
+      if (!opened) new Notice("That folder is no longer available.");
+    } catch {
+      new Notice("Folder Navigator could not open this folder.");
     }
   }
 

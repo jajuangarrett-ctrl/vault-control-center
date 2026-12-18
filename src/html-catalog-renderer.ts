@@ -1,3 +1,4 @@
+import { bindFileFolderGesture } from "./file-folder-gesture";
 import { createButton, createControlButton, createEmptyState, createIcon, formatRelativeTime } from "./dom";
 import type { CatalogPage, CatalogSnapshot } from "./html-viewer-catalog";
 
@@ -14,6 +15,7 @@ export interface HtmlCatalogControls {
   refresh(): void;
   generate(): void;
   open(path: string): void;
+  browseFileFolder(path: string): void;
   thumbnail(path: string): Promise<string | null>;
 }
 
@@ -113,6 +115,7 @@ function renderCard(
   const meta = copy.createDiv({ cls: "fjg-vcc-html-card-meta" });
   meta.createSpan({ text: item.path });
   if (item.modifiedAt > 0) meta.createSpan({ text: formatRelativeTime(item.modifiedAt) });
+  bindFileFolderGesture(card, item.path, controls.browseFileFolder);
   card.addEventListener("click", () => controls.open(item.path));
 }
 

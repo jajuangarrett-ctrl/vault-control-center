@@ -1,3 +1,4 @@
+import { bindFileFolderGesture } from "./file-folder-gesture";
 import { bindNavigationTap } from "./mobile-tab-tap";
 import { createControlButton } from "./dom";
 import { Menu, Notice, Platform, setIcon } from "obsidian";
@@ -88,6 +89,7 @@ export interface DashboardRenderContext {
   clearSearch: () => void;
   navigate: (route: DashboardRoute) => void;
   openFile: (path: string) => void;
+  browseFileFolder: (path: string) => void;
   openBookmark: (bookmark: DashboardBookmark) => void;
   openExternal: (url: string) => void;
   capture: (commandId: string, label: string) => void;
@@ -224,8 +226,10 @@ export function renderFileReview(parent: HTMLElement, context: DashboardRenderCo
           const entry = entries.createDiv({ cls: "fjg-vcc-review-row" });
           const main = entry.createDiv({ cls: "fjg-vcc-review-main" });
           const path = row.currentPath!;
-          createButton(main, { label: row.file!.name, className: "fjg-vcc-review-filename", onClick: () => reviewPath(path) ? context.openFile(path) : context.openReviewFile(row) });
-          renderReviewPath(main, row, context.openReviewFile);
+          const filename = createButton(main, { label: row.file!.name, className: "fjg-vcc-review-filename", onClick: () => reviewPath(path) ? context.openFile(path) : context.openReviewFile(row) });
+          bindFileFolderGesture(filename, path, context.browseFileFolder);
+          const pathLink = renderReviewPath(main, row, context.openReviewFile);
+          if (row.file?.path === path) bindFileFolderGesture(pathLink, path, context.browseFileFolder);
           const actions = entry.createDiv({ cls: "fjg-vcc-review-actions" });
           createButton(actions, { label: "Move", icon: "folder-input", className: "fjg-vcc-button is-primary",
             title: `Choose a destination for ${row.file!.name}`, onClick: () => context.moveReviewFile(row) });
@@ -465,7 +469,9 @@ function renderSignals(parent: HTMLElement, context: DashboardRenderContext): vo
   const copy = triage.createSpan({ cls: "fjg-vcc-signal-copy" });
   copy.createSpan({ cls: "fjg-vcc-signal-label", text: "Email Triage" });
   copy.createSpan({ cls: "fjg-vcc-signal-value fjg-vcc-signal-action", text: "Open" });
-  triage.addEventListener("click", () => context.openFile("00 Inbox/Email Triage/Comprehensive Email Triage.md"));
+  const triagePath = "00 Inbox/Email Triage/Comprehensive Email Triage.md";
+  bindFileFolderGesture(triage, triagePath, context.browseFileFolder);
+  triage.addEventListener("click", () => context.openFile(triagePath));
 }
 
 function renderCurrentWork(parent: HTMLElement, context: DashboardRenderContext): void {
@@ -551,6 +557,7 @@ function renderTaskManagement(parent: HTMLElement, context: DashboardRenderConte
     main.createSpan({ cls: "fjg-vcc-row-title", text: task.title });
     main.createSpan({ cls: "fjg-vcc-row-meta", text: ["Do First", task.project, task.assignee].filter(Boolean).join(" · ") });
     row.createSpan({ cls: "fjg-vcc-row-end", text: task.dueDate || "No due date" });
+    bindFileFolderGesture(row, task.vaultPath, context.browseFileFolder);
     row.addEventListener("click", () => context.openFile(task.vaultPath));
   }
 }
@@ -708,6 +715,8 @@ function renderFolderCollection(
       ? () => context.openFile(folderView.latestFile?.path ?? "")
       : undefined,
   });
+  const latest = detail.header.querySelector<HTMLButtonElement>(".fjg-vcc-text-action");
+  if (latest && folderView?.latestFile) bindFileFolderGesture(latest, folderView.latestFile.path, context.browseFileFolder);
   if (!selected || !folderView) {
     createEmptyState(
       detail.body,
@@ -1006,6 +1015,7 @@ function renderBookmarks(parent: HTMLElement, context: DashboardRenderContext): 
     main.createSpan({ cls: "fjg-vcc-row-title", text: bookmark.label });
     main.createSpan({ cls: "fjg-vcc-row-path", text: bookmark.group || bookmark.displayTarget });
     row.createSpan({ cls: "fjg-vcc-row-end", text: bookmark.type });
+    if (bookmark.type === "file") bindFileFolderGesture(row, bookmark.target, context.browseFileFolder);
     row.addEventListener("click", () => context.openBookmark(bookmark));
   }
   if (context.data.metrics.hiddenBookmarks > 0) {
@@ -1187,6 +1197,7 @@ function renderFileRow(
     cls: "fjg-vcc-row-end",
     text: endText ?? formatRelativeTime(file.modifiedAt),
   });
+  bindFileFolderGesture(row, file.path, context.browseFileFolder);
   row.addEventListener("click", () => context.openFile(file.path));
 }
 
@@ -1215,6 +1226,7 @@ function renderPeopleRows(
     main.createSpan({ cls: "fjg-vcc-row-title", text: file.title });
     main.createSpan({ cls: "fjg-vcc-row-meta", text: "Agenda file" });
     row.createSpan({ cls: "fjg-vcc-row-end", text: formatRelativeTime(file.modifiedAt) });
+    bindFileFolderGesture(row, file.path, context.browseFileFolder);
     row.addEventListener("click", () => context.openFile(file.path));
   }
 }

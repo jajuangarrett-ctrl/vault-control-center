@@ -1,3 +1,4 @@
+import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
 import type { TAbstractFile } from "obsidian";
 import type { CompanionSelection } from "./companion-contract";
 import { confirmsPreviewTaskBatch, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
@@ -967,6 +968,7 @@ export class VaultControlCenterView extends ItemView {
         open: (path) => {
           if (this.route === "html" && this.htmlCatalog.items.some((item) => item.path === path)) void this.openHtml(path);
         },
+        browseFileFolder: (path) => this.browseFileFolder(path),
         thumbnail: (path) => readLocalCatalogThumbnail(this.app, path, this.plugin.settings.htmlThumbnailFolder),
       },
       fileReview: this.plugin.fileReview.snapshot,
@@ -1005,6 +1007,7 @@ export class VaultControlCenterView extends ItemView {
       },
       navigate: (route) => this.navigate(route),
       openFile: (path) => void this.openPreview(path),
+      browseFileFolder: (path) => this.browseFileFolder(path),
       openBookmark: (bookmark) => void this.openBookmark(bookmark),
       openExternal: (url) => this.openExternal(url),
       capture: (commandId, label) => this.plugin.executeCapture(commandId, label),
@@ -1335,6 +1338,8 @@ export class VaultControlCenterView extends ItemView {
     }
   }
 
+  private browseFileFolder(path: string): void { this.plugin.browseFileFolder(this.leaf, path); }
+
   private async openPreview(
     path: string,
     options: PreviewOpenOptions = {}
@@ -1532,6 +1537,7 @@ export class VaultControlCenterView extends ItemView {
       attr: { id: headingId, tabindex: "-1", title: previewTitle },
     });
     heading.createSpan({ cls: "fjg-vcc-preview-title-label", text: previewTitle });
+    bindFileFolderGesture(heading, file.path, (path) => this.browseFileFolder(path));
     const pathId = `${headingId}-file-details`;
     const detailsButton = createButton(heading, {
       label: previewTitle,
@@ -1847,6 +1853,10 @@ export class VaultControlCenterView extends ItemView {
           if (!linkTarget) return;
           const { path } = parseLinktext(linkTarget);
           const destination = this.app.metadataCache.getFirstLinkpathDest(path, file.path);
+          if (destination && takeFileFolderGesture(event)) {
+            this.browseFileFolder(destination.path);
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           if (destination) void this.openPreview(destination.path);
