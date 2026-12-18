@@ -47,3 +47,7 @@
 .fjg-vcca-rows { display: grid; gap: .25rem; min-width: 0; }
 .is-mobile .fjg-vcca-panel button { min-height: 44px; }
 .is-mobile .fjg-vcca-modal .fjg-vcca-panel { padding: .25rem; }
+
+.fjg-vcca-search-input { width: 100%; }
+.fjg-vcca-search-results { padding: 0; max-height: min(52vh, 28rem); overflow: auto; }
+.fjg-vcca-search-results button { align-items: flex-start; }

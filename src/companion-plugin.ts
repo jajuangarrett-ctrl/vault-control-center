@@ -3,9 +3,12 @@ import { DASHBOARD_VIEW_TYPE } from "./types";
 import { COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type VaultCompanionBridge } from "./companion-contract";
 import { exactNoteLink, FolderHistory } from "./companion-navigation";
 
+const AGENDA = "agenda-capture:open-agenda-center";
+type OmniSearchAPI = { search(query: string): Promise<{ path: string }[]> };
+type NavigatorAPI = { openFolderNavigatorAtPath?(path: string, preview: (path: string) => Promise<void>): boolean };
 const CAPTURE = "fjg-task-manager:quick-capture";
 type Host = {
-  plugins?: { getPlugin(id: string): { companionBridge?: VaultCompanionBridge } | null };
+  plugins?: { getPlugin(id: string): { companionBridge?: VaultCompanionBridge; api?: OmniSearchAPI } & NavigatorAPI | null };
   commands?: { commands?: Record<string, unknown>; executeCommandById(id: string): boolean };
 };
 type Source = { leaf: WorkspaceLeaf; bridge: VaultCompanionBridge };
@@ -20,6 +23,39 @@ export default class CompanionPlugin extends Plugin {
 
   private get host(): Host { return this.app as unknown as Host; }
   get canCapture(): boolean { return Boolean(this.host.commands?.commands?.[CAPTURE]); }
+
+  get canAgenda(): boolean { return Boolean(this.host.commands?.commands?.[AGENDA]); }
+  private get omni(): OmniSearchAPI | undefined { return this.host.plugins?.getPlugin("omnisearch")?.api; }
+  private get navigator(): NavigatorAPI | null | undefined { return this.host.plugins?.getPlugin("fjg-note-navigator-toolbar"); }
+  get canSearch(): boolean { return typeof this.omni?.search === "function"; }
+  get canNavigate(): boolean { return typeof this.navigator?.openFolderNavigatorAtPath === "function"; }
+
+  launchAgenda(): void {
+    if (!this.host.commands?.executeCommandById(AGENDA)) new Notice("Enable Agenda Capture to open Agenda Center.");
+  }
+
+  async previewResult(source: Source, path: string): Promise<boolean> {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    return this.enabled && this.bridge === source.bridge && file instanceof TFile &&
+      source.bridge.preview(source.leaf, file);
+  }
+
+  launchNavigator(source: Source, folder: TFolder): void {
+    const navigator = this.navigator;
+    if (!navigator?.openFolderNavigatorAtPath) { new Notice("Enable or update FJG Note Navigator Toolbar."); return; }
+    if (source.bridge.list(source.leaf, folder) === null ||
+        !navigator.openFolderNavigatorAtPath(folder.path, async (path) => {
+          if (!await this.previewResult(source, path)) new Notice("That file is not available in Vault Control Center.");
+        })) {
+      new Notice("That folder is no longer available.");
+    }
+  }
+
+  launchSearch(source: Source): void {
+    const api = this.omni;
+    if (!api?.search) { new Notice("Enable Omnisearch to search the vault."); return; }
+    new CompanionSearchModal(this, source, (query) => api.search(query)).open();
+  }
 
   onload(): void {
     this.enabled = true;
@@ -152,6 +188,82 @@ class CompanionModal extends Modal {
   }
 }
 
+class CompanionSearchModal extends Modal {
+  private timer?: number;
+  private request = 0;
+  private active = false;
+  constructor(private readonly plugin: CompanionPlugin, private readonly source: Source,
+    private readonly search: OmniSearchAPI["search"]) { super(plugin.app); }
+
+  onOpen(): void {
+    this.active = true;
+    this.setTitle("Omnisearch");
+    const input = this.contentEl.createEl("input", { type: "search", cls: "fjg-vcca-search-input",
+      attr: { placeholder: "Search the vault…", "aria-label": "Search with Omnisearch" } });
+    const status = this.contentEl.createEl("p", { text: "Results open in Vault Control Center.", attr: { role: "status" } });
+    const results = this.contentEl.createDiv({ cls: "fjg-vcca-panel fjg-vcca-search-results" });
+    const win = input.ownerDocument.defaultView!;
+    let opening = false;
+    input.addEventListener("input", () => {
+      win.clearTimeout(this.timer);
+      const id = ++this.request;
+      const query = input.value.trim();
+      results.empty();
+      status.setText(query ? "Searching…" : "Results open in Vault Control Center.");
+      if (!query) return;
+      this.timer = win.setTimeout(async () => {
+        try {
+          const matches = await this.search(query);
+          if (!this.active || id !== this.request) return;
+          let count = 0;
+          const seen = new Set<string>();
+          const visibleByFolder = new Map<TFolder, Set<unknown>>();
+          for (const match of matches) {
+            const file = this.plugin.app.vault.getAbstractFileByPath(match.path);
+            if (!(file instanceof TFile) || !file.parent || seen.has(file.path)) continue;
+            let visible = visibleByFolder.get(file.parent);
+            if (!visible) {
+              visible = new Set(this.source.bridge.list(this.source.leaf, file.parent) ?? []);
+              visibleByFolder.set(file.parent, visible);
+            }
+            if (!visible.has(file)) continue;
+            seen.add(file.path);
+            count++;
+            const row = results.createEl("button", { attr: { type: "button" } });
+            const title = row.createDiv();
+            title.createEl("strong", { text: file.name });
+            title.createEl("small", { text: file.path });
+            row.addEventListener("click", async () => {
+              if (!this.active || opening) return;
+              opening = true;
+              try {
+                if (await this.plugin.previewResult(this.source, file.path)) this.close();
+                else status.setText("That file is no longer available in Vault Control Center.");
+              } catch { status.setText("That file could not open in Vault Control Center."); }
+              finally { opening = false; }
+            });
+            if (count >= 25) break;
+          }
+          status.setText(count ? "Enter opens the first result. Tab moves through results." : "No available matches.");
+        } catch {
+          if (this.active && id === this.request) status.setText("Omnisearch could not finish. Try again.");
+        }
+      }, 160);
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); results.querySelector("button")?.click(); }
+    });
+    input.focus();
+  }
+
+  onClose(): void {
+    this.active = false;
+    this.request++;
+    this.contentEl.ownerDocument.defaultView?.clearTimeout(this.timer);
+    this.contentEl.empty();
+  }
+}
+
 class ActionPanel {
   private readonly history = new FolderHistory<TFolder>();
   private sourceLeaf: WorkspaceLeaf | null = null;
@@ -221,7 +333,7 @@ class ActionPanel {
     const folder = source && this.history.current;
     const entries = folder && source ? source.bridge.list(source.leaf, folder) : null;
     if (folder && !entries) this.history.reset();
-    const state = JSON.stringify([this.plugin.hasBridge, this.plugin.canCapture, !!source,
+    const state = JSON.stringify([this.plugin.hasBridge, this.plugin.canCapture, this.plugin.canAgenda, this.plugin.canNavigate, this.plugin.canSearch, !!source,
       selection?.file?.path, selection?.folder.path, entries ? folder?.path : null,
       entries?.map(item => item.path), this.history.canBack, this.history.canForward]);
     if (!force && state === this.key) return;
@@ -229,6 +341,18 @@ class ActionPanel {
     this.root.empty();
 
     if (!this.dismiss) this.root.createEl("h3", { text: "Quick Actions" });
+    const shortcuts = this.root.createDiv({ cls: "fjg-vcca-grid" });
+    this.button(shortcuts, "search", "Omnisearch", () => {
+      if (!source || !this.live(source)) return;
+      this.dismiss?.(); this.plugin.launchSearch(source);
+    }, !source || !this.plugin.canSearch, "Search the vault and preview results in Vault Control Center.");
+    this.button(shortcuts, "folder-search", "Folder Navigator", () => {
+      if (!source || !selection || !this.selected(source, selection)) return;
+      this.dismiss?.(); this.plugin.launchNavigator(source, selection.folder);
+    }, !selection || !this.plugin.canNavigate, "Open the selected folder in Folder Navigator; file picks stay in Vault Control Center.");
+    this.button(shortcuts, "calendar-days", "Agenda Center", () => {
+      this.dismiss?.(); this.plugin.launchAgenda();
+    }, !this.plugin.canAgenda, "Open Agenda Center without publishing or creating anything.");
     const target = this.root.createDiv({ cls: "fjg-vcca-target", attr: { "aria-live": "polite" } });
     if (!source || !selection) {
       target.createEl("strong", { text: !this.plugin.hasBridge ? "Vault Control Center 0.3.55+ required" : "No Vault Control Center selection" });

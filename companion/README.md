@@ -1,4 +1,4 @@
-# FJG Vault Center Companion (0.1.0)
+# FJG Vault Center Companion (0.1.1)
 
 Optional Obsidian community plugin. Requires **Vault Control Center 0.3.55 or newer**. Objective Manager is only required for Quick Capture.
 
@@ -11,5 +11,12 @@ Optional Obsidian community plugin. Requires **Vault Control Center 0.3.55 or ne
 - **Quick Capture** opens Objective Manager’s existing capture form. Choose the destination in that form; the companion does not pre-link the selection, create a task, or share any data.
 
 Install the companion ZIP from the Vault Control Center release: extract the `fjg-vault-center-companion` folder into the vault’s `.obsidian/plugins` directory, reload Obsidian, then enable **FJG Vault Center Companion** under Community plugins. Update Vault Control Center separately. On a synced device, both community plugins must be installed and enabled there.
+
+### Shortcuts
+
+- **Omnisearch** uses the enabled Omnisearch plugin's local index and opens selected results in the originating Vault Control Center preview.
+- **Folder Navigator** uses FJG Note Navigator Toolbar **0.1.38 or newer**. Starts in the dashboard's selected folder and opens picked files in its preview.
+- **Agenda Center** uses the existing Agenda Capture open command. It does not publish the agenda or capture an item.
+- If an optional dependency is disabled, its button is shown disabled.
 
 Build from the Vault Control Center checkout with `npm run build:companion`. The bridge is versioned in `src/companion-contract.ts`. The companion never calls the core file explorer, File Focus, or a network service.
