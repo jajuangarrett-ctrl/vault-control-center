@@ -1,4 +1,5 @@
-import { Notice, Platform, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { COMPANION_CONTEXT_EVENT, type VaultCompanionBridge } from "./companion-contract";
+import { Notice, Platform, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { isExcludedPath, isSensitivePath, normalizeVaultPath } from "./data";
 import {
   ReusableFileLeafController,
@@ -36,6 +37,34 @@ type AppWithViewRegistry = {
 export type InteractiveHtmlOpenResult = ReusableFileLeafOpenResult | "fallback";
 
 export default class VaultControlCenterPlugin extends Plugin {
+  private companionView(leaf: WorkspaceLeaf): VaultControlCenterView | null {
+    return this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE).includes(leaf) &&
+      leaf.view instanceof VaultControlCenterView ? leaf.view : null;
+  }
+
+  readonly companionBridge: VaultCompanionBridge = {
+    version: 1,
+    context: (leaf) => this.companionView(leaf)?.companionSelection() ?? null,
+    list: (leaf, folder) => {
+      const view = this.companionView(leaf);
+      if (!view?.companionEntryIsLive(folder)) return null;
+      return folder.children.filter((entry) => view.companionEntryIsLive(entry))
+        .sort((a, b) => Number(b instanceof TFolder) - Number(a instanceof TFolder) ||
+          a.name.localeCompare(b.name, undefined, { numeric: true }) || a.path.localeCompare(b.path));
+    },
+    parent: (leaf, entry) => {
+      const view = this.companionView(leaf);
+      return view?.companionEntryIsLive(entry) && entry.parent &&
+        view.companionEntryIsLive(entry.parent) ? entry.parent : null;
+    },
+    reveal: async (leaf, folder) => this.companionView(leaf)?.companionReveal(folder) ?? false,
+    preview: async (leaf, file) => this.companionView(leaf)?.companionPreview(file) ?? false,
+  };
+
+  notifyCompanion(leaf: WorkspaceLeaf): void {
+    this.app.workspace.trigger(COMPANION_CONTEXT_EVENT, leaf);
+  }
+
   fileReview!: FileReviewStore;
   settings: DashboardSettings = structuredClone(DEFAULT_SETTINGS);
   private refreshTimer: number | null = null;

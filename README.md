@@ -164,3 +164,7 @@ Mobile now lists every eligible synced HTML/HTM page, independently of desktop h
 ### BRAT delivery (0.3.19)
 
 The 0.3.18 mobile build was local-only. Version 0.3.19 publishes the renderer as a BRAT release, recognizes native mobile apps even in desktop-style layouts, and labels the mobile preview `HTML interactive · 0.3.19`. Update this plugin through BRAT and restart Obsidian on the receiving device. The original HTML file remains unchanged.
+
+## Optional left-sidebar companion
+
+The separate **FJG Vault Center Companion** follows the file or folder selected inside Vault Control Center rather than the current editor tab. See the [companion quick start](companion/README.md) for its shortcuts and installation.

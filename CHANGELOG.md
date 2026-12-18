@@ -1,3 +1,7 @@
+## 0.3.55
+
+- Add a versioned integration for the separate **FJG Vault Center Companion**. Its left-panel file actions use the selected Vault Control Center pane and never open Obsidian’s file explorer.
+
 ## 0.3.54
 
 - Keep the Markdown preview, open callouts and scroll position in place when saving checkboxes. The dashboard still updates, and changes made elsewhere can still refresh the preview.

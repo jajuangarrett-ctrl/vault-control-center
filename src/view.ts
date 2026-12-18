@@ -1,3 +1,5 @@
+import type { TAbstractFile } from "obsidian";
+import type { CompanionSelection } from "./companion-contract";
 import { confirmsPreviewTaskBatch, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
 import { createControlButton, createPanel } from "./dom";
 import { mountCaptureToday } from "./capture-today";
@@ -745,6 +747,7 @@ export class VaultControlCenterView extends ItemView {
     const region = this.contentRegionEl;
     if (!region) return;
     this.rootEl?.setAttribute("data-current-route", this.route);
+    this.plugin.notifyCompanion?.(this.leaf);
     if (this.route === "automations") {
       // Leave the live card mounted during general dashboard refresh and search;
       // it owns its own status polling, request state, and keyboard targets.
@@ -825,6 +828,57 @@ export class VaultControlCenterView extends ItemView {
     this.renderState.selectedTaskSubfolderPath = root
       ? resolveProgramFolderPath(root, this.renderState.selectedTaskSubfolderPath || root.path)
       : restoredRoot?.path ?? "";
+  }
+
+  companionEntryIsLive(entry: TAbstractFile): boolean {
+    return (entry === this.app.vault.getRoot() ||
+      this.app.vault.getAbstractFileByPath(entry.path) === entry) &&
+      !isExcludedPath(entry.path) && !isSensitivePath(entry.path);
+  }
+
+  companionSelection(): CompanionSelection | null {
+    const file = this.activePreviewFile;
+    if (file) {
+      return this.companionEntryIsLive(file) && file.parent &&
+        this.companionEntryIsLive(file.parent) ? { file, folder: file.parent } : null;
+    }
+    // A missing preview may not silently turn into a folder or another file.
+    if (this.pendingPreviewPath) return null;
+    const path = this.route === "all-files" ? this.allFilesFolderPath : this.currentFolderPath();
+    const folder = path ? this.app.vault.getFolderByPath(path)
+      : this.route === "all-files" ? this.app.vault.getRoot() : null;
+    return folder && this.companionEntryIsLive(folder) ? { file: null, folder } : null;
+  }
+
+  async companionReveal(folder: TFolder): Promise<boolean> {
+    if (!this.companionEntryIsLive(folder)) return false;
+    if (!this.contentEl.isShown() || Platform.isMobile) await this.app.workspace.revealLeaf(this.leaf);
+    if (!this.companionEntryIsLive(folder)) return false;
+    // Change only the dashboard's browser. Keep the preview mounted, including
+    // an in-progress edit, while the folder is exposed in VCC's own Documents.
+    const previousRoute = this.route;
+    this.route = "all-files";
+    this.allFilesFolderPath = folder.isRoot() ? "" : folder.path;
+    this.allFilesQuery = "";
+    if (previousRoute !== this.route) this.syncHtmlCatalog();
+    this.syncAllFilesQuery(previousRoute);
+    this.renderRouteTabs();
+    this.renderMobileDock();
+    this.previewDashboardHidden = false;
+    this.previewBrowserCollapsed = false;
+    this.updatePreviewLayoutMode();
+    this.renderContent();
+    this.contentRegionEl?.scrollTo({ top: 0 });
+    void this.app.workspace.requestSaveLayout?.();
+    return true;
+  }
+
+  async companionPreview(file: TFile): Promise<boolean> {
+    if (!this.companionEntryIsLive(file)) return false;
+    if (!this.contentEl.isShown() || Platform.isMobile) await this.app.workspace.revealLeaf(this.leaf);
+    if (!this.companionEntryIsLive(file)) return false;
+    if (this.activePreviewFile !== file) await this.openPreview(file.path, { focus: Platform.isMobile });
+    return this.activePreviewFile === file;
   }
 
   currentFolderPath(): string {
@@ -2053,6 +2107,7 @@ export class VaultControlCenterView extends ItemView {
   }
 
   private syncPreviewSelection(): void {
+    this.plugin.notifyCompanion?.(this.leaf);
     const activePath = this.activePreviewFile?.path || this.pendingPreviewPath;
     for (const row of Array.from(
       this.contentRegionEl?.querySelectorAll<HTMLElement>("[data-file-path]") ?? []
