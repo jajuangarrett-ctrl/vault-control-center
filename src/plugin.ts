@@ -1,4 +1,4 @@
-import { COMPANION_CONTEXT_EVENT, type VaultCompanionBridge } from "./companion-contract";
+import { COMPANION_CONTEXT_EVENT, COMPANION_PLUGIN_ID, type CompanionQuickActions, type VaultCompanionBridge } from "./companion-contract";
 import { Notice, Platform, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { isExcludedPath, isSensitivePath, normalizeVaultPath } from "./data";
 import {
@@ -24,7 +24,7 @@ type CommandHost = {
     commands?: Record<string, unknown>;
   };
   plugins?: {
-    getPlugin?: (id: string) => { openVaultVoice?: (selection: TalkToVaultSelection) => void; openFolderNavigatorAtPath?: (path: string, preview: (path: string) => Promise<void>) => boolean } | null;
+    getPlugin?: (id: string) => Partial<CompanionQuickActions> & { openVaultVoice?: (selection: TalkToVaultSelection) => void; openFolderNavigatorAtPath?: (path: string, preview: (path: string) => Promise<void>) => boolean } | null;
   };
 };
 
@@ -60,6 +60,20 @@ export default class VaultControlCenterPlugin extends Plugin {
     reveal: async (leaf, folder) => this.companionView(leaf)?.companionReveal(folder) ?? false,
     preview: async (leaf, file) => this.companionView(leaf)?.companionPreview(file) ?? false,
   };
+
+  private get quickActionsProvider(): CompanionQuickActions | null {
+    const candidate = (this.app as unknown as CommandHost).plugins?.getPlugin?.(COMPANION_PLUGIN_ID);
+    return candidate?.quickActionsAvailable && typeof candidate.openQuickActions === "function"
+      ? candidate as CompanionQuickActions : null;
+  }
+
+  get hasQuickActions(): boolean { return this.quickActionsProvider !== null; }
+
+  openQuickActions(leaf: WorkspaceLeaf, trigger: HTMLElement): void {
+    const provider = this.quickActionsProvider;
+    if (provider) provider.openQuickActions(leaf, trigger);
+    else new Notice("Enable or update FJG Vault Center Companion to use Quick Actions.");
+  }
 
   notifyCompanion(leaf: WorkspaceLeaf): void {
     this.app.workspace.trigger(COMPANION_CONTEXT_EVENT, leaf);

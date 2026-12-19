@@ -1,3 +1,8 @@
+## 0.3.58
+
+- Add a compact Quick Actions launcher in reading mode and on the dashboard for Mac and mobile when Companion 0.1.2 is enabled.
+- Keep the desktop sidebar and add a shared five-action menu, including vault-relative Copy Path and Folder Navigator picks that return to the originating dashboard.
+
 ## 0.3.55
 
 - Add a versioned integration for the separate **FJG Vault Center Companion**. Its left-panel file actions use the selected Vault Control Center pane and never open Obsidian’s file explorer.

@@ -1,6 +1,14 @@
 import type { TAbstractFile, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 
 export const COMPANION_CONTEXT_EVENT = "fjg-vcc:companion-context-v1";
+export const COMPANION_AVAILABILITY_EVENT = "fjg-vcc:companion-availability";
+export const COMPANION_PLUGIN_ID = "fjg-vault-center-companion";
+
+export interface CompanionQuickActions {
+  readonly quickActionsAvailable: boolean;
+  openQuickActions(leaf?: WorkspaceLeaf, trigger?: HTMLElement): void;
+}
+
 export const COMPANION_VIEW = "fjg-vcc-companion-actions";
 
 export interface CompanionSelection {

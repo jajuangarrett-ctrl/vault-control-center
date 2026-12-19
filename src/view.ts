@@ -1,6 +1,6 @@
 import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
 import type { TAbstractFile } from "obsidian";
-import type { CompanionSelection } from "./companion-contract";
+import { COMPANION_AVAILABILITY_EVENT, type CompanionSelection } from "./companion-contract";
 import { confirmsPreviewTaskBatch, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
 import { createControlButton, createPanel } from "./dom";
 import { mountCaptureToday } from "./capture-today";
@@ -251,6 +251,13 @@ export class VaultControlCenterView extends ItemView {
     if (this.pendingPreviewPath) {
       void this.openPreview(this.pendingPreviewPath, { focus: false, recordHistory: false });
     }
+    const syncQuickActions = () => {
+      for (const button of Array.from(this.contentEl.querySelectorAll<HTMLButtonElement>(".fjg-vcc-quick-actions"))) {
+        button.hidden = !this.plugin.hasQuickActions;
+      }
+    };
+    this.registerEvent(this.app.workspace.on(COMPANION_AVAILABILITY_EVENT as "layout-change", syncQuickActions));
+    this.app.workspace.onLayoutReady(syncQuickActions);
     const refreshWhenShown = () => {
       if (this.route === "html") this.htmlCatalogFeed.reconcile();
       if (this.backgroundRefreshPending && this.contentEl.isShown()) void this.refreshWhenVisible();
@@ -549,6 +556,8 @@ export class VaultControlCenterView extends ItemView {
       onClick: () => void this.setTheme(oppositeTheme(this.plugin.settings.theme)),
     });
 
+    this.createQuickActionsButton(actions, "header");
+
     this.routeTabsEl = this.rootEl.createDiv({
       cls: "fjg-vcc-route-tabs",
       attr: { role: "tablist", "aria-label": "Dashboard views", id: `${this.browserRegionId}-tabs` },
@@ -568,6 +577,7 @@ export class VaultControlCenterView extends ItemView {
       this.plugin.openTalkToVault(this.leaf, { folder, note });
     });
     this.createPreviewDashboardToggle(readingControls);
+    this.createQuickActionsButton(readingControls, "reading");
     this.contentFrameEl = this.rootEl.createDiv({ cls: "fjg-vcc-content-frame" });
     this.contentRegionEl = this.contentFrameEl.createEl("main", {
       cls: "fjg-vcc-content",
@@ -598,6 +608,17 @@ export class VaultControlCenterView extends ItemView {
     }
 
     if (previousFocus) window.setTimeout(() => this.searchInputEl?.focus(), 0);
+  }
+
+  private createQuickActionsButton(host: HTMLElement, location: "header" | "reading"): void {
+    const button = createControlButton(host, {
+      cls: `fjg-vcc-quick-actions fjg-vcc-quick-actions-${location}`,
+      attr: { type: "button", "aria-haspopup": "dialog", "aria-label": "Quick Actions", title: "Quick Actions" },
+    });
+    createIcon(button, "zap");
+    button.createSpan({ text: "Quick Actions", cls: "fjg-vcc-quick-actions-label" });
+    button.hidden = !this.plugin.hasQuickActions;
+    bindNavigationTap(button, Platform.isMobile, () => this.plugin.openQuickActions(this.leaf, button));
   }
 
   private renderRouteTabs(): void {

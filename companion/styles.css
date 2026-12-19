@@ -51,3 +51,89 @@
 .fjg-vcca-search-input { width: 100%; }
 .fjg-vcca-search-results { padding: 0; max-height: min(52vh, 28rem); overflow: auto; }
 .fjg-vcca-search-results button { align-items: flex-start; }
+
+/* Modal remains native to Obsidian: no persistent toolbar or sidebar on mobile. */
+.modal-container:has(.fjg-vcca-quick-sheet) { align-items: flex-end; justify-content: flex-end; }
+.modal.fjg-vcca-quick-sheet {
+  --vcca-sheet-text: #f3f5ff;
+  --vcca-sheet-muted: #c2cde7;
+  width: min(100%, 29rem);
+  max-width: 100%;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+  margin: 0;
+  padding: 15px 14px max(12px, env(safe-area-inset-bottom, 0px));
+  padding-inline-end: max(14px, env(safe-area-inset-right, 0px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #384568;
+  border-radius: 20px 20px 0 0;
+  background: #1c2540;
+  color: var(--vcca-sheet-text);
+}
+.modal.fjg-vcca-quick-sheet::before {
+  content: "";
+  display: block;
+  width: 30px;
+  height: 4px;
+  border-radius: 999px;
+  margin: 0 auto 9px;
+  background: #a6b1cd;
+}
+.fjg-vcca-quick-sheet .modal-title { color: var(--vcca-sheet-text); text-align: left; margin-bottom: 8px; padding-inline-end: 44px; }
+.fjg-vcca-quick-sheet :is(.modal-close-button, .modal-header-button) { display: none; }
+.fjg-vcca-sheet-panel, .fjg-vcca-sheet-actions { display: grid; gap: 5px; min-width: 0; }
+.fjg-vcca-sheet-context { display: grid; gap: 2px; margin-bottom: 5px; overflow-wrap: anywhere; }
+.fjg-vcca-sheet-panel small { display: block; color: var(--vcca-sheet-muted); }
+.fjg-vcca-quick-sheet button.fjg-vcca-sheet-action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  gap: 10px;
+  padding: 5px 12px;
+  border: 1px solid #556383;
+  border-radius: 9px;
+  background: #26314e;
+  color: var(--vcca-sheet-text);
+  text-align: left;
+  white-space: normal;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+.fjg-vcca-quick-sheet button.fjg-vcca-sheet-action:hover:not(:disabled),
+.fjg-vcca-quick-sheet button.fjg-vcca-sheet-action:focus-visible { background: #39486d; }
+.fjg-vcca-sheet-action > span:first-child { display: inline-flex; flex: none; }
+.fjg-vcca-sheet-caption { display: grid; gap: 2px; }
+.fjg-vcca-sheet-action:disabled { opacity: .68; }
+.modal-container:has(.fjg-vcca-quick-sheet) > .modal-bg { opacity: .35 !important; }
+
+.fjg-vcca-quick-sheet button.fjg-vcca-sheet-close {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: max(8px, env(safe-area-inset-right, 0px));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--vcca-sheet-text);
+  box-shadow: none;
+}
+.fjg-vcca-quick-sheet button.fjg-vcca-sheet-close:hover,
+.fjg-vcca-quick-sheet button.fjg-vcca-sheet-close:focus-visible { background: #39486d; }
+/* Obsidian's mobile modal supplies extra header/content padding. Keep this
+   particular sheet compact while leaving other dialogs untouched. */
+.fjg-vcca-quick-sheet .modal-header {
+  min-height: 42px;
+  margin: 0 0 4px;
+  padding: 0;
+  align-items: center;
+  justify-content: flex-start;
+}
+.fjg-vcca-quick-sheet .modal-title { margin: 0; }
+.fjg-vcca-quick-sheet .modal-content { position: static; display: block; padding: 0; overflow: visible; }
+.fjg-vcca-quick-sheet button.fjg-vcca-sheet-close { inset-block-start: 20px; }

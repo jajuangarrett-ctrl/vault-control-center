@@ -4684,3 +4684,27 @@ body.fjg-vcc-shell-enabled.fjg-vcc-theme-dark .workspace-leaf-content[data-type=
 .fjg-vcc-signal-value.fjg-vcc-signal-action {
   font-size: var(--font-ui-medium, 14px);
 }
+
+/* The same launcher lives in the preview controls or the dashboard header,
+   never both. A narrow preview uses icons without adding another row. */
+.fjg-vcc .fjg-vcc-quick-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--vcc-border);
+  border-radius: 8px;
+  color: var(--vcc-text);
+  background: var(--vcc-surface-hover);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fjg-vcc .fjg-vcc-quick-actions[hidden],
+.fjg-vcc[data-preview-open="true"] .fjg-vcc-quick-actions-header { display: none; }
+body.is-mobile .fjg-vcc .fjg-vcc-quick-actions { min-width: 44px; min-height: 44px; }
+@container fjg-vcc (max-width: 480px) {
+  .fjg-vcc .fjg-vcc-quick-actions-label { display: none; }
+}

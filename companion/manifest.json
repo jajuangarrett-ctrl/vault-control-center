@@ -1,9 +1,9 @@
 {
   "id": "fjg-vault-center-companion",
   "name": "FJG Vault Center Companion",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "1.12.7",
-  "description": "Left-sidebar quick actions tied to Vault Control Center’s file and folder selection.",
+  "description": "Quick Actions menu and desktop sidebar tied to Vault Control Center’s selection.",
   "author": "Franklin Garrett",
   "isDesktopOnly": false
 }

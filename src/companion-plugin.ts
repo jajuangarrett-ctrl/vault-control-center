@@ -1,6 +1,6 @@
 import { ItemView, Modal, Notice, Platform, Plugin, TFile, TFolder, setIcon, type WorkspaceLeaf } from "obsidian";
 import { DASHBOARD_VIEW_TYPE } from "./types";
-import { COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type VaultCompanionBridge } from "./companion-contract";
+import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type VaultCompanionBridge } from "./companion-contract";
 import { exactNoteLink, FolderHistory } from "./companion-navigation";
 
 const AGENDA = "agenda-capture:open-agenda-center";
@@ -17,9 +17,15 @@ export default class CompanionPlugin extends Plugin {
   private sourceLeaf: WorkspaceLeaf | null = null;
   private panels = new Set<ActionPanel>();
   private pending = false;
-  private mobileModal: CompanionModal | null = null;
+  private quickModal: CompanionModal | null = null;
   private opening = false;
   private enabled = false;
+
+  get quickActionsAvailable(): boolean { return this.enabled; }
+
+  private notifyAvailability(): void {
+    this.app.workspace.trigger(COMPANION_AVAILABILITY_EVENT);
+  }
 
   private get host(): Host { return this.app as unknown as Host; }
   get canCapture(): boolean { return Boolean(this.host.commands?.commands?.[CAPTURE]); }
@@ -40,6 +46,28 @@ export default class CompanionPlugin extends Plugin {
       source.bridge.preview(source.leaf, file);
   }
 
+  async copyPath(text: string, doc: Document): Promise<void> {
+    try {
+      await doc.defaultView!.navigator.clipboard.writeText(text);
+      new Notice("Copied vault-relative path.");
+    } catch {
+      new Notice("Clipboard unavailable. No text was copied.");
+    }
+  }
+
+  chooseSource(origin?: WorkspaceLeaf): Source | null {
+    const bridge = this.bridge;
+    const leaf = origin ?? this.app.workspace.activeLeaf;
+    return bridge && leaf && this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE).includes(leaf)
+      ? { bridge, leaf } : null;
+  }
+
+  openQuickActions(origin?: WorkspaceLeaf, trigger?: HTMLElement): void {
+    if (!this.enabled || this.quickModal) return;
+    this.quickModal = new CompanionModal(this, this.chooseSource(origin), trigger, () => { this.quickModal = null; });
+    this.quickModal.open();
+  }
+
   launchNavigator(source: Source, folder: TFolder): void {
     const navigator = this.navigator;
     if (!navigator?.openFolderNavigatorAtPath) { new Notice("Enable or update FJG Note Navigator Toolbar."); return; }
@@ -51,7 +79,11 @@ export default class CompanionPlugin extends Plugin {
     }
   }
 
-  launchSearch(source: Source): void {
+  launchSearch(source: Source | null): void {
+    if (!source) {
+      if (!this.host.commands?.executeCommandById("omnisearch:show-modal")) new Notice("Enable Omnisearch to search the vault.");
+      return;
+    }
     const api = this.omni;
     if (!api?.search) { new Notice("Enable Omnisearch to search the vault."); return; }
     new CompanionSearchModal(this, source, (query) => api.search(query)).open();
@@ -62,6 +94,7 @@ export default class CompanionPlugin extends Plugin {
     this.registerView(COMPANION_VIEW, (leaf) => new CompanionView(leaf, this));
     this.addRibbonIcon("panel-left", "Open Vault Center Companion", () => void this.openActions());
     this.addCommand({ id: "open-actions", name: "Open quick actions", callback: () => void this.openActions() });
+    this.addCommand({ id: "open-quick-actions-menu", name: "Open Vault Quick Actions menu", callback: () => this.openQuickActions() });
     this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
       if (leaf?.view.getViewType() === DASHBOARD_VIEW_TYPE) this.sourceLeaf = leaf;
       this.refresh();
@@ -73,6 +106,7 @@ export default class CompanionPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("rename", () => this.refresh()));
     this.app.workspace.onLayoutReady(() => {
       if (!this.enabled) return;
+      this.notifyAvailability();
       if (!Platform.isMobile && this.bridge && !this.app.workspace.getLeavesOfType(COMPANION_VIEW).length) {
         void this.openActions(false);
       }
@@ -82,7 +116,8 @@ export default class CompanionPlugin extends Plugin {
 
   onunload(): void {
     this.enabled = false;
-    this.mobileModal?.close();
+    this.quickModal?.close();
+    this.notifyAvailability();
     this.app.workspace.detachLeavesOfType(COMPANION_VIEW);
     this.panels.clear();
   }
@@ -139,10 +174,7 @@ export default class CompanionPlugin extends Plugin {
     this.opening = true;
     try {
       if (Platform.isMobile) {
-        if (!this.mobileModal) {
-          this.mobileModal = new CompanionModal(this, () => { this.mobileModal = null; });
-          this.mobileModal.open();
-        }
+        this.openQuickActions();
         return;
       }
       let leaf = this.app.workspace.getLeavesOfType(COMPANION_VIEW)[0];
@@ -174,17 +206,79 @@ class CompanionView extends ItemView {
 }
 
 class CompanionModal extends Modal {
-  private panel?: ActionPanel;
-  constructor(private readonly plugin: CompanionPlugin, private readonly afterClose: () => void) { super(plugin.app); }
-  onOpen(): void {
-    this.modalEl.addClass("fjg-vcca-modal");
-    this.setTitle("Vault Center Quick Actions");
-    this.panel = this.plugin.mount(this.contentEl, () => this.close());
+  private nextAction: (() => void) | undefined;
+  constructor(private readonly plugin: CompanionPlugin, private readonly source: Source | null,
+    private readonly trigger: HTMLElement | undefined, private readonly afterClose: () => void) { super(plugin.app); }
+
+  private run(action: () => void): void {
+    if (this.nextAction) return;
+    this.nextAction = action;
+    this.close();
   }
+
+  onOpen(): void {
+    this.modalEl.addClass("fjg-vcca-quick-sheet");
+    this.setTitle("Quick Actions");
+    const close = this.contentEl.createEl("button", {
+      cls: "fjg-vcca-sheet-close",
+      attr: { type: "button", "aria-label": "Close Quick Actions", title: "Close Quick Actions" },
+    });
+    setIcon(close, "x");
+    close.addEventListener("click", () => this.close());
+    const source = this.source;
+    const picked = source?.bridge.context(source.leaf) ?? null;
+    const path = picked ? (picked.file ?? picked.folder).path || "/" : null;
+    const panel = this.contentEl.createDiv({ cls: "fjg-vcca-sheet-panel" });
+    if (picked) {
+      const context = panel.createDiv({ cls: "fjg-vcca-sheet-context" });
+      context.createEl("strong", { text: picked.file?.name ?? (picked.folder.isRoot() ? "Vault root" : picked.folder.name) });
+      context.createEl("small", { text: picked.folder.isRoot() ? "Vault root" : picked.folder.path });
+    }
+    const actions = panel.createDiv({ cls: "fjg-vcca-sheet-actions" });
+    const button = (icon: string, label: string, action: () => void, missing?: string) => {
+      const el = actions.createEl("button", { attr: { type: "button" }, cls: "fjg-vcca-sheet-action" });
+      setIcon(el.createSpan({ attr: { "aria-hidden": "true" } }), icon);
+      const caption = el.createSpan({ cls: "fjg-vcca-sheet-caption" });
+      caption.createSpan({ text: label });
+      if (missing) {
+        caption.createEl("small", { text: missing });
+        el.disabled = true;
+      }
+      el.addEventListener("click", action);
+    };
+    const sameSelection = () => {
+      if (!source || !picked || this.plugin.chooseSource(source.leaf)?.bridge !== source.bridge) return false;
+      const live = source.bridge.context(source.leaf);
+      return live?.file === picked.file && live?.folder === picked.folder &&
+        ((live.file ?? live.folder).path || "/") === path;
+    };
+    const requireSelection = (action: () => void) => {
+      if (sameSelection()) action();
+      else { this.close(); new Notice("Vault Control Center changed selection. Open Quick Actions again."); }
+    };
+    if (source && picked && path !== null) button("folder-search", "Browse This Folder", () =>
+      requireSelection(() => this.run(() => this.plugin.launchNavigator(source, picked.folder))),
+      this.plugin.canNavigate ? undefined : "Enable or update Note Navigator Toolbar");
+    button("search", "Omnisearch", () => this.run(() => this.plugin.launchSearch(
+      source && this.plugin.chooseSource(source.leaf)?.bridge === source.bridge ? source : null
+    )), this.plugin.canSearch ? undefined : "Enable Omnisearch");
+    button("calendar-days", "Agenda Center", () => this.run(() => this.plugin.launchAgenda()),
+      this.plugin.canAgenda ? undefined : "Enable Agenda Capture");
+    if (picked && path !== null) button("copy", "Copy Path", () => requireSelection(() => {
+      void this.plugin.copyPath(path, this.contentEl.ownerDocument);
+      this.close();
+    }));
+    button("square-pen", "Quick Capture", () => this.run(() => this.plugin.capture()),
+      this.plugin.canCapture ? undefined : "Enable FJG Objective Manager");
+  }
+
   onClose(): void {
-    if (this.panel) this.plugin.unmount(this.panel);
     this.contentEl.empty();
     this.afterClose();
+    const action = this.nextAction;
+    this.nextAction = undefined;
+    if (action) queueMicrotask(() => { if (this.plugin.quickActionsAvailable) action(); });
+    else if (this.trigger?.isConnected && !Platform.isMobile) this.trigger.focus({ preventScroll: true });
   }
 }
 
@@ -346,7 +440,7 @@ class ActionPanel {
       if (!source || !this.live(source)) return;
       this.dismiss?.(); this.plugin.launchSearch(source);
     }, !source || !this.plugin.canSearch, "Search the vault and preview results in Vault Control Center.");
-    this.button(shortcuts, "folder-search", "Folder Navigator", () => {
+    this.button(shortcuts, "folder-search", "Browse This Folder", () => {
       if (!source || !selection || !this.selected(source, selection)) return;
       this.dismiss?.(); this.plugin.launchNavigator(source, selection.folder);
     }, !selection || !this.plugin.canNavigate, "Open the selected folder in Folder Navigator; file picks stay in Vault Control Center.");
@@ -378,21 +472,19 @@ class ActionPanel {
           else new Notice("That folder is no longer available.");
         });
       });
-      this.button(grid, "link", selection.file ? "Copy link" : "Copy folder path", () => {
-        if (!this.selected(source, selection)) return;
-        if (selection.file) void this.copy(exactNoteLink(selection.file.path), "note link");
-        else void this.copy(selection.folder.isRoot() ? "/" : selection.folder.path, "folder path");
+      if (selection.file) this.button(grid, "link", "Copy link", () => {
+        if (this.selected(source, selection) && selection.file) void this.copy(exactNoteLink(selection.file.path), "note link");
       });
       this.button(grid, "square-pen", "Quick Capture", () => {
         this.dismiss?.();
         this.plugin.capture();
       }, !this.plugin.canCapture, "Opens Objective Manager. You choose the destination; nothing is linked automatically.");
+      this.button(grid, "copy", "Copy Path", () => {
+        if (this.selected(source, selection)) void this.plugin.copyPath(item.path || "/", this.root.ownerDocument);
+      });
       const more = this.root.createEl("details", { cls: "fjg-vcca-more" });
       more.createEl("summary", { text: "More paths" });
       const actions = more.createDiv({ cls: "fjg-vcca-grid" });
-      this.button(actions, "file", "Copy item path", () => {
-        if (this.selected(source, selection)) void this.copy(item.path, "vault-relative path");
-      });
       this.button(actions, "folder", "Copy parent folder", () => {
         const parent = selection.file ? selection.folder : source.bridge.parent(source.leaf, item);
         if (this.selected(source, selection) && parent) void this.copy(parent.isRoot() ? "/" : parent.path, "parent folder path");

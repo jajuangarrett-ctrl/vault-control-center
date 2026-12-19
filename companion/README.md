@@ -1,10 +1,11 @@
-# FJG Vault Center Companion (0.1.1)
+# FJG Vault Center Companion (0.1.2)
 
-Optional Obsidian community plugin. Requires **Vault Control Center 0.3.55 or newer**. Objective Manager is only required for Quick Capture.
+Optional Obsidian community plugin. Requires **Vault Control Center 0.3.58 or newer** for the in-dashboard button (the standalone sidebar works with 0.3.55+). Objective Manager is only required for Quick Capture.
 
 - Desktop: open **Vault Center Quick Actions** in the left sidebar, click the companion’s ribbon icon, or use **FJG Vault Center Companion: Open quick actions** in the command palette.
-- Mobile: use the same ribbon icon or command to open a compact Actions sheet.
-- The heading shows the exact file being previewed in the last-focused Vault Control Center pane, or the selected folder when no file is open. It never falls back to another editor tab.
+- Mac and mobile: choose **Quick Actions** in the dashboard header or the compact reading controls. The menu has Browse This Folder, Omnisearch, Agenda Center, Copy Path, and Quick Capture. No sidebar is needed on mobile.
+- Anywhere: use **FJG Vault Center Companion: Open Vault Quick Actions menu**. Without an active Vault Control Center tab, the menu shows only general actions and Omnisearch opens its regular search.
+- The menu shows the exact file or folder selected in the invoking Vault Control Center tab; the Mac sidebar continues to follow the last-focused dashboard. Neither uses an unrelated editor tab. **Copy Path** copies the selected vault-relative file or folder path, not a link.
 - **Browse folder** shows siblings; folders also navigate Vault Control Center’s Documents view. **Up**, **Back**, and **Forward** work within the companion’s open folder list. Clicking a file opens it inside the same Vault Control Center preview.
 - **Reveal in Vault Center** selects the enclosing folder in Vault Control Center’s Documents view and leaves the preview mounted. On a narrow screen the preview may still cover the Documents view; use Browse folder to see the files without closing it.
 - **Copy link** copies a vault-relative link to the exact file; folders copy their path. **More paths** has item, parent, and (on desktop) full path actions.
@@ -15,7 +16,7 @@ Install the companion ZIP from the Vault Control Center release: extract the `fj
 ### Shortcuts
 
 - **Omnisearch** uses the enabled Omnisearch plugin's local index and opens selected results in the originating Vault Control Center preview.
-- **Folder Navigator** uses FJG Note Navigator Toolbar **0.1.38 or newer**. Starts in the dashboard's selected folder and opens picked files in its preview.
+- **Browse This Folder** uses FJG Note Navigator Toolbar **0.1.38 or newer**. Starts in the dashboard's selected folder and opens picked files in its preview.
 - **Agenda Center** uses the existing Agenda Capture open command. It does not publish the agenda or capture an item.
 - If an optional dependency is disabled, its button is shown disabled.
 
