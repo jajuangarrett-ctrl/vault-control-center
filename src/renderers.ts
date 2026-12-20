@@ -78,6 +78,10 @@ export interface DashboardRenderContext {
   activePreviewPath: string;
   allFiles: VaultFolderListing | null;
   allFilesQuery: string;
+  folderHomeAvailable: (path: string) => boolean;
+  renderFolderHome: (parent: HTMLElement, path: string, name: string, back: () => void, browse: () => void) => void;
+  browseFolderHomeFiles: (path: string) => void;
+  showFolderHomeButton: (parent: HTMLElement, path: string) => void;
   openAllFiles: () => void;
   selectVaultFolder: (path: string) => void;
   folderRailId: string;
@@ -341,12 +345,20 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (
     actionIcon: "arrow-left",
     onAction: () => context.navigate("home"),
   });
+  const last = snapshot.breadcrumbs[snapshot.breadcrumbs.length - 1];
+  const ancestors = snapshot.breadcrumbs.slice(0, -1).reverse();
+  if (!context.allFilesQuery.trim() && context.folderHomeAvailable(snapshot.path)) {
+    context.renderFolderHome(panel.body, snapshot.path, last.name, () => context.selectVaultFolder(vaultFolderParent(snapshot.path)), () => context.browseFolderHomeFiles(snapshot.path));
+    return;
+  }
   const toolbar = panel.body.createEl("nav", {
     cls: "fjg-vcc-folder-toolbar fjg-vcc-all-files-location",
     attr: { "aria-label": "Vault folder navigation" },
   });
-  const last = snapshot.breadcrumbs[snapshot.breadcrumbs.length - 1];
-  const ancestors = snapshot.breadcrumbs.slice(0, -1).reverse();
+  if (context.folderHomeAvailable(snapshot.path) === false && snapshot.path) {
+    // The callback shows the control only when this is an opted-in folder.
+    context.showFolderHomeButton(toolbar, snapshot.path);
+  }
   let pathMenu: Menu | null = null;
   if (ancestors.length) {
     const up = createControlButton(toolbar, {
@@ -708,10 +720,11 @@ function renderFolderCollection(
         options.selectedFolderPath || selected.path
       )
     : null;
+  const hasHome = Boolean(folderView && context.folderHomeAvailable(folderView.path));
   const detail = createPanel(layout, selected?.name ?? `${options.title} detail`, {
-    actionLabel: folderView?.latestFile ? "Preview latest" : undefined,
+    actionLabel: !hasHome && folderView?.latestFile ? "Preview latest" : undefined,
     actionIcon: "file-up",
-    onAction: folderView?.latestFile
+    onAction: !hasHome && folderView?.latestFile
       ? () => context.openFile(folderView.latestFile?.path ?? "")
       : undefined,
   });
@@ -727,6 +740,10 @@ function renderFolderCollection(
     return;
   }
 
+  if (hasHome) {
+    context.renderFolderHome(detail.body, folderView.path, folderView.name, () => context.showFolderRoots(), () => context.browseFolderHomeFiles(folderView.path));
+    return;
+  }
   const summary = detail.body.createDiv({ cls: "fjg-vcc-detail-summary" });
   summary.createEl("strong", {
     text: `${folderView.count} file${folderView.count === 1 ? "" : "s"}`,
@@ -776,6 +793,7 @@ function renderFolderCollection(
       });
     }
   }
+  context.showFolderHomeButton(toolbar, folderView.path);
   const copyActions = toolbar.createDiv({
     cls: "fjg-vcc-folder-copy-actions",
     attr: { role: "group", "aria-label": "Copy folder paths" },

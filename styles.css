@@ -4708,3 +4708,27 @@ body.is-mobile .fjg-vcc .fjg-vcc-quick-actions { min-width: 44px; min-height: 44
 @container fjg-vcc (max-width: 480px) {
   .fjg-vcc .fjg-vcc-quick-actions-label { display: none; }
 }
+
+/* Opt-in Folder Homes preserve the normal file browser behind Browse Files. */
+.fjg-vcc-folder-home{container-type:inline-size;max-width:76rem;margin-inline:auto;padding:8px 0 12px;min-width:0}
+.fjg-vcc .fjg-vcc-folder-home .fjg-vcc-home-controls{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.fjg-vcc .fjg-vcc-folder-home .fjg-vcc-folder-heading{font-size:clamp(1.55rem,4cqi,2.2rem);line-height:1.1;margin:0 0 6px;overflow-wrap:anywhere}
+.fjg-vcc-folder-home-kicker{font-size:.78rem;color:var(--text-muted)}
+.fjg-vcc-home-intro{color:var(--text-muted);margin:0 0 12px;font-size:.91rem}
+.fjg-vcc-home-intro:empty{display:none}
+.fjg-vcc-home-callout{display:flex;align-items:flex-start;gap:9px;border:1px solid var(--background-modifier-border);border-inline-start:3px solid var(--interactive-accent);border-radius:12px;background:var(--background-secondary);padding:10px 12px;margin:0 0 14px;font-size:.86rem}
+.fjg-vcc-home-section{margin:0 0 14px}
+.fjg-vcc-home-section h4{font-size:.92rem;margin:0 0 7px}
+.fjg-vcc-home-link-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fjg-vcc .fjg-vcc-folder-home button.fjg-vcc-home-link{display:flex;align-items:flex-start;justify-content:flex-start;gap:9px;text-align:start;min-width:0;width:100%;height:auto;min-height:54px;border:1px solid var(--background-modifier-border);border-radius:12px;background:var(--background-primary);color:var(--text-normal);white-space:normal;padding:9px 11px}
+.fjg-vcc .fjg-vcc-folder-home button.fjg-vcc-home-link:hover:not(:disabled){border-color:var(--interactive-accent);background:var(--background-secondary)}
+.fjg-vcc .fjg-vcc-folder-home button.fjg-vcc-home-link:focus-visible{outline:2px solid var(--interactive-accent);outline-offset:1px}
+.fjg-vcc-home-link .fjg-vcc-icon{margin-top:2px;flex-shrink:0}
+.fjg-vcc-home-link-copy{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;font-size:.91rem}
+.fjg-vcc-home-link-copy span{color:var(--text-muted);font-size:.78rem}
+.fjg-vcc-home-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 0}
+@container (max-width:440px){
+  .fjg-vcc-home-link-grid{grid-template-columns:minmax(0,1fr);gap:6px}
+  .fjg-vcc .fjg-vcc-folder-home button.fjg-vcc-home-link{min-height:44px;padding:7px 9px}
+  .fjg-vcc .fjg-vcc-folder-home .fjg-vcc-home-actions button,.fjg-vcc .fjg-vcc-folder-home .fjg-vcc-home-controls button{min-height:44px}
+}

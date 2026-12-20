@@ -1,3 +1,4 @@
+import { folderHomeNotePath, parseFolderHome } from "./folder-home";
 import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
 import type { TAbstractFile } from "obsidian";
 import { COMPANION_AVAILABILITY_EVENT, type CompanionSelection } from "./companion-contract";
@@ -145,6 +146,7 @@ export class VaultControlCenterView extends ItemView {
   private route: DashboardRoute = "home";
   private allFilesFolderPath = "";
   private allFilesQuery = "";
+  private folderHomeBrowseKey = "";
   private data: DashboardData | null = null;
   private taskboard: TaskboardSnapshot = {
     status: "disabled",
@@ -879,6 +881,7 @@ export class VaultControlCenterView extends ItemView {
     // Change only the dashboard's browser. Keep the preview mounted, including
     // an in-progress edit, while the folder is exposed in VCC's own Documents.
     const previousRoute = this.route;
+    this.folderHomeBrowseKey = "";
     this.route = "all-files";
     this.allFilesFolderPath = folder.isRoot() ? "" : folder.path;
     this.allFilesQuery = "";
@@ -955,6 +958,79 @@ export class VaultControlCenterView extends ItemView {
     return copyText(normalizedPath, `Copied folder path: ${normalizedPath}`);
   }
 
+  private folderHomeKey(path: string): string { return this.route + ":" + path; }
+
+  private folderHomeFile(path: string): TFile | null {
+    const notePath = folderHomeNotePath(path);
+    if (!notePath || isExcludedPath(notePath) || isSensitivePath(notePath)) return null;
+    const note = this.app.vault.getFileByPath(notePath);
+    return note && this.app.metadataCache.getFileCache(note)?.frontmatter?.["vcc-folder-home"] === true ? note : null;
+  }
+
+  private renderFolderHome(parent: HTMLElement, path: string, name: string, back: () => void, browse: () => void): void {
+    const note = this.folderHomeFile(path);
+    if (!note) return;
+    const home = parent.createDiv({cls:"fjg-vcc-folder-home"});
+    const toolbar = home.createDiv({cls:"fjg-vcc-folder-toolbar fjg-vcc-home-controls"});
+    createButton(toolbar, {label:"Back", icon:"arrow-left", onClick:back});
+    toolbar.createSpan({text:"Folder Home", cls:"fjg-vcc-folder-home-kicker"});
+    createButton(toolbar, {label:"Edit Home", icon:"square-pen", onClick:async () => {
+      if (!this.companionEntryIsLive(note)) return;
+      await this.openPreview(note.path);
+      if (this.activePreviewFile === note) await this.setMarkdownPaneMode(note, "edit");
+    }});
+    const heading = home.createEl("h3", {text:name, cls:"fjg-vcc-folder-heading", attr:{tabindex:"-1"}});
+    const intro = home.createEl("p", {cls:"fjg-vcc-home-intro"});
+    const body = home.createDiv();
+    const listing = buildVaultFolderListing(this.app.vault, path, file => this.toDashboardFileItem(file));
+    const actions = home.createDiv({cls:"fjg-vcc-home-actions"});
+    createButton(actions, {label:"Browse Files", icon:"folder-open", onClick:browse});
+    actions.createSpan({text:listing.files.filter(file => file.path !== note.path).length + " files · " + listing.folders.length + " subfolders", cls:"fjg-vcc-folder-home-kicker"});
+    void this.app.vault.cachedRead(note).then(raw => {
+      if (!home.isConnected || !this.companionEntryIsLive(note)) return;
+      const config = parseFolderHome(raw);
+      if (config.title) heading.textContent = config.title;
+      intro.textContent = config.intro;
+      if (config.callout) {
+        const callout = body.createDiv({cls:"fjg-vcc-home-callout"});
+        createIcon(callout, "info");
+        callout.createSpan({text:config.callout});
+      }
+      for (const group of config.groups) {
+        const section = body.createEl("section", {cls:"fjg-vcc-home-section"});
+        section.createEl("h4", {text:group.title});
+        const grid = section.createDiv({cls:"fjg-vcc-home-link-grid"});
+        for (const link of group.links) {
+          const findTarget = () => {
+            const path = normalizeVaultPath(link.target);
+            if (isExcludedPath(path) || isSensitivePath(path)) return null;
+            return this.app.vault.getAbstractFileByPath(path) ?? this.app.metadataCache.getFirstLinkpathDest(path, note.path);
+          };
+          const target = findTarget();
+          const card = createControlButton(grid, {cls:"fjg-vcc-home-link", attr:{type:"button"}});
+          createIcon(card, target instanceof TFolder ? "folder-closed" : "file-text");
+          const content = card.createSpan({cls:"fjg-vcc-home-link-copy"});
+          content.createEl("strong",{text:link.label});
+          if (link.description) content.createSpan({text:link.description});
+          if (!target || !this.companionEntryIsLive(target)) {
+            card.disabled = true;
+            content.createSpan({text:"Not available"});
+          }
+          card.addEventListener("click", () => {
+            const file = findTarget();
+            if (!file || !this.companionEntryIsLive(file)) { new Notice("That link is no longer available."); return; }
+            if (file instanceof TFolder) {
+              if (this.activePreviewFile) void this.closePreview({restoreFocus:false});
+              if (this.route === "all-files") this.selectVaultFolder(file.path);
+              else if (this.route === "programs" && this.data?.programs.some(program => pathIsWithin(file.path, program.path))) this.renderContext().selectProgramFolder(file.path);
+              else void this.companionReveal(file);
+            } else if (file instanceof TFile) void this.openPreview(file.path);
+          });
+        }
+      }
+    }).catch(() => { if (home.isConnected) body.createEl("p", {text:"Could not load this home. You can still browse its files."}); });
+  }
+
   private renderContext(): DashboardRenderContext {
     if (!this.data) throw new Error("Dashboard data is not ready.");
     const allFiles = this.route === "all-files"
@@ -971,6 +1047,21 @@ export class VaultControlCenterView extends ItemView {
         this.focusAllFilesHeading();
       },
       selectVaultFolder: (path) => this.selectVaultFolder(path),
+      folderHomeAvailable: (path) => this.folderHomeBrowseKey !== this.folderHomeKey(path) && Boolean(this.folderHomeFile(path)),
+      renderFolderHome: (parent, path, name, back, browse) => this.renderFolderHome(parent, path, name, back, browse),
+      browseFolderHomeFiles: (path) => {
+        this.folderHomeBrowseKey = this.folderHomeKey(path);
+        this.renderContent();
+        this.contentRegionEl?.querySelector<HTMLElement>(".fjg-vcc-folder-heading")?.focus({preventScroll:true});
+      },
+      showFolderHomeButton: (parent, path) => {
+        if (!this.folderHomeFile(path) || this.folderHomeBrowseKey !== this.folderHomeKey(path)) return;
+        createButton(parent, {label:"Folder Home", icon:"house", onClick:() => {
+          this.folderHomeBrowseKey = "";
+          this.renderContent();
+          this.contentRegionEl?.querySelector<HTMLElement>(".fjg-vcc-folder-home h3")?.focus({preventScroll:true});
+        }});
+      },
       data: this.data,
       taskboard: this.taskboard,
       htmlCatalog: {
@@ -1055,6 +1146,7 @@ export class VaultControlCenterView extends ItemView {
         this.focusFolderHeading();
       },
       selectProgram: (path) => {
+        this.folderHomeBrowseKey = "";
         this.renderState.selectedProgramPath = path;
         this.renderState.selectedProgramFolderPath = path;
         this.focusFolderHeading();
@@ -1064,6 +1156,7 @@ export class VaultControlCenterView extends ItemView {
           pathIsWithin(path, candidate.path)
         );
         if (!program) return;
+        this.folderHomeBrowseKey = "";
         this.renderState.selectedProgramPath = program.path;
         this.renderState.selectedProgramFolderPath = resolveProgramFolderPath(
           program,
@@ -1219,6 +1312,7 @@ export class VaultControlCenterView extends ItemView {
 
   private selectVaultFolder(path: string): void {
     if (this.route !== "all-files") return;
+    this.folderHomeBrowseKey = "";
     const folder = resolveVaultBrowserFolder(this.app.vault, path);
     this.allFilesFolderPath = folder.isRoot() ? "" : folder.path;
     this.allFilesQuery = "";
