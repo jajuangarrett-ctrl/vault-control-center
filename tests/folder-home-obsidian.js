@@ -14,8 +14,9 @@ const button=(text,where=root)=>[...where.querySelectorAll("button")].find(el=>e
 const home=()=>root.querySelector(".fjg-vcc-folder-home");
 const choose=label=>{const b=[...root.querySelectorAll(".fjg-vcc-folder-chip")].find(x=>x.getAttribute("aria-label")==="Open folder "+label);must(b,"missing folder "+label);b.click()};
 const a="02 Programs/QA Folder Home A", pinned=a+"/Pinned.md";
-v.navigate("home"); v.renderContext().openAllFiles();
+v.navigate("home"); v.renderContext().openAllFiles(); v.renderContext().browseFolderHomeFiles("");
 choose("02 Programs"); choose("QA Folder Home A"); await wait();
+button("Folder Home").click(); await wait();
 must(home()?.textContent.includes("First Pilot"),"All Files did not open the first homepage");
 must(!home().textContent.includes("Unpinned")&&button("Pinned fileApproved link",home()),"Home is not curated");
 root.style.width="390px"; await wait();
@@ -41,6 +42,6 @@ button("Edit Home",home()).click();await wait(550);
 must(v.activePreviewFile?.path===a+"/Folder Home.md"&&v.markdownPaneMode==="edit","Edit Home did not open editable source");
 await v.closePreview({restoreFocus:false});
 v.renderContext().selectProgram("02 Programs/QA Ordinary Folder");await wait();
-must(!home()&&root.textContent.includes("Ordinary"),"unconfigured folder was changed");
-return "PASS: All Files and Programs, curated pins, narrow layout and tap targets, same-pane preview, new file refresh, home return, cross-link, edit source, ordinary folder unaffected";
+must(root.querySelector(".fjg-vcc-live-overview"),"ordinary folder did not receive a live overview");
+return "PASS: All Files and Programs, curated pins, narrow layout and tap targets, same-pane preview, new file refresh, home return, cross-link, edit source, ordinary folder has live overview";
 })()

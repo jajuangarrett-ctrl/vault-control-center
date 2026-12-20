@@ -1,3 +1,8 @@
+## 0.3.65
+
+- Show the live, collapsible Folder Overview for ordinary vault folders, including the vault root, without creating configuration notes. Keep the regular file browser available.
+- Copy a complete nested file index as Markdown. Folder browsing and index generation are local and do not use AI. Existing program summary controls remain opt-in.
+
 ## 0.3.64
 
 - Allow a Folder Home to opt into a live, collapsible view of its actual folders and files. Start Here links to the original Markdown guide; Back restores the expanded sections and scroll position.

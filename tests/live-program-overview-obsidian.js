@@ -75,8 +75,18 @@
     v.renderContext().selectProgram(other);
     must(q(live), "CalWORKs did not opt into the live overview");
     v.renderContext().selectProgram("02 Programs/QA Ordinary Folder");
-    must(!q(live), "An unrelated folder got the live layout");
-    return "PASS: opt-in scope, top-level and nested files, metadata hiding, 390px targets, Back retaining expanded folders, live create/move, Start Here and Browse Files.";
+    must(q(live) && !button("Refresh Summary"), "An ordinary folder did not get the live layout, or gained an AI action");
+    v.renderContext().openAllFiles();
+    must(q(live) && button("Files at the top level"), "Vault root did not get the live layout");
+    button("Browse Files").click();
+    must(!q(live), "Vault root did not switch to the standard browser");
+    v.renderContext().selectVaultFolder(root);
+    must(!q(live), "Traditional browsing was not retained while drilling down");
+    const toggle = [...v.rootEl.querySelectorAll(".fjg-vcc-all-files-location button")].find(b => b.textContent.trim() === "Program Overview");
+    must(toggle, "No way back from traditional browsing");
+    toggle.click();
+    must(q(live), "Could not restore overview");
+    return "PASS: global scope, top-level and nested files, metadata hiding, 390px targets, Back retaining expanded folders, live create/move, Start Here and Browse Files.";
   } finally {
     p.settings.programsFolder = oldPrograms;
     document.body.classList.toggle("is-mobile", oldMobile);

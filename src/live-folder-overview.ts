@@ -73,7 +73,7 @@ export function buildFolderMarkdownIndex(
     if (name) lines.push(indent + "- **" + escape(name) + "**");
     const fileIndent = name ? indent + "  " : indent;
     for (const f of folder.files) {
-      const dest = f.path.split("/").map(encodeURIComponent).join("/");
+      const dest = f.path.split("/").map(segment => encodeURIComponent(segment).replace(/[()]/g, ch => ch === "(" ? "%28" : "%29")).join("/");
       lines.push(fileIndent + "- [" + escape(f.name) + "](" + dest + ")");
     }
     for (const child of folder.folders) visit(child.path, name ? depth + 1 : depth, child.name);

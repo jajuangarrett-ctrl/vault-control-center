@@ -1012,20 +1012,20 @@ export class VaultControlCenterView extends ItemView {
     const actions = home.createDiv({ cls: "fjg-vcc-home-actions" });
     if (note) {
       const start = createButton(actions, { label: "Start Here", icon: "book-open", onClick: () => {
-      const file = guidePath && this.app.vault.getFileByPath(guidePath);
-      if (file && this.companionEntryIsLive(file)) void this.openPreview(file.path);
-    }, disabled: true });
-    let guidePath = "";
-    void this.app.vault.cachedRead(note).then(raw => {
-      if (!home.isConnected) return;
-      const guide = parseFolderHome(raw).groups.find(group => group.title.toLowerCase() === "start here")?.links[0];
-      const file = guide && (this.app.vault.getFileByPath(guide.target) ??
-        this.app.metadataCache.getFirstLinkpathDest(guide.target, note.path));
-      if (file && file.extension === "md" && this.companionEntryIsLive(file)) {
-        guidePath = file.path;
-        start.disabled = false;
-      } else start.hidden = true;
-    }).catch(() => { start.hidden = true; });
+        const file = guidePath && this.app.vault.getFileByPath(guidePath);
+        if (file && this.companionEntryIsLive(file)) void this.openPreview(file.path);
+      }, disabled: true });
+      let guidePath = "";
+      void this.app.vault.cachedRead(note).then(raw => {
+        if (!home.isConnected) return;
+        const guide = parseFolderHome(raw).groups.find(group => group.title.toLowerCase() === "start here")?.links[0];
+        const file = guide && (this.app.vault.getFileByPath(guide.target) ??
+          this.app.metadataCache.getFirstLinkpathDest(guide.target, note.path));
+        if (file && file.extension === "md" && this.companionEntryIsLive(file)) {
+          guidePath = file.path;
+          start.disabled = false;
+        } else start.hidden = true;
+      }).catch(() => { start.hidden = true; });
     }
     createButton(actions, { label: "Browse Files", icon: "folder-open", onClick: browse });
     renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
@@ -1155,6 +1155,7 @@ export class VaultControlCenterView extends ItemView {
       allFiles,
       allFilesQuery: this.allFilesQuery,
       openAllFiles: () => {
+        this.folderHomeBrowseKey = "";
         this.allFilesFolderPath = "";
         this.allFilesQuery = "";
         this.navigate("all-files");
@@ -1431,9 +1432,10 @@ export class VaultControlCenterView extends ItemView {
 
   private selectVaultFolder(path: string): void {
     if (this.route !== "all-files") return;
-    this.folderHomeBrowseKey = "";
+    const browse = this.folderHomeBrowseKey === this.folderHomeKey(this.allFilesFolderPath);
     const folder = resolveVaultBrowserFolder(this.app.vault, path);
     this.allFilesFolderPath = folder.isRoot() ? "" : folder.path;
+    this.folderHomeBrowseKey = browse ? this.folderHomeKey(this.allFilesFolderPath) : "";
     this.allFilesQuery = "";
     this.syncAllFilesQuery("all-files");
     this.renderContent();

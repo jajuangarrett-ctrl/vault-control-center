@@ -44,9 +44,11 @@
     await view.refresh();
     view.navigate("areas");
     view.renderContext().selectArea(area);
+    view.renderContext().browseFolderHomeFiles(area);
     const child = [...root.querySelectorAll(".fjg-vcc-folder-chip")].find(e => e.getAttribute("aria-label").startsWith("Open folder Files,"));
     must(child, "Nested folder not listed");
     child.click();
+    view.renderContext().browseFolderHomeFiles(folder);
     await open();
     must(dialog().querySelector(".fjg-vcc-new-note-location").textContent.includes(folder), "Wrong save location");
     submit("../escape");
@@ -68,6 +70,7 @@
     must(vault.getFolderByPath(folder).children.length === 1 && (await vault.read(note)).startsWith("Saved"), "Duplicate changed the note");
     view.renderContext().openAllFiles();
     view.renderContext().selectVaultFolder(folder);
+    view.renderContext().browseFolderHomeFiles(folder);
     root.style.width = "390px";
     document.body.classList.add("is-mobile");
     view.renderContent();

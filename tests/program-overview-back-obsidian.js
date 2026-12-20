@@ -65,9 +65,12 @@
     back();
     await until(() => !v.activePreviewFile && button(".fjg-vcc-home-link strong", "Budgets and Funding"), "Back did not return to the program home");
     button(".fjg-vcc-home-link strong", "Budgets and Funding").closest("button").click();
-    must(v.allFilesFolderPath === budget && q(".fjg-vcc-all-files").textContent.includes("Source"), "Folder shortcut did not open the standard file list");
+    must(v.allFilesFolderPath === budget, "Folder shortcut did not select its folder");
+    v.renderContext().browseFolderHomeFiles(budget);
+    must(q(".fjg-vcc-all-files").textContent.includes("Source"), "Folder shortcut did not open the standard file list");
     must(!q(".fjg-vcc-all-files").textContent.includes("_dashboard"), "Generated dashboard metadata visible");
     q(".fjg-vcc-all-files .fjg-vcc-folder-up").click();
+    button(".fjg-vcc-all-files-location button", "Folder Home").click();
     await until(() => button(".fjg-vcc-home-link strong", "Program Overview"), "Up did not return to the program home");
     return "PASS: Markdown overview, visible 44px Back at 390px, two linked notes, scroll restored, Back to home, native budget listing without metadata, and Up to home.";
   } finally {
