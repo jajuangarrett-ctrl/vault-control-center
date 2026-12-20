@@ -4733,3 +4733,15 @@ body.is-mobile .fjg-vcc .fjg-vcc-quick-actions { min-width: 44px; min-height: 44
   .fjg-vcc .fjg-vcc-folder-home .fjg-vcc-home-actions button,.fjg-vcc .fjg-vcc-folder-home .fjg-vcc-home-controls button{min-height:44px}
 }
 .fjg-vcc-home-latest{align-items:center;flex-wrap:wrap;margin-bottom:0}
+.fjg-vcc-summary-picker .fjg-vcc-summary-list{max-height:44vh;overflow:auto;margin:10px 0}
+.fjg-vcc-summary-picker .fjg-vcc-summary-choice{display:flex;align-items:center;min-height:44px;gap:8px;padding:5px;border-bottom:1px solid var(--background-modifier-border)}
+.fjg-vcc-summary-picker .fjg-vcc-summary-choice span{flex:1;overflow-wrap:anywhere}
+.fjg-vcc-summary-picker .fjg-vcc-summary-choice small,.fjg-vcc-summary-update small{color:var(--text-muted)}
+.fjg-vcc-summary-picker .fjg-vcc-summary-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.fjg-vcc-summary-picker .fjg-vcc-summary-controls button{min-height:44px}
+.fjg-vcc .fjg-vcc-saved-summary{display:block;margin-top:10px}
+.fjg-vcc-saved-summary summary{cursor:pointer;font-weight:700}
+.fjg-vcc-saved-summary summary .fjg-vcc-icon{display:inline-flex;vertical-align:middle;margin-inline:5px}
+.fjg-vcc-summary-update{margin:8px 0;padding-top:4px}
+.fjg-vcc-summary-update p{margin:0 0 4px;overflow-wrap:anywhere}
+.fjg-vcc-summary-update button{max-width:100%;height:auto;min-height:30px;white-space:normal;overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import { openFolderSummary, renderSavedFolderSummary } from "./folder-summary-ui";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
 import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
 import type { TAbstractFile } from "obsidian";
@@ -984,8 +985,16 @@ export class VaultControlCenterView extends ItemView {
     const listing = buildVaultFolderListing(this.app.vault, path, file => this.toDashboardFileItem(file));
     const actions = home.createDiv({cls:"fjg-vcc-home-actions"});
     createButton(actions, {label:"Browse Files", icon:"folder-open", onClick:browse});
+    createButton(actions, {label:"Refresh Summary", icon:"sparkles", onClick:() => {
+      if (this.folderHomeFile(path) === note) openFolderSummary(this.app,path,note,() => {
+        if (home.isConnected) this.renderContent();
+      });
+    }});
     actions.createSpan({text:listing.files.filter(file => file.path !== note.path).length + " files · " + listing.folders.length + " subfolders", cls:"fjg-vcc-folder-home-kicker"});
+    const summary = home.createDiv();
     const body = home.createDiv();
+    void renderSavedFolderSummary(this.app,summary,path,filePath=>void this.openPreview(filePath))
+      .catch(()=>{if(summary.isConnected) summary.createEl("p",{text:"Saved summary unavailable. Existing files were not changed."});});
     void this.app.vault.cachedRead(note).then(raw => {
       if (!home.isConnected || !this.companionEntryIsLive(note)) return;
       const config = parseFolderHome(raw);
