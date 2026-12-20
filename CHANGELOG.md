@@ -1,3 +1,7 @@
+## 0.3.66
+
+- Replace Refresh Summary with Talk to Folder. The existing Talk to Vault panel searches the selected folder and its subfolders, uses the existing OpenAI connection, and opens sources in Vault Control Center. Requires FJG File Focus Duo 0.1.43 or later.
+
 ## 0.3.65
 
 - Show the live, collapsible Folder Overview for ordinary vault folders, including the vault root, without creating configuration notes. Keep the regular file browser available.
