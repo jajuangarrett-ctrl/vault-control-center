@@ -27,6 +27,7 @@ vi.mock("obsidian", () => {
     TFile: class {},
     TFolder: class {},
     Vault: class {},
+    getFrontMatterInfo: () => ({ contentStart: 0 }),
     normalizePath: (path: string) => path,
     parseLinktext: (path: string) => ({ path, subpath: "" }),
     requestUrl: vi.fn(),

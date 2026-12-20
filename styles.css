@@ -4902,12 +4902,12 @@ body.is-mobile .fjg-vcc-new-note-form :is(input, button) {
 }
 
 /* Keep Back discoverable on the Duo, even when other preview actions are icon-only. */
-body.is-mobile .fjg-vcc .fjg-vcc-preview-header .fjg-vcc-preview-back {
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header button.fjg-vcc-preview-back {
   width: auto;
   padding-inline: 6px;
   gap: 4px;
   color: var(--vcc-text);
 }
-body.is-mobile .fjg-vcc .fjg-vcc-preview-header .fjg-vcc-preview-back > span:last-child {
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header button.fjg-vcc-preview-back > span:last-child {
   display: inline;
 }

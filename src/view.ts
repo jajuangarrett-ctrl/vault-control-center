@@ -21,6 +21,7 @@ import {
   TFile,
   TFolder,
   Vault,
+  getFrontMatterInfo,
   parseLinktext,
   type ViewStateResult,
   type WorkspaceLeaf,
@@ -127,6 +128,10 @@ interface PreviewCloseOptions {
 }
 
 type MarkdownPaneMode = "preview" | "edit";
+
+function isProgramOverview(file: TFile): boolean {
+  return /^02 Programs\/(?:Basic-Needs\/Basic-Needs|CalWORKs\/CalWORKs)\.md$/i.test(file.path);
+}
 
 class DashboardMarkdownView extends MarkdownView implements EmbeddedMarkdownView {
   constructor(leaf: WorkspaceLeaf) {
@@ -1727,7 +1732,7 @@ export class VaultControlCenterView extends ItemView {
           : `${file.extension.toLocaleUpperCase() || "FILE"} preview`,
     });
     const headingId = `fjg-vcc-preview-title-${requestId}`;
-    const previewTitle = normalizeFileTitle(file.name) || file.name;
+    const previewTitle = isProgramOverview(file) ? "Program Overview" : normalizeFileTitle(file.name) || file.name;
     const heading = headingGroup.createEl("h2", {
       cls: "fjg-vcc-preview-title",
       attr: { id: headingId, tabindex: "-1", title: previewTitle },
@@ -2058,7 +2063,9 @@ export class VaultControlCenterView extends ItemView {
           if (destination) void this.openPreview(destination.path, { navigation: "follow-link" });
           else new Notice("That linked file is no longer available.");
         }, { capture: true });
-        await MarkdownRenderer.render(this.app, markdown, body, file.path, session);
+        // Keep properties in storage for Obsidian and preserve original task offsets.
+        const source = isProgramOverview(file) ? markdown.slice(getFrontMatterInfo(markdown).contentStart) : markdown;
+        await MarkdownRenderer.render(this.app, source, body, file.path, session);
         if (this.isCurrentPreviewRequest(requestId, file.path)) {
           this.markdownPreview = { file, path: file.path, body, source: markdown };
           this.bindPreviewTasks(file, body, session, requestId, markdown);

@@ -1,3 +1,8 @@
+## 0.3.63
+
+- Back returns from a note link to its source preview and prior scroll position. The mobile button now shows its label.
+- Keep the Basic Needs and CalWORKs Program Overview previews and file lists free of generated metadata.
+
 ## 0.3.62
 
 - Add **New note** to the Areas, Programs, Tasks, and All Files folder toolbars and to Folder Homes. Create a Markdown file in the displayed folder and start editing inside Vault Control Center, without replacing an existing file.
