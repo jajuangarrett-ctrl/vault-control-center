@@ -520,7 +520,6 @@ export class VaultControlCenterView extends ItemView {
     const header = this.rootEl.createEl("header", { cls: "fjg-vcc-header", attr: { id: `${this.browserRegionId}-header` } });
     const titleGroup = header.createDiv({ cls: "fjg-vcc-title-group" });
     titleGroup.createEl("h1", { cls: "fjg-vcc-title", text: "Vault Control Center" });
-    titleGroup.createEl("p", { cls: "fjg-vcc-subtitle", text: "Live vault operations" });
 
     const actions = header.createDiv({ cls: "fjg-vcc-header-actions" });
     const search = actions.createDiv({
@@ -561,12 +560,13 @@ export class VaultControlCenterView extends ItemView {
 
     this.createQuickActionsButton(actions, "header");
 
-    this.routeTabsEl = this.rootEl.createDiv({
+    const navigation = this.rootEl.createDiv({ cls: "fjg-vcc-navigation" });
+    this.routeTabsEl = navigation.createDiv({
       cls: "fjg-vcc-route-tabs",
       attr: { role: "tablist", "aria-label": "Dashboard views", id: `${this.browserRegionId}-tabs` },
     });
     this.renderRouteTabs();
-    const readingControls = this.rootEl.createDiv({ cls: "fjg-vcc-reading-controls" });
+    const readingControls = navigation.createDiv({ cls: "fjg-vcc-reading-controls" });
     const chat = createControlButton(readingControls, {
       cls: "fjg-vcc-preview-talk-to-vault",
       attr: { type: "button" },
