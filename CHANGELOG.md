@@ -1,5 +1,9 @@
 ## 0.3.58
 
+## 0.3.60
+
+- Folder Homes can refresh a source-linked AI summary from explicitly selected new or changed Markdown notes using Objective Manager’s existing OpenAI connection. Nothing is sent automatically.
+
 ## 0.3.59
 
 - Added opt-in Folder Homes in Documents and Programs, with mobile-friendly cards, in-dashboard cross-links, and an editable Markdown source.

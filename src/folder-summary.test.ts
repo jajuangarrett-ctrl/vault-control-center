@@ -29,7 +29,7 @@ function fixture(){
   const second=new MockFile("Pilot/Not selected.md","Do not send this.");
   const outside=new MockFile("Other/Outside.md","Out of scope.");
   const files=new Map([home,first,second,outside].map(file=>[file.path,file]));
-  const read=vi.fn(async (file:MockFile)=>file.content);
+  const read=vi.fn(async (file:InstanceType<typeof MockFile>)=>file.content);
   const key=vi.fn(async()=>"fake-key-for-unit-test");
   const app={vault:{
     getAbstractFileByPath:(path:string)=>files.get(path)??null,
@@ -39,9 +39,9 @@ function fixture(){
       if (files.has(path)) throw Error("Collision");
       const f=new MockFile(path,content); files.set(path,f); return f;
     },
-    process:async(file:MockFile,cb:(raw:string)=>string)=>{file.content=cb(file.content);return file.content;},
+    process:async(file:InstanceType<typeof MockFile>,cb:(raw:string)=>string)=>{file.content=cb(file.content);return file.content;},
   },metadataCache:{getFileCache:()=>({frontmatter:{"vcc-folder-home":true}})},plugins:{getPlugin:()=>({resolveOpenAiApiKey:key})}};
-  const run=(files:MockFile[],expected:string|null=null)=>refreshFolderSummary(app as unknown as App,folder,home as unknown as TFile,
+  const run=(files:InstanceType<typeof MockFile>[],expected:string|null=null)=>refreshFolderSummary(app as unknown as App,folder,home as unknown as TFile,
     files.map(file=>({file:file as unknown as TFile,path:file.path,revision:file.stat.mtime+":"+file.stat.size})),expected);
   const summary=()=>files.get("Pilot/_folder-home-summary.json")?.content;
   return {files,home,first,second,outside,read,key,run,summary};
