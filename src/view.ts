@@ -1,3 +1,4 @@
+import { renderLiveFolderOverview } from "./live-folder-overview";
 import { NewNoteModal } from "./new-note-modal";
 import { newMarkdownFilename } from "./new-note-name";
 import { openFolderSummary, renderSavedFolderSummary } from "./folder-summary-ui";
@@ -63,6 +64,7 @@ import {
 import {
   copyText,
   renderFileReview,
+  renderFileList,
   renderRoute,
   renderNewNoteButton,
   resetTemplateValue,
@@ -158,6 +160,8 @@ export class VaultControlCenterView extends ItemView {
   private allFilesFolderPath = "";
   private allFilesQuery = "";
   private folderHomeBrowseKey = "";
+  private liveSections = new Map<string, Set<string>>();
+  private liveReturn?: { key: string; host: number; region: number };
   private data: DashboardData | null = null;
   private taskboard: TaskboardSnapshot = {
     status: "disabled",
@@ -802,7 +806,14 @@ export class VaultControlCenterView extends ItemView {
       return;
     }
     this.syncFolderRailAttribute();
+    const previousKey = this.currentLiveOverviewKey();
+    const previousScroll = { host: this.contentEl.scrollTop, region: region.scrollTop };
     const disposeRoute = renderRoute(this.route, region, this.renderContext());
+    if (previousKey && previousKey === this.currentLiveOverviewKey() &&
+        this.rootEl?.getAttribute("data-preview-mode") !== "overlay") {
+      this.contentEl.scrollTop = previousScroll.host;
+      region.scrollTop = previousScroll.region;
+    }
     let disposeCapture: (() => void) | undefined;
     const routeRoot = region.firstElementChild;
     if (this.route === "home" && routeRoot instanceof HTMLElement) {
@@ -979,10 +990,74 @@ export class VaultControlCenterView extends ItemView {
     return note && this.app.metadataCache.getFileCache(note)?.frontmatter?.["vcc-folder-home"] === true ? note : null;
   }
 
+  private currentLiveOverviewKey(): string | undefined {
+    return this.contentRegionEl?.querySelector<HTMLElement>(".fjg-vcc-live-overview")?.dataset.liveKey;
+  }
+
+  private usesLiveOverview(note: TFile): boolean {
+    return this.app.metadataCache.getFileCache(note)?.frontmatter?.["vcc-folder-layout"] === "live";
+  }
+
+  private renderLiveOverview(home: HTMLElement, note: TFile, path: string, name: string,
+    back: () => void, browse: () => void): void {
+    const key = this.folderHomeKey(path);
+    home.addClass("fjg-vcc-live-overview");
+    home.dataset.liveKey = key;
+    const state = this.liveSections.get(path) ?? new Set<string>();
+    this.liveSections.set(path, state);
+    const toolbar = home.createDiv({ cls: "fjg-vcc-folder-toolbar fjg-vcc-home-controls" });
+    createButton(toolbar, { label: "Back", icon: "arrow-left", onClick: back });
+    const title = name === "Basic-Needs" ? "Basic Needs" : name;
+    home.createEl("h3", { text: title + " · Program Overview", cls: "fjg-vcc-folder-heading", attr: { tabindex: "-1" } });
+    const actions = home.createDiv({ cls: "fjg-vcc-home-actions" });
+    const start = createButton(actions, { label: "Start Here", icon: "book-open", onClick: () => {
+      const file = guidePath && this.app.vault.getFileByPath(guidePath);
+      if (file && this.companionEntryIsLive(file)) void this.openPreview(file.path);
+    }, disabled: true });
+    let guidePath = "";
+    void this.app.vault.cachedRead(note).then(raw => {
+      if (!home.isConnected) return;
+      const guide = parseFolderHome(raw).groups.find(group => group.title.toLowerCase() === "start here")?.links[0];
+      const file = guide && this.app.metadataCache.getFirstLinkpathDest(guide.target, note.path);
+      if (file && file.extension === "md" && this.companionEntryIsLive(file)) {
+        guidePath = file.path;
+        start.disabled = false;
+      } else start.hidden = true;
+    }).catch(() => { start.hidden = true; });
+    createButton(actions, { label: "Browse Files", icon: "folder-open", onClick: browse });
+    renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
+    createButton(actions, { label: "Refresh Summary", icon: "sparkles", onClick: () => {
+      if (this.folderHomeFile(path) === note) openFolderSummary(this.app, path, note, () => {
+        if (home.isConnected) this.renderContent();
+      });
+    } });
+    const context = this.renderContext();
+    renderLiveFolderOverview(home, {
+      path, openSections: state,
+      listFolder: folder => {
+        const entry = this.app.vault.getFolderByPath(folder);
+        if (!entry || !this.companionEntryIsLive(entry)) return null;
+        const listing = buildVaultFolderListing(this.app.vault, folder, file => this.toDashboardFileItem(file));
+        listing.files = listing.files.filter(file =>
+          file.path !== note.path && file.name !== "_folder-home-summary.json");
+        return listing;
+      },
+      renderFiles: (parent, files) => renderFileList(parent, files, context),
+      newNote: folder => this.newNoteInFolder(folder),
+    });
+    const summary = home.createDiv();
+    void renderSavedFolderSummary(this.app, summary, path, filePath => void this.openPreview(filePath))
+      .catch(() => { if (summary.isConnected) summary.createEl("p", {text: "Saved summary unavailable."}); });
+  }
+
   private renderFolderHome(parent: HTMLElement, path: string, name: string, back: () => void, browse: () => void): void {
     const note = this.folderHomeFile(path);
     if (!note) return;
     const home = parent.createDiv({cls:"fjg-vcc-folder-home"});
+    if (this.usesLiveOverview(note)) {
+      this.renderLiveOverview(home, note, path, name, back, browse);
+      return;
+    }
     const toolbar = home.createDiv({cls:"fjg-vcc-folder-toolbar fjg-vcc-home-controls"});
     createButton(toolbar, {label:"Back", icon:"arrow-left", onClick:back});
     createButton(toolbar, {label:"Edit Home", icon:"square-pen", onClick:async () => {
@@ -1083,7 +1158,8 @@ export class VaultControlCenterView extends ItemView {
       },
       showFolderHomeButton: (parent, path) => {
         if (!this.folderHomeFile(path) || this.folderHomeBrowseKey !== this.folderHomeKey(path)) return;
-        createButton(parent, {label:"Folder Home", icon:"house", onClick:() => {
+        const note = this.folderHomeFile(path);
+        createButton(parent, {label:note && this.usesLiveOverview(note) ? "Program Overview" : "Folder Home", icon:"house", onClick:() => {
           this.folderHomeBrowseKey = "";
           this.renderContent();
           this.contentRegionEl?.querySelector<HTMLElement>(".fjg-vcc-folder-home h3")?.focus({preventScroll:true});
@@ -1540,6 +1616,11 @@ export class VaultControlCenterView extends ItemView {
     if (!(target instanceof TFile)) {
       new Notice("That file is no longer available.");
       return;
+    }
+
+    const liveKey = this.currentLiveOverviewKey();
+    if (liveKey && (!this.liveReturn || this.rootEl?.getAttribute("data-preview-mode") !== "overlay")) {
+      this.liveReturn = { key: liveKey, host: this.contentEl.scrollTop, region: this.contentRegionEl?.scrollTop ?? 0 };
     }
 
     const activeElement = this.contentEl.ownerDocument.activeElement;
@@ -2248,6 +2329,8 @@ export class VaultControlCenterView extends ItemView {
 
   private async closePreview(options: PreviewCloseOptions = {}): Promise<void> {
     this.previewBackStack = [];
+    const liveReturn = this.liveReturn;
+    this.liveReturn = undefined;
     this.htmlOpenRequestId += 1;
     const activePath = this.activePreviewFile?.path || this.pendingPreviewPath;
     const returnFocus = this.previewReturnFocusEl;
@@ -2272,6 +2355,10 @@ export class VaultControlCenterView extends ItemView {
     this.syncPreviewSelection();
 
     if (options.restoreFocus === false) return;
+    if (liveReturn && liveReturn.key === this.currentLiveOverviewKey()) {
+      this.contentEl.scrollTop = liveReturn.host;
+      if (this.contentRegionEl) this.contentRegionEl.scrollTop = liveReturn.region;
+    }
     const fallback = Array.from(
       this.contentRegionEl?.querySelectorAll<HTMLElement>("[data-file-path]") ?? []
     )

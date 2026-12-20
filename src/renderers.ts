@@ -1166,7 +1166,7 @@ function renderSettings(parent: HTMLElement, context: DashboardRenderContext): v
   });
 }
 
-function renderFileList(
+export function renderFileList(
   parent: HTMLElement,
   files: DashboardFileItem[],
   context: DashboardRenderContext
