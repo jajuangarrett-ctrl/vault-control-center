@@ -1,3 +1,7 @@
+## 0.3.62
+
+- Add **New note** to the Areas, Programs, Tasks, and All Files folder toolbars and to Folder Homes. Create a Markdown file in the displayed folder and start editing inside Vault Control Center, without replacing an existing file.
+
 ## 0.3.61
 
 - Keep the Windows-style split view with a narrower file panel, compact title bar, and more room for notes. On desktop, click the preview filename to reveal its full path and size.
