@@ -4881,3 +4881,22 @@ body.is-mobile .fjg-vcc .fjg-vcc-quick-actions { min-width: 44px; min-height: 44
     }
   }
 }
+
+/* In-folder note creation keeps the folder toolbar compact and keyboard accessible. */
+.fjg-vcc .fjg-vcc-folder-new-note {
+  color: var(--vcc-text);
+  white-space: nowrap;
+}
+.fjg-vcc-new-note-form label {
+  display: grid;
+  gap: 6px;
+}
+.fjg-vcc-new-note-form input { width: 100%; }
+.fjg-vcc-new-note-location { overflow-wrap: anywhere; }
+.fjg-vcc-new-note-form [role="alert"]:not(:empty) {
+  margin-top: 6px;
+  color: var(--text-error);
+}
+body.is-mobile .fjg-vcc-new-note-form :is(input, button) {
+  min-height: 44px;
+}

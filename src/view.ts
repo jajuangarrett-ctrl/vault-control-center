@@ -1,3 +1,5 @@
+import { NewNoteModal } from "./new-note-modal";
+import { newMarkdownFilename } from "./new-note-name";
 import { openFolderSummary, renderSavedFolderSummary } from "./folder-summary-ui";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
 import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
@@ -61,6 +63,7 @@ import {
   copyText,
   renderFileReview,
   renderRoute,
+  renderNewNoteButton,
   resetTemplateValue,
   type BookmarkFilter,
   type DashboardRenderContext,
@@ -115,6 +118,7 @@ interface PreviewOpenOptions {
   focus?: boolean;
   recordHistory?: boolean;
   htmlOpenRequestId?: number;
+  markdownMode?: MarkdownPaneMode;
 }
 
 interface PreviewCloseOptions {
@@ -985,6 +989,7 @@ export class VaultControlCenterView extends ItemView {
     const listing = buildVaultFolderListing(this.app.vault, path, file => this.toDashboardFileItem(file));
     const actions = home.createDiv({cls:"fjg-vcc-home-actions"});
     createButton(actions, {label:"Browse Files", icon:"folder-open", onClick:browse});
+    renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
     createButton(actions, {label:"Refresh Summary", icon:"sparkles", onClick:() => {
       if (this.folderHomeFile(path) === note) openFolderSummary(this.app,path,note,() => {
         if (home.isConnected) this.renderContent();
@@ -1137,6 +1142,7 @@ export class VaultControlCenterView extends ItemView {
       },
       navigate: (route) => this.navigate(route),
       openFile: (path) => void this.openPreview(path),
+      newNote: (folder) => this.newNoteInFolder(folder),
       browseFileFolder: (path) => this.browseFileFolder(path),
       openBookmark: (bookmark) => void this.openBookmark(bookmark),
       openExternal: (url) => this.openExternal(url),
@@ -1473,6 +1479,36 @@ export class VaultControlCenterView extends ItemView {
 
   private browseFileFolder(path: string): void { this.plugin.browseFileFolder(this.leaf, path); }
 
+  private newNoteInFolder(folderPath: string): void {
+    const vault = this.app.vault;
+    const getFolder = () => folderPath ? vault.getFolderByPath(folderPath) : vault.getRoot();
+    const folder = getFolder();
+    if (!folder || isExcludedPath(folderPath) || isSensitivePath(folderPath)) {
+      new Notice("That folder is not available.");
+      return;
+    }
+    const route = this.route;
+    new NewNoteModal(this.app, folderPath, async input => {
+      const name = newMarkdownFilename(input);
+      if (getFolder() !== folder) throw new Error("This folder was moved or removed. Reopen it first.");
+      const path = folderPath ? `${folderPath}/${name}` : name;
+      if (isExcludedPath(path) || isSensitivePath(path)) throw new Error("This name is hidden by the dashboard. Choose a different name.");
+      const key = (value: string) => value.normalize("NFC").toLowerCase();
+      if (folder.children.some(entry => key(entry.name) === key(name))) {
+        throw new Error("A note with that name already exists in this folder.");
+      }
+      // Vault.create rejects collisions rather than overwriting existing data.
+      return await vault.create(path, "");
+    }, file => {
+      if (!this.rootEl || this.route !== route || this.leaf.view !== this) {
+        new Notice(`Created ${file.name}.`);
+        return;
+      }
+      this.folderContentsChoice = { path: folderPath, tab: "files" };
+      void this.openPreview(file.path, { markdownMode: "edit" });
+    }).open();
+  }
+
   private async openPreview(
     path: string,
     options: PreviewOpenOptions = {}
@@ -1520,7 +1556,7 @@ export class VaultControlCenterView extends ItemView {
     const fileChanged = this.activePreviewFile?.path !== target.path;
     this.activePreviewFile = target;
     this.pendingPreviewPath = target.path;
-    if (fileChanged) this.markdownPaneMode = "preview";
+    if (options.markdownMode || fileChanged) this.markdownPaneMode = options.markdownMode ?? "preview";
     if (options.recordHistory !== false) this.recordPreviewHistory(target);
     this.syncPreviewSelection();
     await this.renderPreview(target, options.focus !== false);

@@ -18,6 +18,7 @@ vi.mock("obsidian", () => {
   return {
     Component: class {},
     FuzzySuggestModal: class {},
+    Modal: class {},
     ItemView: MockItemView,
     MarkdownRenderer: { render: vi.fn() },
     MarkdownView: class extends MockItemView {},

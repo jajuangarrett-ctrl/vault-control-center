@@ -93,6 +93,7 @@ export interface DashboardRenderContext {
   clearSearch: () => void;
   navigate: (route: DashboardRoute) => void;
   openFile: (path: string) => void;
+  newNote: (folder: string) => void;
   browseFileFolder: (path: string) => void;
   openBookmark: (bookmark: DashboardBookmark) => void;
   openExternal: (url: string) => void;
@@ -336,6 +337,16 @@ function renderCaptureActions(parent: HTMLElement, context: DashboardRenderConte
   }
 }
 
+export function renderNewNoteButton(parent: HTMLElement, folder: string, onCreate: (folder: string) => void): void {
+  createButton(parent, {
+    label: "New note",
+    icon: "file-plus",
+    className: "fjg-vcc-folder-copy-path fjg-vcc-folder-new-note",
+    title: "Create a Markdown note in this folder",
+    onClick: () => onCreate(folder),
+  });
+}
+
 function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (() => void) | undefined {
   const snapshot = context.allFiles;
   if (!snapshot) return;
@@ -407,6 +418,8 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (
       menu.showAtPosition({ x: rect.left, y: rect.bottom }, trigger.ownerDocument);
     });
   }
+
+  renderNewNoteButton(toolbar, snapshot.path, context.newNote);
 
   const query = context.allFilesQuery;
   const folders = snapshot.folders.filter(({ name }) => matchesQuery(query, name));
@@ -796,8 +809,9 @@ function renderFolderCollection(
   context.showFolderHomeButton(toolbar, folderView.path);
   const copyActions = toolbar.createDiv({
     cls: "fjg-vcc-folder-copy-actions",
-    attr: { role: "group", "aria-label": "Copy folder paths" },
+    attr: { role: "group", "aria-label": "Folder actions" },
   });
+  renderNewNoteButton(copyActions, folderView.path, context.newNote);
   createButton(copyActions, {
     label: "Copy folder path",
     icon: "folder-closed",
