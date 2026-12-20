@@ -1,3 +1,7 @@
+## 0.3.61
+
+- Keep the Windows-style split view with a narrower file panel, compact title bar, and more room for notes. On desktop, click the preview filename to reveal its full path and size.
+
 ## 0.3.58
 
 ## 0.3.60
