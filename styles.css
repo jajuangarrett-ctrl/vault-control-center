@@ -4900,3 +4900,14 @@ body.is-mobile .fjg-vcc .fjg-vcc-quick-actions { min-width: 44px; min-height: 44
 body.is-mobile .fjg-vcc-new-note-form :is(input, button) {
   min-height: 44px;
 }
+
+/* Keep Back discoverable on the Duo, even when other preview actions are icon-only. */
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header .fjg-vcc-preview-back {
+  width: auto;
+  padding-inline: 6px;
+  gap: 4px;
+  color: var(--vcc-text);
+}
+body.is-mobile .fjg-vcc .fjg-vcc-preview-header .fjg-vcc-preview-back > span:last-child {
+  display: inline;
+}

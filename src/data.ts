@@ -294,6 +294,8 @@ export function isExcludedPath(path: string): boolean {
   // Keep the established conservative filters for aliases that contain padding.
   const normalized = normalizePathSegments(path, true);
   if (isRemoteMailPath(normalized)) return true;
+  // Generated dashboard scaffolds are not program documents.
+  if (/^02 programs\/(basic-needs|calworks)\/(?:.*\/)?_dashboard\.(?:json|base)$/i.test(normalized)) return true;
   const segments = normalized
     .split("/")
     .filter(Boolean)

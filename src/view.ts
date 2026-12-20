@@ -119,6 +119,7 @@ interface PreviewOpenOptions {
   recordHistory?: boolean;
   htmlOpenRequestId?: number;
   markdownMode?: MarkdownPaneMode;
+  navigation?: "follow-link" | "back";
 }
 
 interface PreviewCloseOptions {
@@ -208,6 +209,7 @@ export class VaultControlCenterView extends ItemView {
   private previewMoveFile: TFile | null = null;
   private htmlOpenRequestId = 0;
   private previewHistory: string[] = [];
+  private previewBackStack: Array<{ file: TFile; scrollTop: number }> = [];
   private previewResizeObserver: ResizeObserver | null = null;
   private templateSaveTimer: number | null = null;
   private refreshPromise: Promise<void> | null = null;
@@ -978,7 +980,6 @@ export class VaultControlCenterView extends ItemView {
     const home = parent.createDiv({cls:"fjg-vcc-folder-home"});
     const toolbar = home.createDiv({cls:"fjg-vcc-folder-toolbar fjg-vcc-home-controls"});
     createButton(toolbar, {label:"Back", icon:"arrow-left", onClick:back});
-    toolbar.createSpan({text:"Folder Home", cls:"fjg-vcc-folder-home-kicker"});
     createButton(toolbar, {label:"Edit Home", icon:"square-pen", onClick:async () => {
       if (!this.companionEntryIsLive(note)) return;
       await this.openPreview(note.path);
@@ -986,7 +987,6 @@ export class VaultControlCenterView extends ItemView {
     }});
     const heading = home.createEl("h3", {text:name, cls:"fjg-vcc-folder-heading", attr:{tabindex:"-1"}});
     const intro = home.createEl("p", {cls:"fjg-vcc-home-intro"});
-    const listing = buildVaultFolderListing(this.app.vault, path, file => this.toDashboardFileItem(file));
     const actions = home.createDiv({cls:"fjg-vcc-home-actions"});
     createButton(actions, {label:"Browse Files", icon:"folder-open", onClick:browse});
     renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
@@ -995,7 +995,6 @@ export class VaultControlCenterView extends ItemView {
         if (home.isConnected) this.renderContent();
       });
     }});
-    actions.createSpan({text:listing.files.filter(file => file.path !== note.path).length + " files · " + listing.folders.length + " subfolders", cls:"fjg-vcc-folder-home-kicker"});
     const summary = home.createDiv();
     const body = home.createDiv();
     void renderSavedFolderSummary(this.app,summary,path,filePath=>void this.openPreview(filePath))
@@ -1554,12 +1553,47 @@ export class VaultControlCenterView extends ItemView {
       this.reviewAnchor = target.path;
     }
     const fileChanged = this.activePreviewFile?.path !== target.path;
+    if (options.navigation === "follow-link" && this.activePreviewFile && fileChanged) {
+      this.previewBackStack.push({
+        file: this.activePreviewFile,
+        scrollTop: this.previewPaneEl?.querySelector(".fjg-vcc-preview-body")?.scrollTop ?? 0,
+      });
+      if (this.previewBackStack.length > 30) this.previewBackStack.shift();
+    } else if (!options.navigation) {
+      this.previewBackStack = [];
+    }
     this.activePreviewFile = target;
     this.pendingPreviewPath = target.path;
     if (options.markdownMode || fileChanged) this.markdownPaneMode = options.markdownMode ?? "preview";
     if (options.recordHistory !== false) this.recordPreviewHistory(target);
     this.syncPreviewSelection();
     await this.renderPreview(target, options.focus !== false);
+  }
+
+  private renderPreviewBack(header: HTMLElement): void {
+    const previous = this.previewBackStack.at(-1);
+    createButton(header, {
+      label: "Back",
+      icon: "arrow-left",
+      className: "fjg-vcc-preview-back",
+      ariaLabel: previous ? "Back to " + previous.file.basename : "Back to the dashboard",
+      title: previous ? "Back to " + previous.file.basename : "Back to the dashboard",
+      onClick: () => void this.goBackInPreview(),
+    });
+  }
+
+  private async goBackInPreview(): Promise<void> {
+    let step: (typeof this.previewBackStack)[number] | undefined;
+    while ((step = this.previewBackStack.pop())) {
+      if (!this.companionEntryIsLive(step.file)) continue;
+      await this.openPreview(step.file.path, { navigation: "back", recordHistory: false });
+      if (this.activePreviewFile === step.file) {
+        const body = this.previewPaneEl?.querySelector(".fjg-vcc-preview-body");
+        if (body) body.scrollTop = step.scrollTop;
+      }
+      return;
+    }
+    await this.closePreview();
   }
 
   private async keepCurrentMarkdownPreview(): Promise<boolean> {
@@ -1682,14 +1716,7 @@ export class VaultControlCenterView extends ItemView {
     this.rootEl?.setAttribute("data-preview-open", "true");
 
     const header = pane.createEl("header", { cls: "fjg-vcc-preview-header" });
-    createButton(header, {
-      label: "Back",
-      icon: "arrow-left",
-      className: "fjg-vcc-preview-back",
-      ariaLabel: "Close preview and return to the dashboard",
-      title: "Back",
-      onClick: () => void this.closePreview(),
-    });
+    this.renderPreviewBack(header);
     const headingGroup = header.createDiv({ cls: "fjg-vcc-preview-heading" });
     headingGroup.createSpan({
       cls: "fjg-vcc-preview-kicker",
@@ -2028,7 +2055,7 @@ export class VaultControlCenterView extends ItemView {
           }
           event.preventDefault();
           event.stopPropagation();
-          if (destination) void this.openPreview(destination.path);
+          if (destination) void this.openPreview(destination.path, { navigation: "follow-link" });
           else new Notice("That linked file is no longer available.");
         }, { capture: true });
         await MarkdownRenderer.render(this.app, markdown, body, file.path, session);
@@ -2193,12 +2220,7 @@ export class VaultControlCenterView extends ItemView {
     pane.setAttribute("aria-label", "Unavailable file preview");
     this.rootEl?.setAttribute("data-preview-open", "true");
     const header = pane.createEl("header", { cls: "fjg-vcc-preview-header" });
-    createButton(header, {
-      label: "Back",
-      icon: "arrow-left",
-      className: "fjg-vcc-preview-back",
-      onClick: () => void this.closePreview(),
-    });
+    this.renderPreviewBack(header);
     const heading = header.createDiv({ cls: "fjg-vcc-preview-heading" });
     heading.createSpan({ cls: "fjg-vcc-preview-kicker", text: "Preview unavailable" });
     const pathParts = path.split("/");
@@ -2218,6 +2240,7 @@ export class VaultControlCenterView extends ItemView {
   }
 
   private async closePreview(options: PreviewCloseOptions = {}): Promise<void> {
+    this.previewBackStack = [];
     this.htmlOpenRequestId += 1;
     const activePath = this.activePreviewFile?.path || this.pendingPreviewPath;
     const returnFocus = this.previewReturnFocusEl;
