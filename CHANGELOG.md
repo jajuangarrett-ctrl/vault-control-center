@@ -1,3 +1,7 @@
+## 0.3.64
+
+- Allow a Folder Home to opt into a live, collapsible view of its actual folders and files. Start Here links to the original Markdown guide; Back restores the expanded sections and scroll position.
+
 ## 0.3.63
 
 - Back returns from a note link to its source preview and prior scroll position. The mobile button now shows its label.

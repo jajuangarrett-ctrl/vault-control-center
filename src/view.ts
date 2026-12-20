@@ -1018,7 +1018,8 @@ export class VaultControlCenterView extends ItemView {
     void this.app.vault.cachedRead(note).then(raw => {
       if (!home.isConnected) return;
       const guide = parseFolderHome(raw).groups.find(group => group.title.toLowerCase() === "start here")?.links[0];
-      const file = guide && this.app.metadataCache.getFirstLinkpathDest(guide.target, note.path);
+      const file = guide && (this.app.vault.getFileByPath(guide.target) ??
+        this.app.metadataCache.getFirstLinkpathDest(guide.target, note.path));
       if (file && file.extension === "md" && this.companionEntryIsLive(file)) {
         guidePath = file.path;
         start.disabled = false;
