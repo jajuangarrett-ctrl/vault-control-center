@@ -24,7 +24,7 @@ type CommandHost = {
     commands?: Record<string, unknown>;
   };
   plugins?: {
-    getPlugin?: (id: string) => Partial<CompanionQuickActions> & { openVaultVoice?: (selection: TalkToVaultSelection) => void; openFolderNavigatorAtPath?: (path: string, preview: (path: string) => Promise<void>) => boolean } | null;
+    getPlugin?: (id: string) => Partial<CompanionQuickActions> & { openVaultVoice?: (selection: TalkToVaultSelection) => void; openFolderVoice?: (selection: TalkToVaultSelection) => boolean; openFolderNavigatorAtPath?: (path: string, preview: (path: string) => Promise<void>) => boolean } | null;
   };
 };
 
@@ -338,12 +338,29 @@ export default class VaultControlCenterPlugin extends Plugin {
     await this.app.workspace.revealLeaf(leaf);
   }
 
+  openTalkToFolder(origin: WorkspaceLeaf, path: string): void {
+    const view = this.companionView(origin);
+    const folder = path && this.app.vault.getFolderByPath(path);
+    if (!view || !folder || !view.companionEntryIsLive(folder)) {
+      new Notice("Choose an available folder to use Talk to Folder.");
+      return;
+    }
+    const allowSource = (candidate: string): boolean => {
+      if (folder.path !== path || this.app.vault.getFolderByPath(path) !== folder || !candidate.startsWith(path + "/")) return false;
+      if (candidate.endsWith("/_folder-home-summary.json")) return false;
+      const file = this.app.vault.getAbstractFileByPath(candidate);
+      return file instanceof TFile && view.companionEntryIsLive(file);
+    };
+    this.openTalkToVault(origin, { folder: path, note: "", folderScope: path, allowSource });
+  }
+
   openTalkToVault(origin: WorkspaceLeaf, selection: TalkToVaultSelection = { folder: "", note: "" }): void {
     const host = this.app as unknown as CommandHost;
     const outcome = launchTalkToVault(this.app.workspace, origin, {
       selection: {
         ...selection,
         previewResult: async (path) => {
+          if (selection.allowSource && !selection.allowSource(path)) return false;
           const file = this.app.vault.getAbstractFileByPath(path);
           return file instanceof TFile && this.companionBridge.preview(origin, file);
         },
@@ -351,14 +368,20 @@ export default class VaultControlCenterPlugin extends Plugin {
       mobile: Platform.isMobile,
       entryPoint: ({ pluginId }) => {
         const provider = host.plugins?.getPlugin?.(pluginId);
+        if (selection.folderScope !== undefined) {
+          return typeof provider?.openFolderVoice === "function" ? provider.openFolderVoice.bind(provider) : undefined;
+        }
         return typeof provider?.openVaultVoice === "function" ? provider.openVaultVoice.bind(provider) : undefined;
       },
       execute: (id) => host.commands?.executeCommandById?.(id) ?? false,
     });
     if (outcome.outcome === "unavailable") {
-      new Notice("To use Talk to Vault, enable FJG File Focus Duo or FJG Objective Manager in Community plugins.");
+      new Notice(selection.folderScope !== undefined
+        ? "Talk to Folder requires enabled FJG File Focus Duo 0.1.43 or later."
+        : "To use Talk to Vault, enable FJG File Focus Duo or FJG Objective Manager in Community plugins.");
     } else if (outcome.outcome === "failed") {
-      new Notice("Talk to Vault could not open. Try opening it directly from its provider plugin.");
+      new Notice(selection.folderScope !== undefined ? "Talk to Folder could not open. Its search scope was not widened."
+        : "Talk to Vault could not open. Try opening it directly from its provider plugin.");
     }
   }
 

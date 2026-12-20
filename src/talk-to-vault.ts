@@ -11,8 +11,13 @@ type Workspace<L extends Leaf> = {
   iterateRootLeaves(callback: (leaf: L) => unknown): void;
   setActiveLeaf(leaf: L, options: { focus: false }): void;
 };
-export type TalkToVaultSelection = { folder: string; note: string; previewResult?: (path: string) => Promise<boolean> };
-type EntryPoint = (selection: TalkToVaultSelection) => void;
+export type TalkToVaultSelection = {
+  folder: string; note: string;
+  folderScope?: string;
+  allowSource?: (path: string) => boolean;
+  previewResult?: (path: string) => Promise<boolean>;
+};
+type EntryPoint = (selection: TalkToVaultSelection) => void | boolean;
 type LaunchOptions = {
   entryPoint(provider: Provider): EntryPoint | undefined;
   execute(id: string): boolean;
@@ -45,10 +50,12 @@ export function launchTalkToVault<L extends Leaf>(
       // Mobile Duo docks against the workspace geometry, not the active
       // tab. The current preview context was provided explicitly by the caller.
       if (!open || (!anchored && provider.pluginId !== "fjg-file-focus-duo")) continue;
-      open(options.selection);
+      if (open(options.selection) === false) return { outcome: "unavailable" };
       return { outcome: "opened", provider, direct: true };
     }
     if (!anchored) return { outcome: "superseded" };
+    // The legacy command uses vault-wide search and cannot honor a locked scope.
+    if (options.selection.folderScope !== undefined) return { outcome: "unavailable" };
     for (const provider of PROVIDERS) {
       if (options.execute(provider.command)) return { outcome: "opened", provider, direct: false };
     }

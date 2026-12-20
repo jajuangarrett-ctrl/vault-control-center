@@ -65,3 +65,12 @@ describe("Vault Control Center chat", () => {
   });
 
 });
+
+it("never falls back to a vault-wide command when opening a locked folder", () => {
+  const f = fixture();
+  f.opts.execute.mockReturnValue(true);
+  expect(launchTalkToVault(f.workspace, f.home, {
+    ...f.opts, selection: { folder: "fixture", note: "", folderScope: "fixture" },
+  })).toMatchObject({ outcome: "unavailable" });
+  expect(f.opts.execute).not.toHaveBeenCalled();
+});

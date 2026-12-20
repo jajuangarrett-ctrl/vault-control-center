@@ -1,7 +1,6 @@
 import { buildFolderMarkdownIndex, renderLiveFolderOverview } from "./live-folder-overview";
 import { NewNoteModal } from "./new-note-modal";
 import { newMarkdownFilename } from "./new-note-name";
-import { openFolderSummary, renderSavedFolderSummary } from "./folder-summary-ui";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
 import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
 import type { TAbstractFile } from "obsidian";
@@ -998,6 +997,15 @@ export class VaultControlCenterView extends ItemView {
     return this.app.metadataCache.getFileCache(note)?.frontmatter?.["vcc-folder-layout"] === "live";
   }
 
+  private renderTalkToFolderButton(parent: HTMLElement, path: string): void {
+    createButton(parent, {
+      label: "Talk to Folder",
+      icon: "messages-square",
+      title: "Search or ask questions within this folder and its subfolders",
+      onClick: () => this.plugin.openTalkToFolder(this.leaf, path),
+    });
+  }
+
   private renderLiveOverview(home: HTMLElement, note: TFile | null, path: string, name: string,
     back: () => void, browse: () => void): void {
     const key = this.folderHomeKey(path);
@@ -1029,14 +1037,7 @@ export class VaultControlCenterView extends ItemView {
     }
     createButton(actions, { label: "Browse Files", icon: "folder-open", onClick: browse });
     renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
-    if (note) createButton(actions, {
-      label: "Refresh Summary", icon: "sparkles", title: "Manually review the text of selected new or changed notes",
-      onClick: () => {
-        if (this.folderHomeFile(path) === note) openFolderSummary(this.app, path, note, () => {
-          if (home.isConnected) this.renderContent();
-        });
-      },
-    });
+    if (path) this.renderTalkToFolderButton(actions, path);
     const listFolder = (folder: string) => {
       const entry = folder ? this.app.vault.getFolderByPath(folder) : this.app.vault.getRoot();
       if (!entry || !this.companionEntryIsLive(entry)) return null;
@@ -1055,12 +1056,8 @@ export class VaultControlCenterView extends ItemView {
       path, openSections: state, listFolder,
       renderFiles: (parent, files) => renderFileList(parent, files, context),
       newNote: folder => this.newNoteInFolder(folder),
+      folderAction: (parent, folder) => this.renderTalkToFolderButton(parent, folder),
     });
-    if (note) {
-      const summary = home.createDiv();
-      void renderSavedFolderSummary(this.app, summary, path, filePath => void this.openPreview(filePath))
-        .catch(() => { if (summary.isConnected) summary.createEl("p", {text: "Saved summary unavailable."}); });
-    }
   }
 
   private renderFolderHome(parent: HTMLElement, path: string, name: string, back: () => void, browse: () => void): void {
@@ -1082,15 +1079,8 @@ export class VaultControlCenterView extends ItemView {
     const actions = home.createDiv({cls:"fjg-vcc-home-actions"});
     createButton(actions, {label:"Browse Files", icon:"folder-open", onClick:browse});
     renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
-    createButton(actions, {label:"Refresh Summary", icon:"sparkles", onClick:() => {
-      if (this.folderHomeFile(path) === note) openFolderSummary(this.app,path,note,() => {
-        if (home.isConnected) this.renderContent();
-      });
-    }});
-    const summary = home.createDiv();
+    this.renderTalkToFolderButton(actions, path);
     const body = home.createDiv();
-    void renderSavedFolderSummary(this.app,summary,path,filePath=>void this.openPreview(filePath))
-      .catch(()=>{if(summary.isConnected) summary.createEl("p",{text:"Saved summary unavailable. Existing files were not changed."});});
     void this.app.vault.cachedRead(note).then(raw => {
       if (!home.isConnected || !this.companionEntryIsLive(note)) return;
       const config = parseFolderHome(raw);

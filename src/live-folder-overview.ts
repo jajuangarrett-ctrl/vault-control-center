@@ -8,6 +8,7 @@ interface LiveFolderOverviewOptions {
   listFolder: (path: string) => VaultFolderListing | null;
   renderFiles: (parent: HTMLElement, files: DashboardFileItem[]) => void;
   newNote: (path: string) => void;
+  folderAction?: (parent: HTMLElement, path: string) => void;
 }
 
 /** Closed folders are rendered as one header; only expanded branches mount files. */
@@ -44,6 +45,7 @@ export function renderLiveFolderOverview(parent: HTMLElement, options: LiveFolde
       }
       const tools = body.createDiv({ cls: "fjg-vcc-live-folder-tools" });
       createButton(tools, { label: "New note", icon: "file-plus", onClick: () => options.newNote(path) });
+      if (!topLevelFiles) options.folderAction?.(tools, path);
       if (folder.files.length) options.renderFiles(body, folder.files);
       if (!topLevelFiles) {
         for (const child of folder.folders) section(body, child.path, child.name);
