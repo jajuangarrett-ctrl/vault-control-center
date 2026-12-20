@@ -1,5 +1,10 @@
 ## 0.3.58
 
+## 0.3.59
+
+- Added opt-in Folder Homes in Documents and Programs, with mobile-friendly cards, in-dashboard cross-links, and an editable Markdown source.
+- Kept the normal browser one tap away, and left all unconfigured folders unchanged.
+
 - Add a compact Quick Actions launcher in reading mode and on the dashboard for Mac and mobile when Companion 0.1.2 is enabled.
 - Keep the desktop sidebar and add a shared five-action menu, including vault-relative Copy Path and Folder Navigator picks that return to the originating dashboard.
 

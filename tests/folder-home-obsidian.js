@@ -6,8 +6,10 @@ const must=(v,m)=>{if(!v)throw Error(m)};
 const wait=(ms=250)=>new Promise(r=>setTimeout(r,ms));
 const host=app.plugins.getPlugin("vault-control-center");
 await host.openDashboard();
+host.settings.programsFolder="02 Programs"; // Fixture-only in-memory setting.
 const leaf=app.workspace.getLeavesOfType("fjg-vault-control-center")[0],v=leaf.view, root=v.contentEl;
 await v.refresh();
+await v.closePreview({restoreFocus:false}); await wait();
 const button=(text,where=root)=>[...where.querySelectorAll("button")].find(el=>el.textContent.trim()===text);
 const home=()=>root.querySelector(".fjg-vcc-folder-home");
 const choose=label=>{const b=[...root.querySelectorAll(".fjg-vcc-folder-chip")].find(x=>x.getAttribute("aria-label")==="Open folder "+label);must(b,"missing folder "+label);b.click()};

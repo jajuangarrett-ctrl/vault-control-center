@@ -170,3 +170,27 @@ The 0.3.18 mobile build was local-only. Version 0.3.19 publishes the renderer as
 ## Optional left-sidebar companion
 
 The separate **FJG Vault Center Companion** follows the file or folder selected inside Vault Control Center rather than the current editor tab. See the [companion quick start](companion/README.md) for its shortcuts and installation.
+
+### Folder Homes
+
+Opt a folder into a curated home by creating a note called `Folder Home.md` directly in it:
+
+```markdown
+---
+vcc-folder-home: true
+---
+
+# Program Home
+
+A short introduction to the workspace.
+
+> [!tip]
+> A useful note about where to start.
+
+## Start here
+- [[Programs/Example/Overview.md|Program Overview]] — Open the main guide.
+- [[Programs/Example/Reports|Reports]] — Browse the reporting folder.
+- [[Programs/Other|Related Program]] — Open that folder or its home.
+```
+
+In Documents (All Files) and Programs, opening that folder displays its home. Only links listed under section headings are shown as cards. **Browse Files** switches to the regular browser, and **Folder Home** switches back. Use **Edit Home** to change the ordering or links without changing the plugin. The file list updates with normal vault refreshes; the optional Recently edited callout only shows an explicitly pinned file. No files are sent to an AI provider. Removing the opt-in property restores the normal browser.

@@ -4726,9 +4726,10 @@ body.is-mobile .fjg-vcc .fjg-vcc-quick-actions { min-width: 44px; min-height: 44
 .fjg-vcc-home-link .fjg-vcc-icon{margin-top:2px;flex-shrink:0}
 .fjg-vcc-home-link-copy{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;font-size:.91rem}
 .fjg-vcc-home-link-copy span{color:var(--text-muted);font-size:.78rem}
-.fjg-vcc-home-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 0}
+.fjg-vcc-home-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 14px}
 @container (max-width:440px){
   .fjg-vcc-home-link-grid{grid-template-columns:minmax(0,1fr);gap:6px}
   .fjg-vcc .fjg-vcc-folder-home button.fjg-vcc-home-link{min-height:44px;padding:7px 9px}
   .fjg-vcc .fjg-vcc-folder-home .fjg-vcc-home-actions button,.fjg-vcc .fjg-vcc-folder-home .fjg-vcc-home-controls button{min-height:44px}
 }
+.fjg-vcc-home-latest{align-items:center;flex-wrap:wrap;margin-bottom:0}

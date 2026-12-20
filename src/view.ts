@@ -981,11 +981,11 @@ export class VaultControlCenterView extends ItemView {
     }});
     const heading = home.createEl("h3", {text:name, cls:"fjg-vcc-folder-heading", attr:{tabindex:"-1"}});
     const intro = home.createEl("p", {cls:"fjg-vcc-home-intro"});
-    const body = home.createDiv();
     const listing = buildVaultFolderListing(this.app.vault, path, file => this.toDashboardFileItem(file));
     const actions = home.createDiv({cls:"fjg-vcc-home-actions"});
     createButton(actions, {label:"Browse Files", icon:"folder-open", onClick:browse});
     actions.createSpan({text:listing.files.filter(file => file.path !== note.path).length + " files · " + listing.folders.length + " subfolders", cls:"fjg-vcc-folder-home-kicker"});
+    const body = home.createDiv();
     void this.app.vault.cachedRead(note).then(raw => {
       if (!home.isConnected || !this.companionEntryIsLive(note)) return;
       const config = parseFolderHome(raw);
@@ -996,6 +996,7 @@ export class VaultControlCenterView extends ItemView {
         createIcon(callout, "info");
         callout.createSpan({text:config.callout});
       }
+      const pinnedFiles = new Map<string, {file:TFile; label:string}>();
       for (const group of config.groups) {
         const section = body.createEl("section", {cls:"fjg-vcc-home-section"});
         section.createEl("h4", {text:group.title});
@@ -1007,6 +1008,7 @@ export class VaultControlCenterView extends ItemView {
             return this.app.vault.getAbstractFileByPath(path) ?? this.app.metadataCache.getFirstLinkpathDest(path, note.path);
           };
           const target = findTarget();
+          if (target instanceof TFile && this.companionEntryIsLive(target)) pinnedFiles.set(target.path, {file:target, label:link.label});
           const card = createControlButton(grid, {cls:"fjg-vcc-home-link", attr:{type:"button"}});
           createIcon(card, target instanceof TFolder ? "folder-closed" : "file-text");
           const content = card.createSpan({cls:"fjg-vcc-home-link-copy"});
@@ -1027,6 +1029,13 @@ export class VaultControlCenterView extends ItemView {
             } else if (file instanceof TFile) void this.openPreview(file.path);
           });
         }
+      }
+      const latest = [...pinnedFiles.values()].sort((a,b) => b.file.stat.mtime - a.file.stat.mtime)[0];
+      if (latest && latest.file.stat.mtime > Date.now() - 14 * 86_400_000) {
+        const section = body.createDiv({cls:"fjg-vcc-home-callout fjg-vcc-home-latest"});
+        createIcon(section, "clock");
+        section.createSpan({text:"Recently edited · " + new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).format(latest.file.stat.mtime)});
+        createButton(section, {label:latest.label, onClick:() => void this.openPreview(latest.file.path)});
       }
     }).catch(() => { if (home.isConnected) body.createEl("p", {text:"Could not load this home. You can still browse its files."}); });
   }
