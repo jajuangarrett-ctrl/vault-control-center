@@ -359,17 +359,15 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (
   const last = snapshot.breadcrumbs[snapshot.breadcrumbs.length - 1];
   const ancestors = snapshot.breadcrumbs.slice(0, -1).reverse();
   if (!context.allFilesQuery.trim() && context.folderHomeAvailable(snapshot.path)) {
-    context.renderFolderHome(panel.body, snapshot.path, last.name, () => context.selectVaultFolder(vaultFolderParent(snapshot.path)), () => context.browseFolderHomeFiles(snapshot.path));
+    context.renderFolderHome(panel.body, snapshot.path, last.name, () => snapshot.path ? context.selectVaultFolder(vaultFolderParent(snapshot.path)) : context.navigate("home"), () => context.browseFolderHomeFiles(snapshot.path));
     return;
   }
   const toolbar = panel.body.createEl("nav", {
     cls: "fjg-vcc-folder-toolbar fjg-vcc-all-files-location",
     attr: { "aria-label": "Vault folder navigation" },
   });
-  if (context.folderHomeAvailable(snapshot.path) === false && snapshot.path) {
-    // The callback shows the control only when this is an opted-in folder.
-    context.showFolderHomeButton(toolbar, snapshot.path);
-  }
+  // The callback only shows the switch when this folder is in plain list mode.
+  context.showFolderHomeButton(toolbar, snapshot.path);
   let pathMenu: Menu | null = null;
   if (ancestors.length) {
     const up = createControlButton(toolbar, {
@@ -754,7 +752,7 @@ function renderFolderCollection(
   }
 
   if (hasHome) {
-    context.renderFolderHome(detail.body, folderView.path, folderView.name, () => context.showFolderRoots(), () => context.browseFolderHomeFiles(folderView.path));
+    context.renderFolderHome(detail.body, folderView.path, folderView.name, () => folderView.parentPath ? options.selectFolder(folderView.parentPath) : context.showFolderRoots(), () => context.browseFolderHomeFiles(folderView.path));
     return;
   }
   const summary = detail.body.createDiv({ cls: "fjg-vcc-detail-summary" });

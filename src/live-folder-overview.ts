@@ -57,3 +57,27 @@ export function renderLiveFolderOverview(parent: HTMLElement, options: LiveFolde
   section(tree, root.path, "Files at the top level", true);
   for (const folder of root.folders) section(tree, folder.path, folder.name);
 }
+
+/** Portable Obsidian Markdown using the same visible inventory as the live tree. */
+export function buildFolderMarkdownIndex(
+  title: string,
+  rootPath: string,
+  listFolder: LiveFolderOverviewOptions["listFolder"],
+): string {
+  const escape = (s: string) => s.replace(/[\\[`*\]_<>&]/g, "\\$&").replace(/[\r\n]+/g, " ");
+  const lines = ["# " + escape(title) + " · Folder Index", ""];
+  const visit = (path: string, depth: number, name?: string): void => {
+    const folder = listFolder(path);
+    if (!folder) return;
+    const indent = "  ".repeat(depth);
+    if (name) lines.push(indent + "- **" + escape(name) + "**");
+    const fileIndent = name ? indent + "  " : indent;
+    for (const f of folder.files) {
+      const dest = f.path.split("/").map(encodeURIComponent).join("/");
+      lines.push(fileIndent + "- [" + escape(f.name) + "](" + dest + ")");
+    }
+    for (const child of folder.folders) visit(child.path, name ? depth + 1 : depth, child.name);
+  };
+  visit(rootPath, 0);
+  return lines.join("\n") + "\n";
+}
