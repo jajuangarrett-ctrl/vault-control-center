@@ -1,3 +1,4 @@
+import { bindEditorKeyboardSwipe, hideEmbeddedEditorKeyboard } from "./mobile-editor-keyboard";
 import { buildFolderMarkdownIndex, renderLiveFolderOverview } from "./live-folder-overview";
 import { NewNoteModal } from "./new-note-modal";
 import { newMarkdownFilename } from "./new-note-name";
@@ -1845,6 +1846,19 @@ export class VaultControlCenterView extends ItemView {
     pane.removeAttribute("aria-label");
 
     const actions = header.createDiv({ cls: "fjg-vcc-preview-actions" });
+    const showKeyboardButton = Platform.isMobile && this.markdownPaneMode === "edit" &&
+      file.extension.toLocaleLowerCase() === "md";
+    if (showKeyboardButton) {
+      const keyboardButton = createButton(actions, {
+        label: "Hide keyboard",
+        icon: "keyboard-off",
+        className: "fjg-vcc-button fjg-vcc-preview-hide-keyboard",
+        title: "Hide keyboard without leaving edit mode",
+        onClick: () => { hideEmbeddedEditorKeyboard(body); },
+      });
+      // Keep focus in the editor until the button's action deliberately blurs it.
+      keyboardButton.addEventListener("mousedown", (event) => event.preventDefault());
+    }
     if (file.extension.toLocaleLowerCase() === "md") {
       const editing = this.markdownPaneMode === "edit";
       createButton(actions, {
@@ -1922,6 +1936,7 @@ export class VaultControlCenterView extends ItemView {
         body.empty();
         body.removeAttribute("tabindex");
         body.addClass("fjg-vcc-preview-native-editor");
+        if (showKeyboardButton) session.register(bindEditorKeyboardSwipe(body));
         await this.nativeMarkdownEditor.mount(body, file.path, focus);
       } else if (
         (kind === "markdown" || kind === "text") &&

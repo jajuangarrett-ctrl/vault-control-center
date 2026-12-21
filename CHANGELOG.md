@@ -1,3 +1,7 @@
+## 0.3.67
+
+- Dismiss the keyboard by swiping down in the mobile Markdown editor or tapping Hide keyboard. The current note stays open in edit mode.
+
 ## 0.3.66
 
 - Replace Refresh Summary with Talk to Folder. The existing Talk to Vault panel searches the selected folder and its subfolders, uses the existing OpenAI connection, and opens sources in Vault Control Center. Requires FJG File Focus Duo 0.1.43 or later.
