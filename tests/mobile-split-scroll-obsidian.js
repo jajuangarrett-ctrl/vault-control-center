@@ -12,6 +12,7 @@
   const check = (good, message) => { if (!good) throw Error(message); };
   const frame = () => new Promise(resolve => setTimeout(resolve, 80));
   try {
+    await v.closePreview({restoreFocus:false});
     await vault.createFolder(fixture);
     for (let i = 0; i < 25; i++) await vault.createFolder(fixture + "/Folder " + i);
     await vault.create(path, "# Scroll fixture\n\n" + "This is a fairly long synthetic note.\n\n".repeat(125));
