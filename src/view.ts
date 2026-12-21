@@ -1629,7 +1629,7 @@ export class VaultControlCenterView extends ItemView {
 
     const liveKey = this.currentLiveOverviewKey();
     if (liveKey && (!this.liveReturn || this.rootEl?.getAttribute("data-preview-mode") !== "overlay")) {
-      this.liveReturn = { key: liveKey, host: this.contentEl.scrollTop, region: this.contentRegionEl?.scrollTop ?? 0 };
+      this.liveReturn = { key: liveKey, host: this.mobileFolderScroller().scrollTop, region: this.contentRegionEl?.scrollTop ?? 0 };
     }
 
     const activeElement = this.contentEl.ownerDocument.activeElement;
@@ -2404,7 +2404,7 @@ export class VaultControlCenterView extends ItemView {
   }
 
   private mobileFolderScroller(): HTMLElement {
-    return (this.contentEl.hasClass("fjg-vcc-mobile-split") && this.contentRegionEl) || this.contentEl;
+    return (this.contentEl.classList?.contains("fjg-vcc-mobile-split") && this.contentRegionEl) || this.contentEl;
   }
 
   private updatePreviewLayoutMode(): void {
@@ -2417,13 +2417,13 @@ export class VaultControlCenterView extends ItemView {
     const overlay = previewOpen && width > 0 && width < 760;
     const browserCollapsed = previewOpen && !overlay && this.previewBrowserCollapsed;
     const splitScroll = Platform.isMobile && previewOpen && width >= 760;
-    const wasSplit = this.contentEl.hasClass("fjg-vcc-mobile-split");
-    const previousTop = this.mobileFolderScroller().scrollTop;
+    const wasSplit = this.contentEl.classList?.contains("fjg-vcc-mobile-split");
+    const previousTop = Boolean(wasSplit) !== splitScroll ? this.mobileFolderScroller().scrollTop : 0;
     this.rootEl?.setAttribute("data-preview-mode", overlay ? "overlay" : "split");
     if (!previewOpen) this.rootEl?.removeAttribute("data-preview-mode");
     if (browserCollapsed) this.rootEl?.setAttribute("data-browser-collapsed", "true");
     else this.rootEl?.removeAttribute("data-browser-collapsed");
-    if (wasSplit !== splitScroll) {
+    if (Boolean(wasSplit) !== splitScroll) {
       this.contentEl.toggleClass("fjg-vcc-mobile-split", splitScroll);
       if (!overlay && !browserCollapsed) this.mobileFolderScroller().scrollTop = previousTop;
     }
