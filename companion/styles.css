@@ -137,3 +137,28 @@
 .fjg-vcca-quick-sheet .modal-title { margin: 0; }
 .fjg-vcca-quick-sheet .modal-content { position: static; display: block; padding: 0; overflow: visible; }
 .fjg-vcca-quick-sheet button.fjg-vcca-sheet-close { inset-block-start: 20px; }
+
+.fjg-vcca-home-bar, .fjg-vcca-panel-body {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+}
+.fjg-vcca-home-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: .4rem 0;
+  background: var(--background-secondary);
+}
+.fjg-vcca-home-bar button { width: 100%; }
+.fjg-vcca-quick-sheet button.fjg-vcca-sheet-home {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #344365;
+}
+.fjg-vcca-search-home {
+  min-height: 36px;
+  margin-bottom: .6rem;
+}
+.is-mobile .fjg-vcca-search-home { min-height: 44px; }

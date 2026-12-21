@@ -1423,7 +1423,14 @@ export class VaultControlCenterView extends ItemView {
     }
   }
 
-  private navigate(route: DashboardRoute): void {
+  async goHome(): Promise<void> {
+    await this.closePreview({ restoreFocus: false });
+    this.navigate("home", false);
+    if (Platform.isMobile) this.contentEl.scrollTo({top: 0});
+    this.contentRegionEl?.scrollTo({top: 0});
+  }
+
+  private navigate(route: DashboardRoute, closeFile = true): void {
     if (this.route === route) {
       if (Platform.isMobile) {
         if (route === "areas" || route === "programs" || route === "task-folders") this.showFolderRoots();
@@ -1431,7 +1438,7 @@ export class VaultControlCenterView extends ItemView {
       }
       return;
     }
-    void this.closePreview({ restoreFocus: false });
+    if (closeFile) void this.closePreview({ restoreFocus: false });
     const previousRoute = this.route;
     this.route = route;
     this.mobileRootsOnly = false;

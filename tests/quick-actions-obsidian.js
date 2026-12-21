@@ -35,14 +35,14 @@ try {
   reading.click(); await wait();
   const sheet=actions();
   must(sheet?.textContent.includes('Reading.md'),'Wrong context');
-  must(sheet.querySelectorAll('.fjg-vcca-sheet-action').length===5,'Not exactly five actions');
+  must(sheet.querySelectorAll('.fjg-vcca-sheet-action').length===6,'Not exactly six actions');
   if(narrow) {
     must(getComputedStyle(reading.querySelector('.fjg-vcc-quick-actions-label')).display==='none','Icon-only launcher did not fit narrow pane');
     must([...sheet.querySelectorAll('.fjg-vcca-sheet-action')].every(b=>b.getBoundingClientRect().height>=44),'Small touch target');
   }
   close(); await wait();
   must(!actions()&&v.activePreviewFile.path===note&&body.scrollTop===scroll,'Closing sheet changed the document or position');
-  report.push('same-document dismiss + five actions');
+  report.push('same-document dismiss + six actions');
   reading.click(); await wait(); press('Browse This Folder'); await wait();
   must(!actions(),'Quick Actions sheet stacked over Navigator');
   const title=document.querySelector('.fjg-note-toolbar-modal__navigator-heading [title="'+dir+'"]');
@@ -78,7 +78,7 @@ try {
     await plain.openFile(app.vault.getFileByPath(note));
     w.setActiveLeaf(plain,{focus:true}); await wait();
     must(app.commands.executeCommandById('fjg-vault-center-companion:open-quick-actions-menu'),'Command not registered');
-    await wait(); must(actions()?.querySelectorAll('.fjg-vcca-sheet-action').length===3,'Command fell back to a hidden VCC selection');
+    await wait(); must(actions()?.querySelectorAll('.fjg-vcca-sheet-action').length===4,'Command fell back to a hidden VCC selection');
     close();
   } finally { plain.detach(); }
   report.push('dependency guard and global command');

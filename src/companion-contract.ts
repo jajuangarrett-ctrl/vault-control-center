@@ -18,6 +18,7 @@ export interface CompanionSelection {
 
 export interface VaultCompanionBridge {
   readonly version: 1;
+  home?(leaf?: WorkspaceLeaf): Promise<void>;
   context(leaf: WorkspaceLeaf): CompanionSelection | null;
   list(leaf: WorkspaceLeaf, folder: TFolder): TAbstractFile[] | null;
   parent(leaf: WorkspaceLeaf, entry: TAbstractFile): TFolder | null;

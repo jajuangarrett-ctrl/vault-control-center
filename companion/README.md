@@ -1,7 +1,8 @@
-# FJG Vault Center Companion (0.1.2)
+# FJG Vault Center Companion (0.1.3)
 
-Optional Obsidian community plugin. Requires **Vault Control Center 0.3.58 or newer** for the in-dashboard button (the standalone sidebar works with 0.3.55+). Objective Manager is only required for Quick Capture.
+Optional Obsidian community plugin. Requires **Vault Control Center 0.3.58 or newer** for the in-dashboard button (the standalone sidebar works with 0.3.55+). Objective Manager is only required for Quick Capture. **Vault Control Center Home** requires Vault Control Center 0.3.72 or newer.
 
+- **Vault Control Center Home** stays at the top of the sidebar and is available in the Quick Actions menu and companion Omnisearch. It returns to the dashboard Home instead of restoring the last view.
 - Desktop: open **Vault Center Quick Actions** in the left sidebar, click the companion’s ribbon icon, or use **FJG Vault Center Companion: Open quick actions** in the command palette.
 - Mac and mobile: choose **Quick Actions** in the dashboard header or the compact reading controls. The menu has Browse This Folder, Omnisearch, Agenda Center, Copy Path, and Quick Capture. No sidebar is needed on mobile.
 - Anywhere: use **FJG Vault Center Companion: Open Vault Quick Actions menu**. Without an active Vault Control Center tab, the menu shows only general actions and Omnisearch opens its regular search.

@@ -1,3 +1,7 @@
+## 0.3.72
+
+- Companion 0.1.3 adds a persistent Vault Control Center Home button in the Quick Actions sidebar, menu, and companion search. It reuses the current dashboard and exits file preview.
+
 ## 0.3.71
 
 - Shift–Option–click a folder row in Browse Files or Folder Overview to copy its full system path without navigating. Shift-click by itself still focuses a folder in Folder Overview.

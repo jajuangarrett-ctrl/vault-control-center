@@ -44,6 +44,7 @@ export default class VaultControlCenterPlugin extends Plugin {
 
   readonly companionBridge: VaultCompanionBridge = {
     version: 1,
+    home: (leaf) => this.openDashboardHome(leaf),
     context: (leaf) => this.companionView(leaf)?.companionSelection() ?? null,
     list: (leaf, folder) => {
       const view = this.companionView(leaf);
@@ -335,6 +336,17 @@ export default class VaultControlCenterPlugin extends Plugin {
 
     const leaf = this.app.workspace.getLeaf("tab");
     await leaf.setViewState({ type: DASHBOARD_VIEW_TYPE, active: true });
+    await this.app.workspace.revealLeaf(leaf);
+  }
+
+  private async openDashboardHome(origin?: WorkspaceLeaf): Promise<void> {
+    const leaves = this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE);
+    let leaf = (origin && leaves.includes(origin) ? origin : null) ?? leaves[0];
+    if (!leaf) {
+      leaf = this.app.workspace.getLeaf("tab");
+      await leaf.setViewState({ type: DASHBOARD_VIEW_TYPE, active: true });
+    }
+    if (leaf.view instanceof VaultControlCenterView) await leaf.view.goHome();
     await this.app.workspace.revealLeaf(leaf);
   }
 

@@ -3,6 +3,7 @@ import { DASHBOARD_VIEW_TYPE } from "./types";
 import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type VaultCompanionBridge } from "./companion-contract";
 import { exactNoteLink, FolderHistory } from "./companion-navigation";
 
+const HOME_LABEL = "Vault Control Center Home";
 const AGENDA = "agenda-capture:open-agenda-center";
 type OmniSearchAPI = { search(query: string): Promise<{ path: string }[]> };
 type NavigatorAPI = { openFolderNavigatorAtPath?(path: string, preview: (path: string) => Promise<void>): boolean };
@@ -136,15 +137,19 @@ export default class CompanionPlugin extends Plugin {
 
   get hasBridge(): boolean { return Boolean(this.bridge); }
 
-  async openDashboard(): Promise<void> {
-    const leaves = this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE);
-    if (leaves.length > 1 && !this.source) {
-      new Notice("Select the Vault Control Center pane you want to use.");
+  private goingHome = false;
+
+  async goHome(origin?: WorkspaceLeaf): Promise<void> {
+    if (!this.enabled || this.goingHome) return;
+    const bridge = this.bridge;
+    if (!bridge?.home) {
+      new Notice(bridge ? "Update Vault Control Center to 0.3.72 or later." : "Enable Vault Control Center to open Home.");
       return;
     }
-    if (!this.host.commands?.executeCommandById("vault-control-center:open-vault-control-center")) {
-      new Notice("Enable Vault Control Center to use Quick Actions.");
-    }
+    this.goingHome = true;
+    try { await bridge.home(origin ?? this.source?.leaf); }
+    catch { new Notice("Vault Control Center Home could not open."); }
+    finally { this.goingHome = false; }
   }
 
   capture(): void {
@@ -245,6 +250,7 @@ class CompanionModal extends Modal {
         el.disabled = true;
       }
       el.addEventListener("click", action);
+      return el;
     };
     const sameSelection = () => {
       if (!source || !picked || this.plugin.chooseSource(source.leaf)?.bridge !== source.bridge) return false;
@@ -256,6 +262,8 @@ class CompanionModal extends Modal {
       if (sameSelection()) action();
       else { this.close(); new Notice("Vault Control Center changed selection. Open Quick Actions again."); }
     };
+    button("house", HOME_LABEL, () => this.run(() => { void this.plugin.goHome(source?.leaf); }))
+      .addClass("fjg-vcca-sheet-home");
     if (source && picked && path !== null) button("folder-search", "Browse This Folder", () =>
       requireSelection(() => this.run(() => this.plugin.launchNavigator(source, picked.folder))),
       this.plugin.canNavigate ? undefined : "Enable or update Note Navigator Toolbar");
@@ -292,6 +300,9 @@ class CompanionSearchModal extends Modal {
   onOpen(): void {
     this.active = true;
     this.setTitle("Omnisearch");
+    const home = this.contentEl.createEl("button", { cls: "fjg-vcca-search-home", text: HOME_LABEL, attr: { type: "button" } });
+    home.addEventListener("click", () => { this.close(); void this.plugin.goHome(this.source.leaf); });
+
     const input = this.contentEl.createEl("input", { type: "search", cls: "fjg-vcca-search-input",
       attr: { placeholder: "Search the vault…", "aria-label": "Search with Omnisearch" } });
     const status = this.contentEl.createEl("p", { text: "Results open in Vault Control Center.", attr: { role: "status" } });
@@ -366,7 +377,14 @@ class ActionPanel {
   private readonly root: HTMLElement;
 
   constructor(private readonly plugin: CompanionPlugin, host: HTMLElement, private readonly dismiss?: () => void) {
-    this.root = host.createDiv({ cls: "fjg-vcca-panel" });
+    const frame = host.createDiv({ cls: "fjg-vcca-panel" });
+    const header = frame.createDiv({ cls: "fjg-vcca-home-bar" });
+    if (!dismiss) header.createEl("h3", { text: "Quick Actions" });
+    this.button(header, "house", HOME_LABEL, () => {
+      this.dismiss?.();
+      void this.plugin.goHome();
+    });
+    this.root = frame.createDiv({ cls: "fjg-vcca-panel-body" });
   }
 
   private textFor(folder: TFolder): string { return folder.isRoot() ? "Vault root" : folder.path; }
@@ -434,7 +452,6 @@ class ActionPanel {
     this.key = state;
     this.root.empty();
 
-    if (!this.dismiss) this.root.createEl("h3", { text: "Quick Actions" });
     const shortcuts = this.root.createDiv({ cls: "fjg-vcca-grid" });
     this.button(shortcuts, "search", "Omnisearch", () => {
       if (!source || !this.live(source)) return;
@@ -451,9 +468,6 @@ class ActionPanel {
     if (!source || !selection) {
       target.createEl("strong", { text: !this.plugin.hasBridge ? "Vault Control Center 0.3.55+ required" : "No Vault Control Center selection" });
       target.createEl("small", { text: "Select a file or folder in Vault Control Center. Actions never use the active editor tab." });
-      if (!source && this.plugin.hasBridge) this.button(this.root, "layout-dashboard", "Open Vault Control Center", () => {
-        this.dismiss?.(); void this.plugin.openDashboard();
-      });
       // Once Browse is open it can continue even without a preview, using the explicitly selected folder.
       if (!source || !folder || !entries) return;
     } else {
