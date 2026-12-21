@@ -17,7 +17,10 @@ export function renderLiveFolderOverview(parent: HTMLElement, options: LiveFolde
   if (!root) return;
   const tree = parent.createDiv({ cls: "fjg-vcc-live-tree" });
   const section = (parent: HTMLElement, path: string, label: string, topLevelFiles = false): void => {
-    const item = parent.createDiv({ cls: "fjg-vcc-live-section", attr: { "data-folder-path": path } });
+    const item = parent.createDiv({
+      cls: topLevelFiles ? "fjg-vcc-live-section" : "fjg-vcc-live-section fjg-vcc-live-subfolder",
+      attr: { "data-folder-path": path },
+    });
     const key = topLevelFiles ? "" : path;
     const header = createButton(item, {
       label,

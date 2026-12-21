@@ -4919,6 +4919,9 @@ body.is-mobile .fjg-vcc .fjg-vcc-preview-header button.fjg-vcc-preview-back > sp
   border: 1px solid var(--vcc-border);
   border-radius: 8px;
 }
+.fjg-vcc-live-section.fjg-vcc-live-subfolder {
+  border-color: var(--vcc-gold-ink);
+}
 .fjg-vcc .fjg-vcc-live-folder-toggle {
   display: flex;
   width: 100%;

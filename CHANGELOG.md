@@ -1,3 +1,7 @@
+## 0.3.69
+
+- Outline subfolder cards in Folder Overview with the existing gold accent. File rows and the top-level files section stay neutral.
+
 ## 0.3.68
 
 - On wide mobile screens, scroll the folder list and note independently instead of using a sticky note beside a scrolling dashboard. Desktop and the narrow mobile preview keep their existing layout.
