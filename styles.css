@@ -4947,3 +4947,48 @@ body.is-mobile .fjg-vcc .fjg-vcc-preview-header button.fjg-vcc-preview-back > sp
 body.is-mobile .fjg-vcc .fjg-vcc-live-overview :is(button.fjg-vcc-live-folder-toggle, .fjg-vcc-row, .fjg-vcc-live-folder-tools button) {
   min-height: 44px;
 }
+
+/* A wide mobile preview is a fixed split, not a sticky box inside a moving
+   page. Let WebKit scroll just the list or the note, not their common host. */
+body.is-mobile .fjg-vcc-host.fjg-vcc-mobile-split {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.is-mobile .fjg-vcc-mobile-split > .fjg-vcc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: clip;
+}
+
+body.is-mobile .fjg-vcc-mobile-split .fjg-vcc[data-preview-mode="split"] > .fjg-vcc-content-frame {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  overflow: hidden;
+}
+
+body.is-mobile .fjg-vcc-mobile-split .fjg-vcc-content {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+body.is-mobile .fjg-vcc-mobile-split .fjg-vcc-preview-pane {
+  position: relative;
+  top: auto;
+  height: auto;
+  min-height: 0;
+}
+
+body.is-mobile .fjg-vcc-mobile-split .fjg-vcc-preview-body {
+  overscroll-behavior: contain;
+}
+
+body.is-mobile .fjg-vcc-mobile-split :is(.fjg-vcc-header, .fjg-vcc-route-tabs, .fjg-vcc-reading-controls) {
+  flex: 0 0 auto;
+}

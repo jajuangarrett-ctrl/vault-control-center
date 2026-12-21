@@ -1,3 +1,7 @@
+## 0.3.68
+
+- On wide mobile screens, scroll the folder list and note independently instead of using a sticky note beside a scrolling dashboard. Desktop and the narrow mobile preview keep their existing layout.
+
 ## 0.3.67
 
 - Dismiss the keyboard by swiping down in the mobile Markdown editor or tapping Hide keyboard. The current note stays open in edit mode.

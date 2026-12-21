@@ -302,6 +302,7 @@ export class VaultControlCenterView extends ItemView {
     this.previewResizeObserver?.disconnect();
     this.previewResizeObserver = null;
     this.contentEl.empty();
+    this.contentEl.removeClass("fjg-vcc-mobile-split");
     this.rootEl = null;
     this.contentFrameEl = null;
     this.contentRegionEl = null;
@@ -1404,7 +1405,7 @@ export class VaultControlCenterView extends ItemView {
     this.renderRouteTabs();
     this.renderMobileDock();
     this.renderContent();
-    if (Platform.isMobile) this.contentEl.scrollTo({top:0});
+    if (Platform.isMobile) this.mobileFolderScroller().scrollTo({top:0});
     else this.contentRegionEl?.scrollTo({ top: 0 });
   }
 
@@ -1430,7 +1431,7 @@ export class VaultControlCenterView extends ItemView {
     this.allFilesQuery = "";
     this.syncAllFilesQuery("all-files");
     this.renderContent();
-    if (Platform.isMobile) this.contentEl.scrollTo({ top: 0 });
+    if (Platform.isMobile) this.mobileFolderScroller().scrollTo({ top: 0 });
     else this.contentRegionEl?.scrollTo({ top: 0 });
     this.focusAllFilesHeading();
   }
@@ -1450,7 +1451,7 @@ export class VaultControlCenterView extends ItemView {
     this.renderState.query = "";
     if(this.searchInputEl)this.searchInputEl.value="";
     this.renderContent();
-    if (Platform.isMobile) this.contentEl.scrollTo({top:0});
+    if (Platform.isMobile) this.mobileFolderScroller().scrollTo({top:0});
     else this.contentRegionEl?.scrollTo({top:0});
     this.contentRegionEl?.querySelector<HTMLElement>(this.route === "task-folders" ? ".fjg-vcc-folder-rail .fjg-vcc-select-row" : ".fjg-vcc-folder-rail button")?.focus({preventScroll:true});
   }
@@ -2402,6 +2403,10 @@ export class VaultControlCenterView extends ItemView {
     this.previewComponent = null;
   }
 
+  private mobileFolderScroller(): HTMLElement {
+    return (this.contentEl.hasClass("fjg-vcc-mobile-split") && this.contentRegionEl) || this.contentEl;
+  }
+
   private updatePreviewLayoutMode(): void {
     const previewOpen = Boolean(
       this.previewPaneEl &&
@@ -2411,10 +2416,17 @@ export class VaultControlCenterView extends ItemView {
     const width = this.rootEl?.getBoundingClientRect().width ?? 0;
     const overlay = previewOpen && width > 0 && width < 760;
     const browserCollapsed = previewOpen && !overlay && this.previewBrowserCollapsed;
+    const splitScroll = Platform.isMobile && previewOpen && width >= 760;
+    const wasSplit = this.contentEl.hasClass("fjg-vcc-mobile-split");
+    const previousTop = this.mobileFolderScroller().scrollTop;
     this.rootEl?.setAttribute("data-preview-mode", overlay ? "overlay" : "split");
     if (!previewOpen) this.rootEl?.removeAttribute("data-preview-mode");
     if (browserCollapsed) this.rootEl?.setAttribute("data-browser-collapsed", "true");
     else this.rootEl?.removeAttribute("data-browser-collapsed");
+    if (wasSplit !== splitScroll) {
+      this.contentEl.toggleClass("fjg-vcc-mobile-split", splitScroll);
+      if (!overlay && !browserCollapsed) this.mobileFolderScroller().scrollTop = previousTop;
+    }
     if (overlay || browserCollapsed) {
       this.contentRegionEl?.setAttribute("inert", "");
       this.contentRegionEl?.setAttribute("aria-hidden", "true");
