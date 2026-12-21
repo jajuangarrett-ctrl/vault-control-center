@@ -25,7 +25,7 @@
       rows[0].click();
       for(let i=0;i<20&&!view.activePreviewFile;i++) await wait();
       assert(view.activePreviewFile?.path===rows[0].dataset.filePath,'Preview did not open');
-      if (!view.rootEl.querySelector('.fjg-vcc-folder-search-panel')?.isShown()) await view.closePreview({restoreFocus:false});
+      if (document.body.classList.contains('is-mobile') || !view.rootEl.querySelector('.fjg-vcc-folder-search-panel')?.isShown()) await view.closePreview({restoreFocus:false});
       const panel=view.rootEl.querySelector('.fjg-vcc-folder-search-panel');
       for(const w of ['320px','215px']){
         panel.style.width=w; await wait();
