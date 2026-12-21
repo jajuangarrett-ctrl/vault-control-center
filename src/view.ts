@@ -1,5 +1,5 @@
 import { bindEditorKeyboardSwipe, hideEmbeddedEditorKeyboard } from "./mobile-editor-keyboard";
-import { buildFolderMarkdownIndex, renderLiveFolderOverview } from "./live-folder-overview";
+import { buildFolderMarkdownIndex, renderLiveFolderOverview, type FolderFocusSession } from "./live-folder-overview";
 import { NewNoteModal } from "./new-note-modal";
 import { newMarkdownFilename } from "./new-note-name";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
@@ -161,6 +161,7 @@ export class VaultControlCenterView extends ItemView {
   private allFilesQuery = "";
   private folderHomeBrowseKey = "";
   private liveSections = new Map<string, Set<string>>();
+  private folderFocusByOverview = new Map<string, FolderFocusSession>();
   private liveReturn?: { key: string; host: number; region: number };
   private data: DashboardData | null = null;
   private taskboard: TaskboardSnapshot = {
@@ -1015,11 +1016,12 @@ export class VaultControlCenterView extends ItemView {
     home.dataset.liveKey = key;
     const state = this.liveSections.get(path) ?? new Set<string>();
     this.liveSections.set(path, state);
-    const toolbar = home.createDiv({ cls: "fjg-vcc-folder-toolbar fjg-vcc-home-controls" });
+    const overviewControls = home.createDiv({ cls: "fjg-vcc-overview-controls" });
+    const toolbar = overviewControls.createDiv({ cls: "fjg-vcc-folder-toolbar fjg-vcc-home-controls" });
     createButton(toolbar, { label: "Back", icon: "arrow-left", onClick: back });
     const title = name === "Basic-Needs" ? "Basic Needs" : name;
-    home.createEl("h3", { text: title + (note && this.usesLiveOverview(note) ? " · Program Overview" : " · Folder Overview"), cls: "fjg-vcc-folder-heading", attr: { tabindex: "-1" } });
-    const actions = home.createDiv({ cls: "fjg-vcc-home-actions" });
+    overviewControls.createEl("h3", { text: title + (note && this.usesLiveOverview(note) ? " · Program Overview" : " · Folder Overview"), cls: "fjg-vcc-folder-heading", attr: { tabindex: "-1" } });
+    const actions = overviewControls.createDiv({ cls: "fjg-vcc-home-actions" });
     if (note) {
       const start = createButton(actions, { label: "Start Here", icon: "book-open", onClick: () => {
         const file = guidePath && this.app.vault.getFileByPath(guidePath);
@@ -1056,6 +1058,17 @@ export class VaultControlCenterView extends ItemView {
     const context = this.renderContext();
     renderLiveFolderOverview(home, {
       path, openSections: state, listFolder,
+      focusSession: this.folderFocusByOverview.get(key),
+      onFocusChange: session => {
+        if (session) this.folderFocusByOverview.set(key, session);
+        else this.folderFocusByOverview.delete(key);
+        overviewControls.hidden = Boolean(session);
+      },
+      readScroll: () => [this.contentEl.scrollTop, this.contentRegionEl?.scrollTop ?? 0],
+      restoreScroll: ([host, region]) => {
+        this.contentEl.scrollTop = host;
+        if (this.contentRegionEl) this.contentRegionEl.scrollTop = region;
+      },
       renderFiles: (parent, files) => renderFileList(parent, files, context),
       newNote: folder => this.newNoteInFolder(folder),
       folderAction: (parent, folder) => this.renderTalkToFolderButton(parent, folder),

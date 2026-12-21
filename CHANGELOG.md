@@ -1,3 +1,7 @@
+## 0.3.70
+
+- Shift-click a subfolder in Folder Overview, or tap its focus icon, to see only that folder and its contents. Exit Focus restores your full overview and scroll position.
+
 ## 0.3.69
 
 - Outline subfolder cards in Folder Overview with the existing gold accent. File rows and the top-level files section stay neutral.

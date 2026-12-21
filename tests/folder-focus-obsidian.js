@@ -1,0 +1,72 @@
+// Run in the isolated Obsidian fixture vault with the built plugin loaded.
+(async () => {
+  const vault = app.vault;
+  if (vault.getName() !== "obsidian-books-test") throw Error("Fixture vault only");
+  const plugin = app.plugins.getPlugin("vault-control-center");
+  await plugin.openDashboard();
+  const v = app.workspace.getLeavesOfType("fjg-vault-control-center")[0].view;
+  const old = v.getState(), oldWidth = v.rootEl.style.width, oldHeight = v.contentEl.style.height;
+  const fixture = "QA Folder Focus " + Date.now();
+  const teaching = fixture + "/Teaching", seminar = teaching + "/UC LEAD 294A Winter 2026";
+  const notes = seminar + "/Notes", sibling = fixture + "/Recruitment";
+  const lesson = seminar + "/Session Plan.md", unrelated = sibling + "/Unrelated.md";
+  const q = s => v.rootEl.querySelector(s);
+  const section = path => [...v.rootEl.querySelectorAll(".fjg-vcc-live-section")].find(el => el.dataset.folderPath === path);
+  const toggle = path => section(path)?.querySelector(".fjg-vcc-live-folder-toggle");
+  const hasFile = path => [...v.rootEl.querySelectorAll(".fjg-vcc-live-tree [data-file-path]")].some(el => el.dataset.filePath === path);
+  const focusButton = path => section(path)?.querySelector(".fjg-vcc-folder-focus-button");
+  const must = (ok, msg) => { if (!ok) throw Error(msg); };
+  const frame = () => new Promise(resolve => setTimeout(resolve, 65));
+  try {
+    await v.closePreview({restoreFocus:false});
+    await vault.createFolder(notes);
+    await vault.createFolder(sibling);
+    await vault.create(lesson, "# Plan");
+    await vault.create(unrelated, "# Unrelated");
+    await vault.create(notes + "/Reading.md", "# Reading");
+    for (let i = 0; i < 35; i++) await vault.create(sibling + "/Fixture " + i + ".md", "# Fixture");
+    await v.refresh();
+    v.renderContext().openAllFiles();
+    v.renderContext().selectVaultFolder(fixture);
+    toggle(teaching).click();
+    toggle(sibling).click();
+    must(section(seminar) && hasFile(unrelated) && !hasFile(lesson), "Normal clicks must only expand their own folders");
+    v.contentEl.style.height = "500px";
+    v.contentEl.scrollTop = 185;
+    const backScroll = v.contentEl.scrollTop;
+    must(backScroll > 0, "Fixture must be scrollable");
+    toggle(seminar).dispatchEvent(new MouseEvent("click", { bubbles:true, shiftKey:true }));
+    must(q(".fjg-vcc-focused-folder-title")?.textContent.includes("UC LEAD 294A Winter 2026"), "Shift-click did not focus the seminar");
+    must(hasFile(lesson) && section(notes) && !section(teaching) && !section(sibling) && !hasFile(unrelated), "Scope is not isolated");
+    must(q(".fjg-vcc-overview-controls").hidden && v.contentEl.scrollTop === 0, "Parent actions or scroll leaked into focus mode");
+    await v.refresh();
+    must(hasFile(lesson) && !section(sibling), "Refresh lost focus");
+    await v.openPreview(lesson);
+    must(v.activePreviewFile?.path === lesson, "Focused file did not open in VCC");
+    await v.closePreview();
+    must(hasFile(lesson) && !section(sibling), "Returning from file lost focus");
+    q(".fjg-vcc-exit-folder-focus").click();
+    must(section(seminar) && hasFile(unrelated) && !hasFile(lesson), "Exit did not restore expanded sections");
+    must(v.contentEl.scrollTop === backScroll, "Exit did not restore scroll");
+    v.rootEl.style.width = "390px";
+    await frame();
+    focusButton(seminar).click();
+    must(hasFile(lesson) && !section(sibling), "Touch alternative did not isolate the seminar");
+    focusButton(notes).click();
+    must(hasFile(notes + "/Reading.md") && !hasFile(lesson), "Nested focus showed parent content");
+    const tree = q(".fjg-vcc-live-tree");
+    must(tree.scrollWidth <= tree.clientWidth + 1, "Focus overflows the narrow layout");
+    await vault.rename(vault.getFolderByPath(notes), seminar + "/Renamed");
+    await v.refresh();
+    must(!q(".fjg-vcc-exit-folder-focus") && section(sibling), "Moved focused folder did not fall back safely");
+    return "PASS: normal clicks, Shift-click, isolated files, refresh and preview return, restored scroll, narrow focus button, nested focus, move fallback.";
+  } finally {
+    v.rootEl.style.width = oldWidth;
+    v.contentEl.style.height = oldHeight;
+    await v.closePreview({restoreFocus:false});
+    const folder = vault.getFolderByPath(fixture);
+    if (folder) await vault.delete(folder, true);
+    await v.refresh();
+    await v.setState(old, {});
+  }
+})().catch(e => "FAIL: " + e.stack)
