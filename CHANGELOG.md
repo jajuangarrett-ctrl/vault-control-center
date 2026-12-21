@@ -1,6 +1,7 @@
 ## 0.3.72
 
 - Companion 0.1.3 adds a persistent Vault Control Center Home button in the Quick Actions sidebar, menu, and companion search. It reuses the current dashboard and exits file preview.
+- Areas and Programs search results use a short folder trail and non-overlapping rows; the full path remains available on hover.
 
 ## 0.3.71
 

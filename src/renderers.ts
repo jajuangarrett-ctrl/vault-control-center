@@ -959,7 +959,7 @@ function renderFolderCollectionSearch(
     cls: "fjg-vcc-section-label fjg-vcc-files-label",
     text: "All matching files",
   });
-  renderFileList(resultsRegion, results, context);
+  renderFileList(resultsRegion, results, context, { compactLocation: true });
 }
 
 function renderAiTeam(parent: HTMLElement, context: DashboardRenderContext): void {
@@ -1174,14 +1174,15 @@ function renderSettings(parent: HTMLElement, context: DashboardRenderContext): v
 export function renderFileList(
   parent: HTMLElement,
   files: DashboardFileItem[],
-  context: DashboardRenderContext
+  context: DashboardRenderContext,
+  options: { compactLocation?: boolean } = {}
 ): void {
   if (!files.length) {
     createEmptyState(parent, "No files match", "Clear search or verify this source in Settings.", "file-search");
     return;
   }
   const list = parent.createDiv({ cls: "fjg-vcc-row-list" });
-  for (const file of files) renderFileRow(list, file, context);
+  for (const file of files) renderFileRow(list, file, context, undefined, options.compactLocation);
 }
 
 function renderRecentFileList(
@@ -1215,7 +1216,8 @@ function renderFileRow(
   parent: HTMLElement,
   file: DashboardFileItem,
   context: DashboardRenderContext,
-  endText?: string
+  endText?: string,
+  compactLocation = false
 ): void {
   const row = createControlButton(parent, {
     cls: `fjg-vcc-row${context.activePreviewPath === file.path ? " is-selected" : ""}`,
@@ -1229,7 +1231,18 @@ function renderFileRow(
   createIcon(row, iconForExtension(file.extension), "fjg-vcc-row-icon");
   const main = row.createDiv({ cls: "fjg-vcc-row-main" });
   main.createSpan({ cls: "fjg-vcc-row-title", text: file.title });
-  main.createSpan({ cls: "fjg-vcc-row-path", text: file.path });
+  if (compactLocation) {
+    const folders = file.path.split("/").slice(0, -1);
+    const shortLocation = (folders.length > 2 ? "… / " : "") + folders.slice(-2).join(" / ");
+    main.createSpan({
+      cls: "fjg-vcc-row-path",
+      text: shortLocation || "Vault root",
+      attr: { title: file.path },
+    });
+    row.title = file.path;
+  } else {
+    main.createSpan({ cls: "fjg-vcc-row-path", text: file.path });
+  }
   row.createSpan({
     cls: "fjg-vcc-row-end",
     text: endText ?? formatRelativeTime(file.modifiedAt),
