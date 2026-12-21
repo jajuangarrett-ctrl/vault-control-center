@@ -1,3 +1,7 @@
+## 0.3.71
+
+- Shift–Option–click a folder row in Browse Files or Folder Overview to copy its full system path without navigating. Shift-click by itself still focuses a folder in Folder Overview.
+
 ## 0.3.70
 
 - Shift-click a subfolder in Folder Overview, or tap its focus icon, to see only that folder and its contents. Exit Focus restores your full overview and scroll position.

@@ -1,3 +1,4 @@
+import { bindFolderPathCopy } from "./folder-path-copy";
 import type { DashboardFileItem } from "./data";
 import { createButton, createControlButton, createIcon } from "./dom";
 import type { VaultFolderListing } from "./vault-browser";
@@ -16,6 +17,7 @@ interface LiveFolderOverviewOptions {
   renderFiles: (parent: HTMLElement, files: DashboardFileItem[]) => void;
   newNote: (path: string) => void;
   folderAction?: (parent: HTMLElement, path: string) => void;
+  copyFullFolderPath: (path: string) => void;
   focusSession?: FolderFocusSession;
   onFocusChange: (session?: FolderFocusSession) => void;
   readScroll: () => [number, number];
@@ -83,6 +85,7 @@ export function renderLiveFolderOverview(parent: HTMLElement, options: LiveFolde
         sync();
       },
     });
+    bindFolderPathCopy(header, path, options.copyFullFolderPath);
     const expandedIcon = createIcon(header, "chevron-right", "fjg-vcc-live-chevron");
     if (!topLevelFiles) {
       const focusButton = createControlButton(controls, {

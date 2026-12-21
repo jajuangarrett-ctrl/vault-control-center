@@ -1,3 +1,4 @@
+import { bindFolderPathCopy } from "./folder-path-copy";
 import { bindFileFolderGesture } from "./file-folder-gesture";
 import { bindNavigationTap } from "./mobile-tab-tap";
 import { createControlButton } from "./dom";
@@ -106,6 +107,7 @@ export interface DashboardRenderContext {
   selectTaskFolder: (path: string) => void;
   selectTaskSubfolder: (path: string) => void;
   copyFolderPath: (path: string, fullPath?: boolean) => void;
+  copyFullFolderPath?: (path: string) => void;
   selectAiQueue: (key: AiFolderKey) => void;
   setRecentFilter: (filter: RecentFilter) => void;
   setBookmarkFilter: (filter: BookmarkFilter) => void;
@@ -396,6 +398,7 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (
     });
     trigger.createSpan({ cls: "fjg-vcc-all-files-folder-name", text: last.name });
     createIcon(trigger, "chevron-down");
+    bindFolderPathCopy(trigger, snapshot.path, context.copyFullFolderPath);
     trigger.addEventListener("click", () => {
       if (pathMenu) { pathMenu.close(); return; }
       const menu = new Menu().setUseNativeMenu(false);
@@ -431,6 +434,7 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (
         cls: "fjg-vcc-folder-chip",
         attr: { type: "button", "aria-label": `Open folder ${folder.name}` },
       });
+      bindFolderPathCopy(button, folder.path, context.copyFullFolderPath);
       createIcon(button, "folder-closed");
       button.createSpan({ cls: "fjg-vcc-folder-name", text: folder.name });
       button.addEventListener("click", () => context.selectVaultFolder(folder.path));
@@ -721,6 +725,7 @@ function renderFolderCollection(
         main.createSpan({ cls: "fjg-vcc-row-meta", text: `${root.count} files` });
         row.createSpan({ cls: "fjg-vcc-row-end", text: formatRelativeTime(programModifiedAt(root)) });
       }
+      bindFolderPathCopy(row, root.path, context.copyFullFolderPath);
       row.addEventListener("click", () => options.selectRoot(root.path));
     }
   }
@@ -797,11 +802,12 @@ function renderFolderCollection(
         attr: { "aria-current": "page" },
       });
     } else {
-      createButton(breadcrumbs, {
+      const crumb = createButton(breadcrumbs, {
         label: breadcrumb.name,
         className: "fjg-vcc-folder-crumb",
         onClick: () => options.selectFolder(breadcrumb.path),
       });
+      bindFolderPathCopy(crumb, breadcrumb.path, context.copyFullFolderPath);
     }
   }
   context.showFolderHomeButton(toolbar, folderView.path);
@@ -868,6 +874,7 @@ function renderFolderCollection(
         createIcon(button, "folder-closed");
         button.createSpan({ cls: "fjg-vcc-folder-name", text: folder.name });
         button.createSpan({ cls: "fjg-vcc-folder-count", text: String(folder.count) });
+        bindFolderPathCopy(button, folder.path, context.copyFullFolderPath);
         button.addEventListener("click", () => options.selectFolder(folder.path));
       }
     }

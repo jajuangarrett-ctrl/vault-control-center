@@ -1,5 +1,6 @@
 import { bindEditorKeyboardSwipe, hideEmbeddedEditorKeyboard } from "./mobile-editor-keyboard";
 import { buildFolderMarkdownIndex, renderLiveFolderOverview, type FolderFocusSession } from "./live-folder-overview";
+import { isSystemAbsolutePath } from "./folder-path-copy";
 import { NewNoteModal } from "./new-note-modal";
 import { newMarkdownFilename } from "./new-note-name";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
@@ -983,6 +984,26 @@ export class VaultControlCenterView extends ItemView {
     return copyText(normalizedPath, `Copied folder path: ${normalizedPath}`);
   }
 
+  private async copyFullBrowserFolderPath(path: string): Promise<void> {
+    // Browser rows may target a sibling or a descendant, not the selected folder.
+    const vault = this.app.vault;
+    const entry = path ? vault.getFolderByPath(path) : vault.getRoot();
+    if (!entry || !this.companionEntryIsLive(entry)) {
+      new Notice("That folder is no longer available.");
+      return;
+    }
+    try {
+      const adapter = vault.adapter;
+      const full = "getFullPath" in adapter && typeof adapter.getFullPath === "function"
+        ? adapter.getFullPath(entry.isRoot() ? "" : entry.path) : null;
+      if (isSystemAbsolutePath(full)) {
+        await copyText(full, "Copied full folder path.");
+        return;
+      }
+    } catch { /* There is no stable device path for this folder. */ }
+    new Notice("Full system paths are not available here. Nothing copied.");
+  }
+
   private folderHomeKey(path: string): string { return this.route + ":" + path; }
 
   private folderHomeFile(path: string): TFile | null {
@@ -1058,6 +1079,7 @@ export class VaultControlCenterView extends ItemView {
     const context = this.renderContext();
     renderLiveFolderOverview(home, {
       path, openSections: state, listFolder,
+      copyFullFolderPath: folder => void this.copyFullBrowserFolderPath(folder),
       focusSession: this.folderFocusByOverview.get(key),
       onFocusChange: session => {
         if (session) this.folderFocusByOverview.set(key, session);
@@ -1305,6 +1327,7 @@ export class VaultControlCenterView extends ItemView {
         this.renderState.selectedTaskSubfolderPath = resolveProgramFolderPath(root, path);
         this.focusFolderHeading();
       },
+      copyFullFolderPath: path => void this.copyFullBrowserFolderPath(path),
       copyFolderPath: (path, fullPath) => void this.copyCurrentFolderPath(path, fullPath),
       selectAiQueue: (key) => {
         this.renderState.selectedAiQueue = key;
