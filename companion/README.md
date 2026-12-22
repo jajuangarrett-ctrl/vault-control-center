@@ -1,11 +1,11 @@
-# FJG Vault Center Companion (0.1.3)
+# FJG Vault Center Companion (0.1.4)
 
 Optional Obsidian community plugin. Requires **Vault Control Center 0.3.58 or newer** for the in-dashboard button (the standalone sidebar works with 0.3.55+). Objective Manager is only required for Quick Capture. **Vault Control Center Home** requires Vault Control Center 0.3.72 or newer.
 
 - **Vault Control Center Home** stays at the top of the sidebar and is available in the Quick Actions menu and companion Omnisearch. It returns to the dashboard Home instead of restoring the last view.
 - Desktop: open **Vault Center Quick Actions** in the left sidebar, click the companion’s ribbon icon, or use **FJG Vault Center Companion: Open quick actions** in the command palette.
 - Mac and mobile: choose **Quick Actions** in the dashboard header or the compact reading controls. The menu has Browse This Folder, Omnisearch, Agenda Center, Copy Path, and Quick Capture. No sidebar is needed on mobile.
-- Anywhere: use **FJG Vault Center Companion: Open Vault Quick Actions menu**. Without an active Vault Control Center tab, the menu shows only general actions and Omnisearch opens its regular search.
+- Anywhere: use **FJG Vault Center Companion: Open Vault Quick Actions menu**. The persistent shortcut toolbar works from any tab. Vault Control Center 0.3.74 or later is required for global shortcut routing. Search and Omnisearch use the dashboard; New note uses the last dashboard folder or vault root, never an unrelated editor. Recent and Bookmarks open the dashboard views. Folder Navigator opens at vault root and routes file picks to Vault Control Center.
 - The menu shows the exact file or folder selected in the invoking Vault Control Center tab; the Mac sidebar continues to follow the last-focused dashboard. Neither uses an unrelated editor tab. **Copy Path** copies the selected vault-relative file or folder path, not a link.
 - **Browse folder** shows siblings; folders also navigate Vault Control Center’s Documents view. **Up**, **Back**, and **Forward** work within the companion’s open folder list. Clicking a file opens it inside the same Vault Control Center preview.
 - **Reveal in Vault Center** selects the enclosing folder in Vault Control Center’s Documents view and leaves the preview mounted. On a narrow screen the preview may still cover the Documents view; use Browse folder to see the files without closing it.

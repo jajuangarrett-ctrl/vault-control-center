@@ -1,9 +1,10 @@
 import { ItemView, Modal, Notice, Platform, Plugin, TFile, TFolder, setIcon, type WorkspaceLeaf } from "obsidian";
 import { DASHBOARD_VIEW_TYPE } from "./types";
-import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type VaultCompanionBridge } from "./companion-contract";
+import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type CompanionShortcut, type VaultCompanionBridge } from "./companion-contract";
 import { exactNoteLink, FolderHistory } from "./companion-navigation";
 
 const HOME_LABEL = "Vault Control Center Home";
+const OBJECTIVES = "fjg-task-manager:open-dashboard";
 const AGENDA = "agenda-capture:open-agenda-center";
 type OmniSearchAPI = { search(query: string): Promise<{ path: string }[]> };
 type NavigatorAPI = { openFolderNavigatorAtPath?(path: string, preview: (path: string) => Promise<void>): boolean };
@@ -152,6 +153,32 @@ export default class CompanionPlugin extends Plugin {
     finally { this.goingHome = false; }
   }
 
+  private async globalSource(origin?: WorkspaceLeaf): Promise<Source | null> {
+    const bridge = this.bridge;
+    if (!bridge?.open) { new Notice(bridge ? "Update Vault Control Center to 0.3.74 or newer." : "Enable Vault Control Center."); return null; }
+    try {
+      const leaf = await bridge.open(origin ?? this.source?.leaf);
+      return leaf && this.bridge === bridge ? {leaf,bridge} : null;
+    } catch { new Notice("Could not open Vault Control Center."); return null; }
+  }
+
+  async globalShortcut(action: CompanionShortcut | "home" | "navigator" | "omni" | "objectives" | "agenda", origin?: WorkspaceLeaf): Promise<void> {
+    if (action === "home") { await this.goHome(origin); return; }
+    if (action === "objectives") {
+      if (!this.host.commands?.executeCommandById(OBJECTIVES)) new Notice("Enable FJG Objective Manager.");
+      return;
+    }
+    if (action === "agenda") { this.launchAgenda(); return; }
+    const source = await this.globalSource(origin);
+    if (!source) return;
+    if (action === "navigator") this.launchNavigator(source,this.app.vault.getRoot());
+    else if (action === "omni") this.launchSearch(source);
+    else if (source.bridge.shortcut) {
+      try { await source.bridge.shortcut(source.leaf,action); }
+      catch { new Notice("That Vault Control Center shortcut could not open."); }
+    } else new Notice("Update Vault Control Center to 0.3.74 or newer.");
+  }
+
   capture(): void {
     if (!this.host.commands?.executeCommandById(CAPTURE)) new Notice("Enable FJG Objective Manager to use Quick Capture.");
   }
@@ -197,6 +224,33 @@ export default class CompanionPlugin extends Plugin {
   }
 }
 
+type GlobalAction = Parameters<CompanionPlugin["globalShortcut"]>[0];
+const GLOBAL_SHORTCUTS: ReadonlyArray<[GlobalAction,string,string,string]> = [
+  ["search","search","Search","Search all file and folder names and paths"],
+  ["new-note","circle-plus","New note","Create a Markdown note in the selected Vault Control Center folder (or vault root)"],
+  ["folders","folder-open","Folders","Browse all folders in Vault Control Center"],
+  ["talk","mic","Talk to Vault","Open Talk to Vault with results routed to Vault Control Center"],
+  ["objectives","list-checks","Objectives","Open FJG Objective Manager"],
+  ["recent","history","Recent","Open Vault Control Center Recent"],
+  ["bookmarks","bookmark","Bookmarks","Open Vault Control Center Bookmarks"],
+  ["navigator","folder-search","Folder Navigator","Search or browse all folders and open file picks in Vault Control Center"],
+  ["omni","search","Omnisearch","Search indexed file content"],
+  ["agenda","calendar-days","Agenda Center","Open Agenda Center"],
+];
+function renderPersistentShortcuts(host: HTMLElement, dispatch: (action:GlobalAction)=>void, sheet=false): void {
+  const home=host.createEl("button",{cls:sheet?"fjg-vcca-sheet-home fjg-vcca-sheet-action":"fjg-vcca-global-home",attr:{type:"button","aria-label":HOME_LABEL,title:HOME_LABEL,"data-global-action":"home"}});
+  setIcon(home.createSpan({attr:{"aria-hidden":"true"}}),"house");
+  home.createSpan({text:HOME_LABEL});
+  home.addEventListener("click",()=>dispatch("home"));
+  const grid=host.createDiv({cls:"fjg-vcca-global-shortcuts",attr:{role:"toolbar","aria-label":"Persistent Vault Center shortcuts"}});
+  for(const [action,icon,label,title] of GLOBAL_SHORTCUTS){
+    const button=grid.createEl("button",{attr:{type:"button","aria-label":label,title,"data-global-action":action}});
+    setIcon(button.createSpan({attr:{"aria-hidden":"true"}}),icon);
+    button.createSpan({text:label});
+    button.addEventListener("click",()=>dispatch(action));
+  }
+}
+
 class CompanionView extends ItemView {
   private panel?: ActionPanel;
   constructor(leaf: WorkspaceLeaf, private readonly plugin: CompanionPlugin) { super(leaf); }
@@ -234,6 +288,8 @@ class CompanionModal extends Modal {
     const picked = source?.bridge.context(source.leaf) ?? null;
     const path = picked ? (picked.file ?? picked.folder).path || "/" : null;
     const panel = this.contentEl.createDiv({ cls: "fjg-vcca-sheet-panel" });
+    const persistent=panel.createDiv({cls:"fjg-vcca-sheet-persistent"});
+    renderPersistentShortcuts(persistent, action=>this.run(()=>{void this.plugin.globalShortcut(action,source?.leaf);}), true);
     if (picked) {
       const context = panel.createDiv({ cls: "fjg-vcca-sheet-context" });
       context.createEl("strong", { text: picked.file?.name ?? (picked.folder.isRoot() ? "Vault root" : picked.folder.name) });
@@ -262,16 +318,9 @@ class CompanionModal extends Modal {
       if (sameSelection()) action();
       else { this.close(); new Notice("Vault Control Center changed selection. Open Quick Actions again."); }
     };
-    button("house", HOME_LABEL, () => this.run(() => { void this.plugin.goHome(source?.leaf); }))
-      .addClass("fjg-vcca-sheet-home");
     if (source && picked && path !== null) button("folder-search", "Browse This Folder", () =>
       requireSelection(() => this.run(() => this.plugin.launchNavigator(source, picked.folder))),
       this.plugin.canNavigate ? undefined : "Enable or update Note Navigator Toolbar");
-    button("search", "Omnisearch", () => this.run(() => this.plugin.launchSearch(
-      source && this.plugin.chooseSource(source.leaf)?.bridge === source.bridge ? source : null
-    )), this.plugin.canSearch ? undefined : "Enable Omnisearch");
-    button("calendar-days", "Agenda Center", () => this.run(() => this.plugin.launchAgenda()),
-      this.plugin.canAgenda ? undefined : "Enable Agenda Capture");
     if (picked && path !== null) button("copy", "Copy Path", () => requireSelection(() => {
       void this.plugin.copyPath(path, this.contentEl.ownerDocument);
       this.close();
@@ -380,10 +429,7 @@ class ActionPanel {
     const frame = host.createDiv({ cls: "fjg-vcca-panel" });
     const header = frame.createDiv({ cls: "fjg-vcca-home-bar" });
     if (!dismiss) header.createEl("h3", { text: "Quick Actions" });
-    this.button(header, "house", HOME_LABEL, () => {
-      this.dismiss?.();
-      void this.plugin.goHome();
-    });
+    renderPersistentShortcuts(header, action=>{this.dismiss?.();void this.plugin.globalShortcut(action);});
     this.root = frame.createDiv({ cls: "fjg-vcca-panel-body" });
   }
 
@@ -453,17 +499,10 @@ class ActionPanel {
     this.root.empty();
 
     const shortcuts = this.root.createDiv({ cls: "fjg-vcca-grid" });
-    this.button(shortcuts, "search", "Omnisearch", () => {
-      if (!source || !this.live(source)) return;
-      this.dismiss?.(); this.plugin.launchSearch(source);
-    }, !source || !this.plugin.canSearch, "Search the vault and preview results in Vault Control Center.");
     this.button(shortcuts, "folder-search", "Browse This Folder", () => {
       if (!source || !selection || !this.selected(source, selection)) return;
       this.dismiss?.(); this.plugin.launchNavigator(source, selection.folder);
     }, !selection || !this.plugin.canNavigate, "Open the selected folder in Folder Navigator; file picks stay in Vault Control Center.");
-    this.button(shortcuts, "calendar-days", "Agenda Center", () => {
-      this.dismiss?.(); this.plugin.launchAgenda();
-    }, !this.plugin.canAgenda, "Open Agenda Center without publishing or creating anything.");
     const target = this.root.createDiv({ cls: "fjg-vcca-target", attr: { "aria-live": "polite" } });
     if (!source || !selection) {
       target.createEl("strong", { text: !this.plugin.hasBridge ? "Vault Control Center 0.3.55+ required" : "No Vault Control Center selection" });

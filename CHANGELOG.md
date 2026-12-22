@@ -1,3 +1,7 @@
+## 0.3.74
+
+- Companion 0.1.4 adds a persistent File Focus Duo-style toolbar in Quick Actions. Search, New note, Home, Folders, Talk to Vault, Objectives, Recent, Bookmarks, Folder Navigator, Omnisearch and Agenda Center are available even from other tabs. Context-specific actions still respect the invoking dashboard.
+
 ## 0.3.73
 
 - Adds separate Search All Folders (file/folder names and paths) and Omnisearch (indexed file content) fields to the dashboard. Both keep results and opening behavior inside Vault Control Center.

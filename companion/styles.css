@@ -162,3 +162,26 @@
   margin-bottom: .6rem;
 }
 .is-mobile .fjg-vcca-search-home { min-height: 44px; }
+
+/* Same compact shortcut toolbar is always mounted, independent of the selected page. */
+.fjg-vcca-global-shortcuts {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; min-width:0;
+}
+.fjg-vcca-panel .fjg-vcca-global-shortcuts button,
+.fjg-vcca-sheet-persistent .fjg-vcca-global-shortcuts button {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  min-height:44px; height:auto; min-width:0; padding:4px 2px; text-align:center; line-height:1.1;
+  background:var(--background-primary); color:var(--text-normal);
+  border:1px solid var(--background-modifier-border); border-radius:8px; box-shadow:none;
+}
+.fjg-vcca-global-shortcuts button span:last-child { font-size:11px; overflow-wrap:anywhere; }
+.fjg-vcca-global-shortcuts button svg {width:18px!important;height:18px!important;}
+.fjg-vcca-sheet-persistent {
+  position:sticky; top:0; z-index:3; background:var(--background-primary);
+  display:grid; gap:5px; padding:4px 0; min-width:0;
+}
+.fjg-vcca-sheet-persistent .fjg-vcca-sheet-home {position:static;width:100%;display:flex;align-items:center;gap:7px;}
+.fjg-vcca-sheet-persistent .fjg-vcca-global-shortcuts {grid-template-columns:repeat(4,minmax(0,1fr));}
+.fjg-vcca-sheet-persistent .fjg-vcca-global-shortcuts button { color:#f5f7ff;background:#273650;border-color:#56627b; }
+.fjg-vcca-sheet-persistent .fjg-vcca-global-shortcuts button:hover {background:#344365;}
+.fjg-vcca-panel .fjg-vcca-global-home {min-height:44px;}

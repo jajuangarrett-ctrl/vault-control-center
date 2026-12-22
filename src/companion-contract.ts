@@ -16,9 +16,13 @@ export interface CompanionSelection {
   folder: TFolder;
 }
 
+export type CompanionShortcut = "search" | "new-note" | "folders" | "talk" | "recent" | "bookmarks";
+
 export interface VaultCompanionBridge {
   readonly version: 1;
   home?(leaf?: WorkspaceLeaf): Promise<void>;
+  open?(leaf?: WorkspaceLeaf): Promise<WorkspaceLeaf | null>;
+  shortcut?(leaf: WorkspaceLeaf, action: CompanionShortcut): Promise<void>;
   context(leaf: WorkspaceLeaf): CompanionSelection | null;
   list(leaf: WorkspaceLeaf, folder: TFolder): TAbstractFile[] | null;
   parent(leaf: WorkspaceLeaf, entry: TAbstractFile): TFolder | null;

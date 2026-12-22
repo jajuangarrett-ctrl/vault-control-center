@@ -7,7 +7,7 @@ import { newMarkdownFilename } from "./new-note-name";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
 import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
 import type { TAbstractFile } from "obsidian";
-import { COMPANION_AVAILABILITY_EVENT, type CompanionSelection } from "./companion-contract";
+import { COMPANION_AVAILABILITY_EVENT, type CompanionSelection, type CompanionShortcut } from "./companion-contract";
 import { confirmsPreviewTaskBatch, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
 import { createControlButton, createPanel } from "./dom";
 import { mountCaptureToday } from "./capture-today";
@@ -939,6 +939,28 @@ export class VaultControlCenterView extends ItemView {
     if (!this.companionEntryIsLive(file)) return false;
     if (this.activePreviewFile !== file) await this.openPreview(file.path, { focus: Platform.isMobile });
     return this.activePreviewFile === file;
+  }
+
+  async runCompanionShortcut(action: CompanionShortcut): Promise<void> {
+    const selection = this.companionSelection();
+    if (action === "talk") {
+      this.plugin.openTalkToVault(this.leaf, {folder:selection?.folder.isRoot() ? "" : selection?.folder.path ?? "", note:selection?.file?.path ?? ""});
+    } else if (action === "new-note") {
+      this.newNoteInFolder(selection?.folder.isRoot() ? "" : selection?.folder.path ?? "");
+    } else if (action === "folders") {
+      await this.closePreview({restoreFocus:false});
+      await this.companionReveal(this.app.vault.getRoot());
+    } else if (action === "recent" || action === "bookmarks") {
+      await this.closePreview({restoreFocus:false});
+      this.navigate(action,false);
+    } else if (action === "search") {
+      if (this.previewDashboardHidden) {
+        this.previewDashboardHidden=false;
+        this.updatePreviewLayoutMode();
+      }
+      const input=this.rootEl?.querySelector<HTMLInputElement>(".fjg-vcc-global-field input");
+      input?.focus({preventScroll:true});
+    }
   }
 
   currentFolderPath(): string {
