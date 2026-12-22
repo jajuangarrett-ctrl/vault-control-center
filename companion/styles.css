@@ -52,7 +52,7 @@
 .fjg-vcca-search-results { padding: 0; max-height: min(52vh, 28rem); overflow: auto; }
 .fjg-vcca-search-results button { align-items: flex-start; }
 
-/* Modal remains native to Obsidian: no persistent toolbar or sidebar on mobile. */
+/* Optional quick sheet uses Obsidian’s native modal; the sidebar is a separate persistent view. */
 .modal-container:has(.fjg-vcca-quick-sheet) { align-items: flex-end; justify-content: flex-end; }
 .modal.fjg-vcca-quick-sheet {
   --vcca-sheet-text: #f3f5ff;

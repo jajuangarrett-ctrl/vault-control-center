@@ -109,7 +109,7 @@ export default class CompanionPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       if (!this.enabled) return;
       this.notifyAvailability();
-      if (!Platform.isMobile && this.bridge && !this.app.workspace.getLeavesOfType(COMPANION_VIEW).length) {
+      if (!this.app.workspace.getLeavesOfType(COMPANION_VIEW).length) {
         void this.openActions(false);
       }
       this.refresh();
@@ -205,10 +205,6 @@ export default class CompanionPlugin extends Plugin {
     if (this.opening) return;
     this.opening = true;
     try {
-      if (Platform.isMobile) {
-        this.openQuickActions();
-        return;
-      }
       let leaf = this.app.workspace.getLeavesOfType(COMPANION_VIEW)[0];
       if (!leaf) {
         const left = this.app.workspace.getLeftLeaf(false);
@@ -503,6 +499,10 @@ class ActionPanel {
       if (!source || !selection || !this.selected(source, selection)) return;
       this.dismiss?.(); this.plugin.launchNavigator(source, selection.folder);
     }, !selection || !this.plugin.canNavigate, "Open the selected folder in Folder Navigator; file picks stay in Vault Control Center.");
+    this.button(shortcuts, "square-pen", "Quick Capture", () => {
+      this.dismiss?.();
+      this.plugin.capture();
+    }, !this.plugin.canCapture, "Opens Objective Manager. You choose the destination; nothing is linked automatically.");
     const target = this.root.createDiv({ cls: "fjg-vcca-target", attr: { "aria-live": "polite" } });
     if (!source || !selection) {
       target.createEl("strong", { text: !this.plugin.hasBridge ? "Vault Control Center 0.3.55+ required" : "No Vault Control Center selection" });
@@ -528,10 +528,6 @@ class ActionPanel {
       if (selection.file) this.button(grid, "link", "Copy link", () => {
         if (this.selected(source, selection) && selection.file) void this.copy(exactNoteLink(selection.file.path), "note link");
       });
-      this.button(grid, "square-pen", "Quick Capture", () => {
-        this.dismiss?.();
-        this.plugin.capture();
-      }, !this.plugin.canCapture, "Opens Objective Manager. You choose the destination; nothing is linked automatically.");
       this.button(grid, "copy", "Copy Path", () => {
         if (this.selected(source, selection)) void this.plugin.copyPath(item.path || "/", this.root.ownerDocument);
       });
