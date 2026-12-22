@@ -12,7 +12,7 @@ Optional Obsidian community plugin. Requires **Vault Control Center 0.3.58 or ne
 - **Copy link** copies a vault-relative link to the exact file; folders copy their path. **More paths** has item, parent, and (on desktop) full path actions.
 - **Quick Capture** opens Objective Manager’s existing capture form. Choose the destination in that form; the companion does not pre-link the selection, create a task, or share any data.
 
-Install the companion ZIP from the Vault Control Center release: extract the `fjg-vault-center-companion` folder into the vault’s `.obsidian/plugins` directory, reload Obsidian, then enable **FJG Vault Center Companion** under Community plugins. Update Vault Control Center separately. On a synced device, both community plugins must be installed and enabled there.
+Install or update the companion using BRAT: add `jajuangarrett-ctrl/fjg-vault-center-companion` and choose Latest. The existing plugin ID is unchanged, so BRAT updates the existing install in place. Update Vault Control Center separately. On a synced device, both community plugins must be installed and enabled there. The ZIP on the Vault Control Center release remains a fallback. For maintainers: after testing and committing a new Companion version, run `scripts/publish-companion-brat.sh` with an authenticated GitHub CLI. This publishes the dedicated BRAT release without overwriting existing versions.
 
 ### Shortcuts
 
