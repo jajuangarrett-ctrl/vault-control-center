@@ -1,3 +1,4 @@
+import { mountGlobalSearch } from "./global-search";
 import { bindEditorKeyboardSwipe, hideEmbeddedEditorKeyboard } from "./mobile-editor-keyboard";
 import { buildFolderMarkdownIndex, renderLiveFolderOverview, type FolderFocusSession } from "./live-folder-overview";
 import { isSystemAbsolutePath } from "./folder-path-copy";
@@ -288,6 +289,8 @@ export class VaultControlCenterView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.disposeGlobalSearch?.();
+    this.disposeGlobalSearch = undefined;
     this.htmlCatalogFeed.stop();
     this.disposeRoute?.();
     this.disposeRoute = undefined;
@@ -517,7 +520,10 @@ export class VaultControlCenterView extends ItemView {
     }
   }
 
+  private disposeGlobalSearch?: () => void;
+
   private renderShell(): void {
+    this.disposeGlobalSearch?.();
     this.disposeRoute?.();
     this.disposeRoute = undefined;
     const previousFocus = this.contentEl.ownerDocument.activeElement === this.searchInputEl;
@@ -577,6 +583,9 @@ export class VaultControlCenterView extends ItemView {
     });
 
     this.createQuickActionsButton(actions, "header");
+
+    this.disposeGlobalSearch = mountGlobalSearch(this.rootEl, this.app, entry => this.companionEntryIsLive(entry),
+      entry => entry instanceof TFolder ? this.companionReveal(entry) : this.companionPreview(entry));
 
     const navigation = this.rootEl.createDiv({ cls: "fjg-vcc-navigation" });
     this.routeTabsEl = navigation.createDiv({

@@ -1,3 +1,7 @@
+## 0.3.73
+
+- Adds separate Search All Folders (file/folder names and paths) and Omnisearch (indexed file content) fields to the dashboard. Both keep results and opening behavior inside Vault Control Center.
+
 ## 0.3.72
 
 - Companion 0.1.3 adds a persistent Vault Control Center Home button in the Quick Actions sidebar, menu, and companion search. It reuses the current dashboard and exits file preview.
