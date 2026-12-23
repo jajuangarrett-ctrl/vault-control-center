@@ -255,6 +255,10 @@
 
 # Changelog
 
+## 0.3.75
+
+- Add a separate command to open Talk to Vault in Obsidian’s native right sidebar (requires File Focus Duo 0.1.44+). Existing main-workspace Talk to Vault and Talk to Folder remain unchanged.
+
 ## 0.3.19 — 2026-10-06
 
 - Distribute the mobile HTML renderer through BRAT release assets; 0.3.18 was a local-only build and was not available from BRAT.

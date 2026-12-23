@@ -24,7 +24,7 @@ type CommandHost = {
     commands?: Record<string, unknown>;
   };
   plugins?: {
-    getPlugin?: (id: string) => Partial<CompanionQuickActions> & { openVaultVoice?: (selection: TalkToVaultSelection) => void; openFolderVoice?: (selection: TalkToVaultSelection) => boolean; openFolderNavigatorAtPath?: (path: string, preview: (path: string) => Promise<void>) => boolean } | null;
+    getPlugin?: (id: string) => Partial<CompanionQuickActions> & { openVaultVoice?: (selection: TalkToVaultSelection) => void; openVaultVoiceSidebar?: (reveal?: boolean) => Promise<boolean>; openFolderVoice?: (selection: TalkToVaultSelection) => boolean; openFolderNavigatorAtPath?: (path: string, preview: (path: string) => Promise<void>) => boolean } | null;
   };
 };
 
@@ -159,6 +159,11 @@ export default class VaultControlCenterPlugin extends Plugin {
       id: "open-vault-control-center",
       name: "Open dashboard",
       callback: () => void this.openDashboard(),
+    });
+    this.addCommand({
+      id: "talk-to-vault-right-sidebar",
+      name: "Talk to Vault (right sidebar)",
+      callback: () => void this.openTalkToVaultSidebar(),
     });
     this.addCommand({
       id: "refresh-vault-control-center",
@@ -365,6 +370,15 @@ export default class VaultControlCenterPlugin extends Plugin {
     }
     if (leaf.view instanceof VaultControlCenterView) await leaf.view.goHome();
     await this.app.workspace.revealLeaf(leaf);
+  }
+
+  async openTalkToVaultSidebar(): Promise<void> {
+    const provider = (this.app as unknown as CommandHost).plugins?.getPlugin?.("fjg-file-focus-duo");
+    if (typeof provider?.openVaultVoiceSidebar !== "function") {
+      new Notice("Update and enable FJG File Focus Duo 0.1.44 or later for right-sidebar chat.");
+      return;
+    }
+    await provider.openVaultVoiceSidebar();
   }
 
   openTalkToFolder(origin: WorkspaceLeaf, path: string): void {
