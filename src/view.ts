@@ -935,7 +935,7 @@ export class VaultControlCenterView extends ItemView {
       sections.add("");
       this.liveSections.set(path, sections);
       const customHome = this.folderHomeFile(path);
-      if (customHome && !this.usesLiveOverview(customHome)) this.folderHomeBrowseKey = key;
+      if (customHome && (!this.usesLiveOverview(customHome) || customHome === this.activePreviewFile)) this.folderHomeBrowseKey = key;
       this.liveReturn = undefined;
     }
     if (previousRoute !== this.route) this.syncHtmlCatalog();

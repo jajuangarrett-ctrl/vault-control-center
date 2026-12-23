@@ -446,7 +446,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     try {
       const opened = navigator.openFolderNavigatorAtPath(folder.path, async (selectedPath) => {
         const selected = this.app.vault.getAbstractFileByPath(selectedPath);
-        if (!(selected instanceof TFile) || !await view.companionPreviewFromNavigator(selected)) {
+        if (!(selected instanceof TFile) || !await this.companionBridge.previewFromNavigator?.(origin, selected)) {
           new Notice("That file is not available from the dashboard.");
         }
       });
