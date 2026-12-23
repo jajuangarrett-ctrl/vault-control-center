@@ -614,7 +614,7 @@ class ActionPanel {
       const row = this.button(rows, entry instanceof TFolder ? "folder" : "file-text", entry.name, () => {
         if (!this.live(source)) return;
         if (entry instanceof TFolder) void this.visit(source, entry);
-        else void source.bridge.preview(source.leaf, entry).then((ok) => {
+        else void this.plugin.previewResult(source, entry.path, true).then((ok) => {
           if (ok) this.dismiss?.();
           else { new Notice("That file is no longer available in Vault Control Center."); this.render(true); }
         });
