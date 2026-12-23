@@ -32,7 +32,8 @@ describe("classifyPreviewKind", () => {
     ["mov", "video"],
     ["pdf", "pdf"],
     ["canvas", "native-fallback"],
-    ["docx", "native-fallback"],
+    ["docx", "docx"],
+    ["doc", "native-fallback"],
     ["unknown", "native-fallback"],
   ])("classifies %s as %s", (extension, expected) => {
     expect(classifyPreviewKind(extension)).toBe(expected);

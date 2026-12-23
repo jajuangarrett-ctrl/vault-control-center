@@ -5069,3 +5069,22 @@ body.is-mobile .fjg-vcc-mobile-split :is(.fjg-vcc-header, .fjg-vcc-route-tabs, .
 body.is-mobile .fjg-vcc-global-field {min-height:42px;}
 body.is-mobile .fjg-vcc-global-field input {height:40px;font-size:14px;}
 body.is-mobile .fjg-vcc-global-results {max-height:min(45dvh,360px);}
+
+/* Docxer uses its own Word-page layout. VCC owns scrolling and the surrounding
+   preview chrome; avoid the embed's default nested 800px scroller. */
+.fjg-vcc-preview-docx .fjg-vcc-docx-container.docxer-embed {
+  width: 100%;
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.fjg-vcc-preview-docx .docx-wrapper {
+  min-width: 0;
+}
+.fjg-vcc-preview-docx .docx-wrapper > section.docx {
+  color: #171717;
+  background: #fff;
+}

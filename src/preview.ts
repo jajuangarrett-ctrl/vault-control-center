@@ -5,6 +5,7 @@ export type PreviewKind =
   | "audio"
   | "video"
   | "pdf"
+  | "docx"
   | "native-fallback";
 
 /** Largest UTF-8 text payload rendered directly inside the dashboard preview. */
@@ -55,6 +56,7 @@ export function classifyPreviewKind(extension: string): PreviewKind {
   if (AUDIO_EXTENSIONS.has(normalizedExtension)) return "audio";
   if (VIDEO_EXTENSIONS.has(normalizedExtension)) return "video";
   if (normalizedExtension === "pdf") return "pdf";
+  if (normalizedExtension === "docx") return "docx";
   return "native-fallback";
 }
 

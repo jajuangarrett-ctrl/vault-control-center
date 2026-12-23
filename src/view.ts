@@ -2341,6 +2341,36 @@ export class VaultControlCenterView extends ItemView {
         session.register(() => frame.setAttribute("src", "about:blank"));
         return;
       }
+      case "docx": {
+        // Docxer registers a local DOCX embed with Obsidian. Reuse that renderer
+        // instead of opening a second workspace leaf or converting the file.
+        type DocxEmbed = Component & { loadFile(): Promise<void> };
+        type EmbedCreator = (info: { containerEl: HTMLElement; sourcePath: string },
+          file: TFile, subpath: string) => DocxEmbed;
+        const host = this.app as unknown as {
+          plugins?: { getPlugin(id: string): unknown };
+          embedRegistry?: { getEmbedCreator(file: TFile): EmbedCreator | null };
+        };
+        // Docxer 2.3 can retain its embed registration after being disabled.
+        const creator = host.plugins?.getPlugin("docxer") &&
+          host.embedRegistry?.getEmbedCreator(file);
+        body.empty();
+        if (!creator) {
+          this.renderPreviewFallback(body, "Word preview requires Docxer",
+            "Enable Docxer in Obsidian's Community plugins to view Word documents here, or use Open in tab.");
+          return;
+        }
+        body.addClass("fjg-vcc-preview-docx");
+        const container = body.createDiv({ cls: "fjg-vcc-docx-container" });
+        const embed = creator({ containerEl: container, sourcePath: file.path }, file, "");
+        session.addChild(embed);
+        await embed.loadFile();
+        if (!this.isCurrentPreviewRequest(requestId, file.path)) return;
+        if (!container.querySelector(".docx-wrapper")) {
+          throw new Error("Docxer did not return a readable Word document.");
+        }
+        return;
+      }
       case "native-fallback": {
         body.empty();
         if (file.extension.toLocaleLowerCase() === "canvas") {
