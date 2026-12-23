@@ -23,7 +23,7 @@ type Mode = "names" | "omni";
 type OmniApi = { search(query:string): Promise<{path:string}[]> };
 type Host = { plugins?: {getPlugin(id:string): {api?:OmniApi} | null} };
 export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:TAbstractFile)=>boolean,
-  open: (entry:TFile|TFolder)=>Promise<boolean>): ()=>void {
+  open: (entry:TFile|TFolder, mode:Mode|null)=>Promise<boolean>): ()=>void {
   const doc=root.ownerDocument, win=doc.defaultView!;
   const rail=root.createDiv({cls:"fjg-vcc-global-search",attr:{"aria-label":"Vault-wide searches"}});
   const fields=rail.createDiv({cls:"fjg-vcc-global-fields"});
@@ -47,7 +47,7 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
     if(opening||disposed)return;
     opening=true;
     try{
-      if(visible(entry) && await open(entry)){clear(); for(const input of Object.values(inputs))input.value="";}
+      if(visible(entry) && await open(entry,mode)){clear(); for(const input of Object.values(inputs))input.value="";}
       else status.setText("That item is no longer available in Vault Control Center.");
     }catch{status.setText("Could not open that result.");}
     finally{opening=false;}

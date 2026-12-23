@@ -585,7 +585,7 @@ export class VaultControlCenterView extends ItemView {
     this.createQuickActionsButton(actions, "header");
 
     this.disposeGlobalSearch = mountGlobalSearch(this.rootEl, this.app, entry => this.companionEntryIsLive(entry),
-      entry => entry instanceof TFolder ? this.companionReveal(entry) : this.companionPreview(entry));
+      (entry, mode) => entry instanceof TFolder ? this.companionReveal(entry) : mode === "names" ? this.companionPreviewFromNavigator(entry) : this.companionPreview(entry));
 
     const navigation = this.rootEl.createDiv({ cls: "fjg-vcc-navigation" });
     this.routeTabsEl = navigation.createDiv({
@@ -913,23 +913,51 @@ export class VaultControlCenterView extends ItemView {
     if (!this.companionEntryIsLive(folder)) return false;
     if (!this.contentEl.isShown() || Platform.isMobile) await this.app.workspace.revealLeaf(this.leaf);
     if (!this.companionEntryIsLive(folder)) return false;
-    // Change only the dashboard's browser. Keep the preview mounted, including
-    // an in-progress edit, while the folder is exposed in VCC's own Documents.
+    this.showCompanionFolder(folder, false);
+    return true;
+  }
+
+  /** Change only the dashboard browser, not the existing preview. Navigator
+   * picks expose the selected file's actual folder without overriding the
+   * person's choice to hide the file pane or the header. */
+  private showCompanionFolder(folder: TFolder, fromNavigator: boolean): void {
     const previousRoute = this.route;
     this.folderHomeBrowseKey = "";
     this.route = "all-files";
     this.allFilesFolderPath = folder.isRoot() ? "" : folder.path;
     this.allFilesQuery = "";
+    if (fromNavigator) {
+      const path = this.allFilesFolderPath, key = this.folderHomeKey(path);
+      // Reveal the selected file immediately, rather than a collapsed top-level
+      // section or a previously focused, unrelated descendant.
+      this.folderFocusByOverview.delete(key);
+      const sections = this.liveSections.get(path) ?? new Set<string>();
+      sections.add("");
+      this.liveSections.set(path, sections);
+      const customHome = this.folderHomeFile(path);
+      if (customHome && !this.usesLiveOverview(customHome)) this.folderHomeBrowseKey = key;
+      this.liveReturn = undefined;
+    }
     if (previousRoute !== this.route) this.syncHtmlCatalog();
     this.syncAllFilesQuery(previousRoute);
     this.renderRouteTabs();
     this.renderMobileDock();
-    this.previewDashboardHidden = false;
-    this.previewBrowserCollapsed = false;
+    if (!fromNavigator) {
+      this.previewDashboardHidden = false;
+      this.previewBrowserCollapsed = false;
+    }
     this.updatePreviewLayoutMode();
     this.renderContent();
     this.contentRegionEl?.scrollTo({ top: 0 });
     void this.app.workspace.requestSaveLayout?.();
+  }
+
+  async companionPreviewFromNavigator(file: TFile): Promise<boolean> {
+    const folder = file.parent;
+    if (!folder || !this.companionEntryIsLive(file) || !this.companionEntryIsLive(folder)) return false;
+    if (!await this.companionPreview(file) || this.activePreviewFile !== file ||
+        file.parent !== folder || !this.companionEntryIsLive(file) || !this.companionEntryIsLive(folder)) return false;
+    this.showCompanionFolder(folder, true);
     return true;
   }
 

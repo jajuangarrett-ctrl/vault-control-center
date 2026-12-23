@@ -28,4 +28,6 @@ export interface VaultCompanionBridge {
   parent(leaf: WorkspaceLeaf, entry: TAbstractFile): TFolder | null;
   reveal(leaf: WorkspaceLeaf, folder: TFolder): Promise<boolean>;
   preview(leaf: WorkspaceLeaf, file: TFile): Promise<boolean>;
+  /** A Folder Navigator pick also places the containing folder in the dashboard browser. */
+  previewFromNavigator?(leaf: WorkspaceLeaf, file: TFile): Promise<boolean>;
 }

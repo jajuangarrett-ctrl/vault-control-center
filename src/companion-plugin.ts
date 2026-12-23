@@ -42,10 +42,14 @@ export default class CompanionPlugin extends Plugin {
     if (!this.host.commands?.executeCommandById(AGENDA)) new Notice("Enable Agenda Capture to open Agenda Center.");
   }
 
-  async previewResult(source: Source, path: string): Promise<boolean> {
+  async previewResult(source: Source, path: string, fromNavigator = false): Promise<boolean> {
     const file = this.app.vault.getAbstractFileByPath(path);
-    return this.enabled && this.bridge === source.bridge && file instanceof TFile &&
-      source.bridge.preview(source.leaf, file);
+    if (!this.enabled || this.bridge !== source.bridge || !(file instanceof TFile)) return false;
+    if (!fromNavigator) return source.bridge.preview(source.leaf, file);
+    if (source.bridge.previewFromNavigator) return source.bridge.previewFromNavigator(source.leaf, file);
+    // Compatible fallback for a companion that updates before its dashboard.
+    const folder = source.bridge.parent(source.leaf, file);
+    return Boolean(folder && await source.bridge.preview(source.leaf, file) && await source.bridge.reveal(source.leaf, folder));
   }
 
   async copyPath(text: string, doc: Document): Promise<void> {
@@ -110,7 +114,7 @@ export default class CompanionPlugin extends Plugin {
     if (!navigator?.openFolderNavigatorAtPath) { new Notice("Enable or update FJG Note Navigator Toolbar."); return; }
     if (source.bridge.list(source.leaf, folder) === null ||
         !navigator.openFolderNavigatorAtPath(folder.path, async (path) => {
-          if (!await this.previewResult(source, path)) new Notice("That file is not available in Vault Control Center.");
+          if (!await this.previewResult(source, path, true)) new Notice("That file is not available in Vault Control Center.");
         })) {
       new Notice("That folder is no longer available.");
     }

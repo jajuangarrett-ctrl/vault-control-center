@@ -255,6 +255,10 @@
 
 # Changelog
 
+## 0.3.76
+
+- Folder Navigator file picks and Search All Folders file selections now show the exact containing folder overview in the left dashboard pane, expand the top-level file section, and select the open file. Other preview entry points retain their existing behavior.
+
 ## 0.3.75
 
 - Add a separate command to open Talk to Vault in Obsidian’s native right sidebar (requires File Focus Duo 0.1.44+). Existing main-workspace Talk to Vault and Talk to Folder remain unchanged.

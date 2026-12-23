@@ -66,6 +66,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     },
     reveal: async (leaf, folder) => this.companionView(leaf)?.companionReveal(folder) ?? false,
     preview: async (leaf, file) => this.companionView(leaf)?.companionPreview(file) ?? false,
+    previewFromNavigator: async (leaf, file) => this.companionView(leaf)?.companionPreviewFromNavigator(file) ?? false,
   };
 
   private get quickActionsProvider(): CompanionQuickActions | null {
@@ -445,7 +446,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     try {
       const opened = navigator.openFolderNavigatorAtPath(folder.path, async (selectedPath) => {
         const selected = this.app.vault.getAbstractFileByPath(selectedPath);
-        if (!(selected instanceof TFile) || !await this.companionBridge.preview(origin, selected)) {
+        if (!(selected instanceof TFile) || !await view.companionPreviewFromNavigator(selected)) {
           new Notice("That file is not available from the dashboard.");
         }
       });
