@@ -1,4 +1,4 @@
-import { ItemView, Modal, Notice, Platform, Plugin, TFile, TFolder, setIcon, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Modal, Notice, Platform, Plugin, TFile, TFolder, setIcon, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
 import { DASHBOARD_VIEW_TYPE } from "./types";
 import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type CompanionShortcut, type VaultCompanionBridge } from "./companion-contract";
 import { exactNoteLink, FolderHistory } from "./companion-navigation";
@@ -55,6 +55,41 @@ export default class CompanionPlugin extends Plugin {
     } catch {
       new Notice("Clipboard unavailable. No text was copied.");
     }
+  }
+
+  /** Open the real OS folder, or select the real file in the OS file manager.
+   *  Never route through the Obsidian explorer or use an unrelated editor. */
+  get canRevealInFinder(): boolean {
+    return Platform.isDesktopApp && !Platform.isMobile;
+  }
+
+  get finderLabel(): string { return Platform.isMacOS ? "Reveal in Finder" : "Reveal in File Manager"; }
+
+  async revealInFinder(item: TAbstractFile, doc: Document): Promise<void> {
+    if (!this.canRevealInFinder) return;
+    const vault = this.app.vault;
+    const live = item instanceof TFolder && item.isRoot() ? vault.getRoot() : vault.getAbstractFileByPath(item.path);
+    if (live !== item) { new Notice("That item is no longer available."); return; }
+    const adapter = vault.adapter;
+    if (!("getFullPath" in adapter) || typeof adapter.getFullPath !== "function") {
+      new Notice("The local file path is not available."); return;
+    }
+    type Shell = { openPath(path: string): Promise<string>; showItemInFolder(path: string): void };
+    type WithRequire = Window & { require?: (name: string) => { shell?: Shell } };
+    try {
+      const requireFn = (doc.defaultView as WithRequire | null)?.require ?? (window as WithRequire).require;
+      const shell = requireFn?.("electron")?.shell;
+      if (!shell) { new Notice("System file manager is not available."); return; }
+      const fullPath = String(adapter.getFullPath(item.path));
+      if (item instanceof TFolder) {
+        const error = await shell.openPath(fullPath);
+        if (error) { new Notice("Couldn't open the folder in the system file manager."); return; }
+      } else if (item instanceof TFile) {
+        // Verify the item still exists on disk before Finder is asked to select it.
+        if (!await adapter.exists(item.path)) { new Notice("That file is no longer available on disk."); return; }
+        shell.showItemInFolder(fullPath);
+      }
+    } catch { new Notice("Couldn't reveal the selected item in the system file manager."); }
   }
 
   chooseSource(origin?: WorkspaceLeaf): Source | null {
@@ -321,6 +356,8 @@ class CompanionModal extends Modal {
       void this.plugin.copyPath(path, this.contentEl.ownerDocument);
       this.close();
     }));
+    if (picked && path !== null && this.plugin.canRevealInFinder) button("folder-open", this.plugin.finderLabel, () =>
+      requireSelection(() => this.run(() => { void this.plugin.revealInFinder(picked.file ?? picked.folder, this.contentEl.ownerDocument); })));
     button("square-pen", "Quick Capture", () => this.run(() => this.plugin.capture()),
       this.plugin.canCapture ? undefined : "Enable FJG Objective Manager");
   }
@@ -531,6 +568,9 @@ class ActionPanel {
       this.button(grid, "copy", "Copy Path", () => {
         if (this.selected(source, selection)) void this.plugin.copyPath(item.path || "/", this.root.ownerDocument);
       });
+      if (this.plugin.canRevealInFinder) this.button(grid, "folder-open", this.plugin.finderLabel, () => {
+        if (this.selected(source, selection)) void this.plugin.revealInFinder(item, this.root.ownerDocument);
+      }, false, "Open the selected folder in the system file manager, or select the actual file there.");
       const more = this.root.createEl("details", { cls: "fjg-vcca-more" });
       more.createEl("summary", { text: "More paths" });
       const actions = more.createDiv({ cls: "fjg-vcca-grid" });

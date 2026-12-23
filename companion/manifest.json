@@ -1,7 +1,7 @@
 {
   "id": "fjg-vault-center-companion",
   "name": "FJG Vault Center Companion",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "minAppVersion": "1.12.7",
   "description": "Persistent mobile and desktop sidebar Quick Actions tied to Vault Control Center’s selection.",
   "author": "Franklin Garrett",

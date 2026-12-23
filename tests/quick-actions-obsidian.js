@@ -35,7 +35,7 @@ try {
   reading.click(); await wait();
   const sheet=actions();
   must(sheet?.textContent.includes('Reading.md'),'Wrong context');
-  must(sheet.querySelectorAll('[data-global-action]').length===11 && sheet.querySelectorAll('.fjg-vcca-sheet-action').length===4,'Missing persistent or context actions');
+  must(sheet.querySelectorAll('[data-global-action]').length===11 && sheet.querySelectorAll('.fjg-vcca-sheet-action').length===(quick.canRevealInFinder?5:4),'Missing persistent or context actions');
   if(narrow) {
     must(getComputedStyle(reading.querySelector('.fjg-vcc-quick-actions-label')).display==='none','Icon-only launcher did not fit narrow pane');
     must([...sheet.querySelectorAll('.fjg-vcca-sheet-action')].every(b=>b.getBoundingClientRect().height>=44),'Small touch target');
