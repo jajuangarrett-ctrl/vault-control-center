@@ -1,3 +1,7 @@
+## 0.3.77
+
+- Preview Word (.docx) files directly in the dashboard using the installed Docxer plugin. Pages resize to the available pane width, and missing Docxer or unreadable documents show a safe inline fallback.
+
 ## 0.3.74
 
 - Companion 0.1.4 adds a persistent File Focus Duo-style toolbar in Quick Actions. Search, New note, Home, Folders, Talk to Vault, Objectives, Recent, Bookmarks, Folder Navigator, Omnisearch and Agenda Center are available even from other tabs. Context-specific actions still respect the invoking dashboard.

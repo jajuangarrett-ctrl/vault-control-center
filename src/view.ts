@@ -2352,8 +2352,8 @@ export class VaultControlCenterView extends ItemView {
           embedRegistry?: { getEmbedCreator(file: TFile): EmbedCreator | null };
         };
         // Docxer 2.3 can retain its embed registration after being disabled.
-        const creator = host.plugins?.getPlugin("docxer") &&
-          host.embedRegistry?.getEmbedCreator(file);
+        const creator = host.plugins?.getPlugin("docxer")
+          ? host.embedRegistry?.getEmbedCreator(file) : null;
         body.empty();
         if (!creator) {
           this.renderPreviewFallback(body, "Word preview requires Docxer",
@@ -2366,9 +2366,22 @@ export class VaultControlCenterView extends ItemView {
         session.addChild(embed);
         await embed.loadFile();
         if (!this.isCurrentPreviewRequest(requestId, file.path)) return;
-        if (!container.querySelector(".docx-wrapper")) {
-          throw new Error("Docxer did not return a readable Word document.");
-        }
+        const wrapper = container.querySelector<HTMLElement>(".docx-wrapper");
+        if (!wrapper) throw new Error("Docxer did not return a readable Word document.");
+        // Docxer's transform scales appearance but not layout height, leaving
+        // a long blank scroll region in narrow panes. Scale the actual pages
+        // instead, so the scrollable height follows their displayed size.
+        const pages = Array.from(wrapper.querySelectorAll<HTMLElement>(":scope > section.docx"));
+        const fitPages = () => {
+          const widest = Math.max(1, ...pages.map((page) => page.offsetWidth));
+          const scale = Math.min(1, container.clientWidth / widest);
+          if (scale > 0) wrapper.style.setProperty("--fjg-docx-page-zoom", String(scale));
+        };
+        wrapper.addClass("fjg-vcc-docx-fit");
+        fitPages();
+        const observer = new ResizeObserver(fitPages);
+        observer.observe(container);
+        session.register(() => observer.disconnect());
         return;
       }
       case "native-fallback": {

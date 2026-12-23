@@ -15,7 +15,10 @@
   try{
     // Select through the folder browser; preview uses the Docxer embed.
     await view.refresh();
-    await plugin.companionBridge.previewFromNavigator(leaf,app.vault.getFileByPath(documentPath));
+    await plugin.companionBridge.previewFromNavigator(leaf,app.vault.getFileByPath(md));
+    const row=()=>[...view.contentRegionEl.querySelectorAll("[data-file-path]")].find(e=>e.dataset.filePath===documentPath);
+    assert(await until(()=>row()),"Word row missing from the folder overview");
+    row().click();
     const body=()=>view.previewPaneEl.querySelector(".fjg-vcc-preview-body");
     assert(await until(()=>body()?.querySelector(".docx-wrapper section.docx")),"Word renderer did not mount: "+body()?.textContent?.slice(0,300));
     assert(body().textContent.includes("Synthetic Word Preview QA"),"Word heading omitted");
@@ -25,7 +28,7 @@
     assert(roots().every(l=>tabs.includes(l)),"Unexpected new root tab");
     const wrapper=body().querySelector(".docx-wrapper"),page=wrapper.querySelector("section.docx");
     await pause(500);
-    const layout={width:body().clientWidth,scrollWidth:body().scrollWidth,pageWidth:page.getBoundingClientRect().width,scale:wrapper.style.transform,pages:wrapper.querySelectorAll("section.docx").length};
+    const layout={width:body().clientWidth,scrollWidth:body().scrollWidth,pageWidth:page.getBoundingClientRect().width,scale:wrapper.style.transform,pages:wrapper.querySelectorAll("section.docx").length,left:Math.round(page.getBoundingClientRect().left-body().getBoundingClientRect().left),right:Math.round(body().getBoundingClientRect().right-page.getBoundingClientRect().right),height:Math.round(wrapper.getBoundingClientRect().height),scrollHeight:body().scrollHeight};
     // Existing Markdown preview remains untouched.
     await view.openPreview(md);
     assert(await until(()=>body()?.classList.contains("fjg-vcc-preview-markdown")),"Markdown regression");

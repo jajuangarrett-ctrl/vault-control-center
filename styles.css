@@ -5084,6 +5084,12 @@ body.is-mobile .fjg-vcc-global-results {max-height:min(45dvh,360px);}
 .fjg-vcc-preview-docx .docx-wrapper {
   min-width: 0;
 }
+.fjg-vcc-preview-docx .docx-wrapper.fjg-vcc-docx-fit {
+  transform: none !important;
+}
+.fjg-vcc-preview-docx .docx-wrapper.fjg-vcc-docx-fit > section.docx {
+  zoom: var(--fjg-docx-page-zoom, 1);
+}
 .fjg-vcc-preview-docx .docx-wrapper > section.docx {
   color: #171717;
   background: #fff;
