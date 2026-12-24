@@ -1,3 +1,9 @@
+## 0.3.78
+
+- Adds Slate Blue, Eucalyptus, Dusty Plum, and Mineral Gray to Vault Control Center **Settings → Appearance → Dark theme palette** (also in the wider desktop header and native plugin settings). Original navy remains the default; light mode is unchanged and remembers the selected dark palette.
+- Medium-dark surfaces, bright white text, accessible links and selection accents, coordinated optional Obsidian shell colors, and matching persistent Quick Actions. Changing the palette does not rebuild the open preview. Word pages retain their own white paper.
+- Verified each palette and shell opt-out in real Obsidian desktop and mobile test vaults, with persisted settings and contrast tests.
+
 ## 0.3.77
 
 - Preview Word (.docx) files directly in the dashboard using the installed Docxer plugin. Pages resize to the available pane width, and missing Docxer or unreadable documents show a safe inline fallback.
