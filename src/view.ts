@@ -3,6 +3,8 @@ import { bindEditorKeyboardSwipe, hideEmbeddedEditorKeyboard } from "./mobile-ed
 import { buildFolderMarkdownIndex, renderLiveFolderOverview, type FolderFocusSession } from "./live-folder-overview";
 import { isSystemAbsolutePath } from "./folder-path-copy";
 import { NewNoteModal } from "./new-note-modal";
+import { NewFolderModal } from "./new-folder-modal";
+import { newFolderName } from "./new-folder-name";
 import { newMarkdownFilename } from "./new-note-name";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
 import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
@@ -69,6 +71,7 @@ import {
   renderFileList,
   renderRoute,
   renderNewNoteButton,
+  renderNewFolderButton,
   resetTemplateValue,
   type BookmarkFilter,
   type DashboardRenderContext,
@@ -1132,6 +1135,7 @@ export class VaultControlCenterView extends ItemView {
     }
     createButton(actions, { label: "Browse Files", icon: "folder-open", onClick: browse });
     renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
+    renderNewFolderButton(actions, path, folder => this.newFolderInFolder(folder));
     if (path) this.renderTalkToFolderButton(actions, path);
     const listFolder = (folder: string) => {
       const entry = folder ? this.app.vault.getFolderByPath(folder) : this.app.vault.getRoot();
@@ -1163,6 +1167,7 @@ export class VaultControlCenterView extends ItemView {
       },
       renderFiles: (parent, files) => renderFileList(parent, files, context),
       newNote: folder => this.newNoteInFolder(folder),
+      newFolder: folder => this.newFolderInFolder(folder),
       folderAction: (parent, folder) => this.renderTalkToFolderButton(parent, folder),
     });
   }
@@ -1186,6 +1191,7 @@ export class VaultControlCenterView extends ItemView {
     const actions = home.createDiv({cls:"fjg-vcc-home-actions"});
     createButton(actions, {label:"Browse Files", icon:"folder-open", onClick:browse});
     renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
+    renderNewFolderButton(actions, path, folder => this.newFolderInFolder(folder));
     this.renderTalkToFolderButton(actions, path);
     const body = home.createDiv();
     void this.app.vault.cachedRead(note).then(raw => {
@@ -1336,6 +1342,7 @@ export class VaultControlCenterView extends ItemView {
       navigate: (route) => this.navigate(route),
       openFile: (path) => void this.openPreview(path),
       newNote: (folder) => this.newNoteInFolder(folder),
+      newFolder: (folder) => this.newFolderInFolder(folder),
       browseFileFolder: (path) => this.browseFileFolder(path),
       openBookmark: (bookmark) => void this.openBookmark(bookmark),
       openExternal: (url) => this.openExternal(url),
@@ -1709,6 +1716,34 @@ export class VaultControlCenterView extends ItemView {
       }
       this.folderContentsChoice = { path: folderPath, tab: "files" };
       void this.openPreview(file.path, { markdownMode: "edit" });
+    }).open();
+  }
+
+  private newFolderInFolder(folderPath: string): void {
+    const vault = this.app.vault;
+    const getFolder = () => folderPath ? vault.getFolderByPath(folderPath) : vault.getRoot();
+    const parent = getFolder();
+    if (!parent || !this.companionEntryIsLive(parent)) {
+      new Notice("That folder is not available.");
+      return;
+    }
+    new NewFolderModal(this.app, folderPath, async input => {
+      const name = newFolderName(input);
+      if (getFolder() !== parent || !this.companionEntryIsLive(parent)) {
+        throw new Error("This folder was moved or removed. Reopen it first.");
+      }
+      const path = folderPath ? `${folderPath}/${name}` : name;
+      if (isExcludedPath(path) || isSensitivePath(path)) throw new Error("This name is hidden by the dashboard. Choose a different name.");
+      const key = (value: string) => value.normalize("NFC").toLowerCase();
+      if (parent.children.some(entry => key(entry.name) === key(name)) || vault.getAbstractFileByPath(path)) {
+        throw new Error("A file or folder with that name already exists in this folder.");
+      }
+      return await vault.createFolder(path);
+    }, folder => {
+      // Preserve the open folder tree and preview. The vault create event refreshes
+      // all dashboard views; rerender this live inventory immediately as well.
+      if (this.rootEl && this.leaf.view === this) this.renderContent();
+      new Notice(`Created folder ${folder.name}.`);
     }).open();
   }
 

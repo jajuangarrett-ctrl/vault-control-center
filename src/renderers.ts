@@ -97,6 +97,7 @@ export interface DashboardRenderContext {
   navigate: (route: DashboardRoute) => void;
   openFile: (path: string) => void;
   newNote: (folder: string) => void;
+  newFolder: (folder: string) => void;
   browseFileFolder: (path: string) => void;
   openBookmark: (bookmark: DashboardBookmark) => void;
   openExternal: (url: string) => void;
@@ -352,6 +353,16 @@ export function renderNewNoteButton(parent: HTMLElement, folder: string, onCreat
   });
 }
 
+export function renderNewFolderButton(parent: HTMLElement, folder: string, onCreate: (folder: string) => void): void {
+  createButton(parent, {
+    label: "New folder",
+    icon: "folder-plus",
+    className: "fjg-vcc-folder-copy-path fjg-vcc-folder-new-folder",
+    title: "Create a subfolder in this folder",
+    onClick: () => onCreate(folder),
+  });
+}
+
 function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (() => void) | undefined {
   const snapshot = context.allFiles;
   if (!snapshot) return;
@@ -424,6 +435,7 @@ function renderAllFiles(parent: HTMLElement, context: DashboardRenderContext): (
   }
 
   renderNewNoteButton(toolbar, snapshot.path, context.newNote);
+  renderNewFolderButton(toolbar, snapshot.path, context.newFolder);
 
   const query = context.allFilesQuery;
   const folders = snapshot.folders.filter(({ name }) => matchesQuery(query, name));
@@ -819,6 +831,7 @@ function renderFolderCollection(
     attr: { role: "group", "aria-label": "Folder actions" },
   });
   renderNewNoteButton(copyActions, folderView.path, context.newNote);
+  renderNewFolderButton(copyActions, folderView.path, context.newFolder);
   createButton(copyActions, {
     label: "Copy folder path",
     icon: "folder-closed",

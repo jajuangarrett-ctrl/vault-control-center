@@ -418,7 +418,8 @@ export default class VaultControlCenterPlugin extends Plugin {
         previewResult: async (path) => {
           if (selection.allowSource && !selection.allowSource(path)) return false;
           const file = this.app.vault.getAbstractFileByPath(path);
-          return file instanceof TFile && this.companionBridge.preview(origin, file);
+          // Hosted chat results should follow the same exact-folder route as Folder Navigator.
+          return file instanceof TFile && (await this.companionBridge.previewFromNavigator?.(origin, file) ?? false);
         },
       },
       mobile: Platform.isMobile,

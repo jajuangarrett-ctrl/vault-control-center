@@ -5,6 +5,8 @@ const { readFileSync } = require("node:fs");
 const esbuild = require("esbuild");
 const { resolve } = require("node:path");
 const duoSource = process.env.VCC_DUO_SOURCE;
+const talkContextOnly = Boolean(process.env.VCC_TALK_CONTEXT_ONLY);
+if (talkContextOnly && !duoSource) throw Error("The talk context test needs VCC_DUO_SOURCE.");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
 const obsidianMock = `
@@ -68,19 +70,24 @@ export const MarkdownRenderer={render:async(app,text,el)=>{el.textContent=text;}
 export const setIcon=(el,name)=>{el.dataset.icon=name;};
 export const normalizePath=(path)=>path;
 export const parseLinktext=(path)=>({path,subpath:''});
+export const getFrontMatterInfo=()=>({contentStart:0});
 export const requestUrl=async()=>{throw new Error('Network disabled in fixture');};
 `;
 
 const harness = `
-${duoSource ? `import { VaultVoiceModal as RealDuoVoice } from ${JSON.stringify(resolve(duoSource, "src/live/modal.ts"))};` : ""}
+${duoSource ? `import { VaultVoiceModal as RealDuoVoice } from ${JSON.stringify(resolve(duoSource, "src/live/modal.ts"))}; import { VaultVoiceView } from ${JSON.stringify(resolve(duoSource, "src/live/desktop-view.ts"))}; import { VaultVoiceSidebarView } from ${JSON.stringify(resolve(duoSource, "src/live/sidebar-view.ts"))};` : ""}
 import VaultControlCenterPlugin from './src/plugin';
 import {VaultControlCenterView} from './src/view';
 import {TFile,TFolder,Platform, WorkspaceMobileDrawer} from 'obsidian';
 const duoVoiceClass = ${duoSource ? "RealDuoVoice" : "undefined"};
-const create=(parent,tag,{cls,text,attr}={})=>{
+const contextTest = ${talkContextOnly};
+const create=(parent,tag,{cls,text,attr,href,type,placeholder}={})=>{
   const el=document.createElement(tag);
   if (cls) el.className=cls;
   if (text) el.textContent=text;
+  if (href) el.setAttribute("href",href);
+  if (type) el.setAttribute("type",type);
+  if (placeholder) el.setAttribute("placeholder",placeholder);
   for(const [k,v] of Object.entries(attr||{})) el.setAttribute(k,v);
   parent.append(el);
   return el;
@@ -94,6 +101,9 @@ Object.assign(HTMLElement.prototype,{
   empty(){this.replaceChildren();},
   setText(text){this.textContent=text;},
   isShown(){return !this.hidden;},
+  toggleClass(name,force){this.classList.toggle(name,force);},
+  appendText(text){this.append(text);},
+  setAttr(name,value){this.setAttribute(name,value);},
 });
 document.body.classList.toggle('is-mobile',Platform.isMobile);
 window.notices=[];
@@ -108,9 +118,10 @@ const entries=new Map();
 const folder=path=>{
   const e=new TFolder(path);
   Object.defineProperty(e,'children',{get:()=>[...entries.values()].filter(item=>item!==e && item.path.slice(0,Math.max(0,item.path.lastIndexOf('/'))) === (e.isRoot()?'':e.path))});
+  Object.defineProperty(e,"parent",{get:()=>path==="/" ? null : entries.get(e.path.slice(0,e.path.lastIndexOf("/"))) || entries.get("/")});
   entries.set(path,e);return e;
 };
-const file=path=>{const e=new TFile(path);entries.set(path,e);return e;};
+const file=path=>{const e=new TFile(path);Object.defineProperty(e,"parent",{get:()=>entries.get(e.path.substring(0,e.path.lastIndexOf("/"))) || entries.get("/")});entries.set(path,e);return e;};
 const inbox='08 Tasks/Inbox/Files';
 const program='02 Programs/CalWORKs/CalWORKs Tasks';
 const whitespaceRoot='03 Areas/Operations/Teaching ';
@@ -149,6 +160,10 @@ file('Artifacts/Project 2/Report.txt');
 file('Artifacts/Project 2/Schedule and Office Adjustments for the Student Support Services Weekly Workshop.md');
 file('Artifacts/Project 2/Attachment.zip');
 file('Artifacts/.private/Hidden.txt');
+const testRecruitment='03 Areas/Recruitment', testChild=testRecruitment+'/Hiring', testOther='03 Areas/Operations';
+if(contextTest){
+ folder(testChild);file(testRecruitment+'/Recruitment Folder.md');file(testRecruitment+'/Sibling.md');file(testChild+'/Deep note.md');file(testOther+'/Recruitment Folder.md');file(testOther+'/Other note.md');
+}
 const handlers=new Map();
 const on=(event,fn)=>{if(!handlers.has(event))handlers.set(event,[]);handlers.get(event).push(fn);return {};};
 const emit=(event,...args)=>{for(const cb of handlers.get(event)||[])cb(...args);};
@@ -159,10 +174,11 @@ const noteLeaf=path=>({getRoot:()=>nativeRoot,getViewState:()=>({type:'markdown'
 const nativeNote=noteLeaf('Root note.md');
 const differentNote=noteLeaf('Different fixture.md');
 const workspace={
-  on,onLayoutReady:fn=>fn(),rootSplit:nativeRoot,containerEl:document.querySelector('#workspace'),
+  on,trigger:emit,onLayoutReady:fn=>fn(),rootSplit:nativeRoot,containerEl:document.querySelector('#workspace'),
   leftSplit:new WorkspaceMobileDrawer(),rightSplit:new WorkspaceMobileDrawer(),
   getLeavesOfType:type=>leaves.filter(leaf=>leaf.getViewState().type===type),
   iterateRootLeaves:visit=>leaves.filter(leaf=>leaf.getRoot()===nativeRoot).forEach(visit),
+  getMostRecentLeaf:()=>leaf,requestSaveLayout:()=>{},
   getLastOpenFiles:()=>{throw Error('Talk to Vault must not use recent history to pick a note');},
   getActiveViewOfType:()=>null,
   getActiveFile:()=>entries.get(workspace.activeLeaf?.getViewState().state?.file),
@@ -203,7 +219,15 @@ const app={
     }
     return true;
   }},
-  plugins:{getPlugin(id){return providerVersions.has(id)?{manifest:{version:providerVersions.get(id)}}:null;}},
+  plugins:{getPlugin(id){
+    if(contextTest && id==='vault-control-center') return plugin;
+    if(contextTest && id==='fjg-file-focus-duo') return {
+      openVaultVoice(selection){mountHosted(selection);},
+      openFolderVoice(selection){mountHosted(selection);return true;},
+    };
+    return providerVersions.has(id)?{manifest:{version:providerVersions.get(id)}}:null;
+  }},
+  metadataCache:{getFileCache:()=>null,getFirstLinkpathDest:()=>null},
   workspace,
   vault:{on,getName:()=> 'Synthetic vault', getRoot:()=>fixtureRoot, getFiles:()=>[...entries.values()].filter(e=>e instanceof TFile),
     getAllLoadedFiles:()=>[...entries.values()], configDir:'.obsidian',
@@ -212,6 +236,8 @@ const app={
     getFileByPath:path=>entries.get(path) instanceof TFile ? entries.get(path) : null,
     getFolderByPath:path=>entries.get(path) instanceof TFolder ? entries.get(path) : null,
     cachedRead:async e=>'Fixture preview of '+e.basename,
+    read:async e=>'Fixture preview of '+e.basename,
+    async createFolder(path){if(entries.has(path))throw Error('File already exists');const entry=folder(path);emit('create',entry);return entry;},
     adapter:{exists:async path=>entries.has(path),read:async()=>'',stat:async()=>null,getFullPath:path=>"/Fixture Vault/"+path},
   },
 };
@@ -222,11 +248,54 @@ const leaf={
 };
 const view=new VaultControlCenterView(leaf,plugin);
 leaf.view=view;leaves.push(leaf,nativeNote,differentNote);workspace.activeLeaf=leaf;
+let hosted, sidebar, folderScopeSelection, keyCalls=0;
+const fakeProvider={settings:{liveApiKey:'',liveBackendModel:'fixture'},resolveVoiceApiKey:async()=>{keyCalls++;throw Error('No API calls in this fixture');}};
+const fakeSession={active:true,selectedNote(){},currentNote(){},end(){},dispose(){}};
+function newChatLeaf(id) {
+  const element=document.createElement('aside');element.id=id;document.body.append(element);
+  return {app,contentEl:element,getRoot:()=>({}),getViewState:()=>({type:'fixture-chat'}),detach:()=>element.remove()};
+}
+function mountHosted(selection){
+  folderScopeSelection=selection;
+  if(Platform.isMobile){
+    hosted=new duoVoiceClass(app,fakeProvider,selection,()=>{});
+    hosted.openResponsive();
+  } else {
+    const chatLeaf=newChatLeaf('hosted-chat');
+    hosted=new VaultVoiceView(chatLeaf,fakeProvider,()=>{});
+    hosted.attachConversation(leaf,selection);
+  }
+}
+function showFixtureSource(chat,path,search=false){
+  const panel=chat.panel||chat;
+  panel.session=fakeSession;
+  if(search) {
+    const result={matches:[{path,excerpt:'Fixture result'}, {path:testOther+'/Other note.md',excerpt:'Other'}],total_matches:2,coverage:'Synthetic results',next_offset:null};
+    panel.showResults(result,{query:'Recruitment',folder:'',mode:'contents',offset:0},fakeSession,{execute:async()=>{}});
+  } else panel.addSource(path);
+}
+
 (async()=>{
   await plugin.onload();
   await view.onOpen();
   window.fixture={
     create(path){emit('create',folder(path));},
+    async goHome(){await view.goHome();},
+    showHostedSource(path,search=false){showFixtureSource(hosted,path,search);},
+    showSidebarSource(path,search=false){
+      if(!sidebar){sidebar=new VaultVoiceSidebarView(newChatLeaf('sidebar-chat'),fakeProvider);void sidebar.onOpen();}
+      showFixtureSource(sidebar,path,search);
+    },
+    async folderScope(path){await view.goHome();plugin.openTalkToFolder(leaf,path);},
+    async ordinaryPreview(path){return plugin.companionBridge.preview(leaf,entries.get(path));},
+    async navigatorPreview(path){return plugin.companionBridge.previewFromNavigator(leaf,entries.get(path));},
+    currentFolderContext(){return {route:view.route,folder:view.allFilesFolderPath,preview:view.activePreviewFile?.path,keys:keyCalls,tabs:leaves.length};},
+    pathExists(path){return entries.has(path);},
+    async scopedPreview(path){return folderScopeSelection.previewResult(path);},
+    moveFolder(path){this.move(path,path+' Moved');},
+    async reveal(path){await view.closePreview({restoreFocus:false});return plugin.companionBridge.reveal(leaf,entries.get(path));},
+    closeChat(){hosted?.shutdown();document.getElementById('hosted-chat')?.remove();sidebar?.shutdown();document.getElementById('sidebar-chat')?.remove();hosted=sidebar=undefined;},
+
     voiceProviders(ids,failure='',versions={}){
       enabledVoiceProviders.clear();ids.forEach(id=>enabledVoiceProviders.add(id));
       app.commands.commands=Object.fromEntries(ids.map(id=>[id,{}]));
@@ -284,7 +353,8 @@ async function main() {
       await page.goto(`http://vcc-task-folders.test/${process.env.VCC_EXACT_PATH_ONLY?"?exact-path":""}${mobile?"#mobile":""}`);
       page.setDefaultTimeout(5000);
       const errors=[];
-      page.on("pageerror",error=>errors.push(error.message));
+      page.on("pageerror",error=>{errors.push(error.message);if(talkContextOnly)console.error(error.stack);});
+      if(talkContextOnly)page.on("console",message=>{if(message.type()==="error")console.error(message.text());});
       await page.addStyleTag({content:readFileSync("styles.css","utf8")});
       if(duoSource)await page.addStyleTag({content:readFileSync(resolve(duoSource,"styles.css"),"utf8")});
       await page.addStyleTag({content:"html,body{margin:0;height:100%;width:100%;}#workspace,.workspace-split,#host{height:100%;width:100%;}.workspace-split{display:flex;box-sizing:border-box;}#native-note{flex:1 1 auto;min-width:0;}#host[hidden],#native-note[hidden]{display:none!important;}"});
@@ -297,6 +367,99 @@ async function main() {
       const activate=locator=>mobile?locator.tap():locator.click();
       const tabs=page.getByRole("tablist",{name:"Dashboard views"});
       const tasks=tabs.getByRole("tab",{name:"Tasks",exact:true});
+      if (talkContextOnly) {
+        const recruitment="03 Areas/Recruitment", target=recruitment+"/Recruitment Folder.md", sibling=recruitment+"/Sibling.md";
+        const other="03 Areas/Operations", otherTarget=other+"/Recruitment Folder.md", deep=recruitment+"/Hiring/Deep note.md";
+        const checkFolder=async(path,file,siblingPath)=>{
+          await page.waitForFunction(({path,file})=>fixture.currentFolderContext().folder===path&&fixture.currentFolderContext().preview===file&&fixture.currentFolderContext().route==="all-files",{path,file});
+          assert.ok(await page.locator(".fjg-vcc-folder-heading").filter({hasText:path.split("/").pop()}).count(),"Correct folder heading missing");
+          assert.ok(await page.locator(`[data-file-path="${file}"].is-selected`).count(),"Selected result not highlighted");
+          if(siblingPath) assert.ok(await page.locator(`[data-file-path="${siblingPath}"]`).count(),"Sibling file missing");
+          assert.match(await page.locator(".fjg-vcc-preview-pane").textContent(),/Fixture preview of/);
+          const geometry=await page.evaluate(()=>{
+            const root=document.querySelector(".fjg-vcc");
+            const region=root.querySelector(".fjg-vcc-content");
+            const pane=root.querySelector(".fjg-vcc-preview-pane");
+            return {width:root.getBoundingClientRect().width,mode:root.dataset.previewMode,left:region.getBoundingClientRect().left,right:pane.getBoundingClientRect().left};
+          });
+          if(geometry.width>=760) assert.ok(geometry.mode==="split"&&geometry.right>geometry.left,"Wide layout lost left/right split");
+          else assert.equal(geometry.mode,"overlay");
+          assert.equal((await page.evaluate(()=>fixture.currentFolderContext())).tabs,3);
+        };
+        await page.evaluate(()=>fixture.goHome());
+        await activate(page.getByRole("button",{name:"Talk to Vault",exact:true}));
+        // Inject only the synthetic tool result; click the real provider's search result.
+        await page.evaluate(({path,search})=>fixture.showHostedSource(path,search),{path:target,search:!mobile});
+        await activate(page.getByRole(mobile?"button":"link",{name:(mobile?"Open source ":"Open ")+target,exact:true}));
+        await checkFolder(recruitment,target,sibling);
+        await page.evaluate(()=>fixture.closeChat());
+        await page.evaluate(()=>fixture.goHome());
+        await page.evaluate(path=>fixture.showSidebarSource(path,true),otherTarget);
+
+        await activate(page.getByRole("link",{name:"Open "+otherTarget,exact:true}));
+        await checkFolder(other,otherTarget,other+"/Other note.md");
+        // The next source from a different folder must not retain the old context.
+        await page.evaluate(path=>fixture.showSidebarSource(path),deep);
+        await activate(page.getByRole("button",{name:"Open source "+deep,exact:true}));
+        await checkFolder(recruitment+"/Hiring",deep);
+        await page.evaluate(()=>fixture.showSidebarSource("03 Areas/Recruitment/Missing.md"));
+        await activate(page.getByRole("button",{name:"Open source 03 Areas/Recruitment/Missing.md",exact:true}));
+        await page.locator("#sidebar-chat").getByText("The source note could not be opened.",{exact:true}).waitFor();
+        await checkFolder(recruitment+"/Hiring",deep);
+        await page.evaluate(()=>fixture.closeChat());
+        // Scoped chat retains its own permission boundary after the navigation change.
+        await page.evaluate(path=>fixture.folderScope(path),recruitment);
+        assert.equal(await page.evaluate(path=>fixture.scopedPreview(path),otherTarget),false);
+        assert.equal(await page.evaluate(path=>fixture.scopedPreview(path),deep),true);
+        await checkFolder(recruitment+"/Hiring",deep);
+        await page.evaluate(()=>fixture.closeChat());
+        await page.evaluate(()=>fixture.goHome());
+        await page.evaluate(path=>fixture.ordinaryPreview(path),target);
+        assert.equal((await page.evaluate(()=>fixture.currentFolderContext())).route,"home","Ordinary preview must not change Home");
+        await page.evaluate(path=>fixture.navigatorPreview(path),target);
+        await checkFolder(recruitment,target,sibling);
+        await page.evaluate(()=>fixture.reveal("03 Areas"));
+        const section=page.locator('.fjg-vcc-live-subfolder[data-folder-path="03 Areas/Recruitment"]');
+        await activate(section.locator(":scope > .fjg-vcc-live-folder-controls > .fjg-vcc-live-folder-toggle"));
+        const tools=section.locator(":scope > .fjg-vcc-live-folder-content > .fjg-vcc-live-folder-tools");
+        const buttonNames=await tools.locator("button").evaluateAll(buttons=>buttons.map(b=>b.textContent));
+        assert.deepEqual(buttonNames.slice(0,3),["New note","New folder","Talk to Folder"]);
+        await activate(tools.getByRole("button",{name:"New folder",exact:true}));
+        const modal=page.locator('.modal-container').last(), input=modal.locator('input');
+        assert.match(await modal.textContent(),/Create in: 03 Areas\/Recruitment/);
+        await input.fill("hIrInG");
+        await activate(modal.getByRole("button",{name:"Create folder",exact:true}));
+        await modal.locator('[role="alert"]').filter({hasText:"already exists"}).waitFor();
+        await input.fill("../Invalid");
+        await activate(modal.getByRole("button",{name:"Create folder",exact:true}));
+        await modal.locator('[role="alert"]').filter({hasText:"without slashes"}).waitFor();
+        await input.fill("Credentials");
+        await activate(modal.getByRole("button",{name:"Create folder",exact:true}));
+        await modal.locator('[role="alert"]').filter({hasText:"hidden"}).waitFor();
+        await input.fill("New Hiring Round");
+        await activate(modal.getByRole("button",{name:"Create folder",exact:true}));
+        await page.waitForFunction(path=>fixture.pathExists(path),recruitment+"/New Hiring Round");
+        await section.locator('[data-folder-path="03 Areas/Recruitment/New Hiring Round"]').waitFor({state:"visible"});
+        assert.ok(!await page.evaluate(()=>fixture.pathExists("03 Areas/New Hiring Round")));
+        // Cancel leaves nothing behind.
+        await activate(tools.getByRole("button",{name:"New folder",exact:true}));
+        await page.locator('.modal-container').last().locator('input').fill("Cancelled");
+        await activate(page.locator('.modal-container').last().getByRole("button",{name:"Cancel",exact:true}));
+        assert.ok(!await page.evaluate(path=>fixture.pathExists(path),recruitment+"/Cancelled"));
+        // If a parent changes while a dialog is open, do not create in the wrong location.
+        await activate(tools.getByRole("button",{name:"New folder",exact:true}));
+        await page.locator('.modal-container').last().locator('input').fill("Stale");
+        await page.evaluate(path=>fixture.moveFolder(path),recruitment);
+        await activate(page.locator('.modal-container').last().getByRole("button",{name:"Create folder",exact:true}));
+        await page.locator('.modal-container').last().locator('[role="alert"]').filter({hasText:"moved or removed"}).waitFor();
+        await activate(page.locator('.modal-container').last().getByRole("button",{name:"Cancel",exact:true}));
+        assert.ok(!await page.evaluate(path=>fixture.pathExists(path),recruitment+"/Stale"));
+        assert.equal((await page.evaluate(()=>fixture.currentFolderContext())).keys,0,"No credential access permitted");
+        assert.deepEqual(errors,[]);
+        console.log(`PASS ${width}px: hosted ${mobile?"mobile source":"desktop search result"}, right sidebar search/source, exact folder with duplicate filenames, selected and sibling rows, missing result rejected, locked scope retained, no extra native tabs, ordinary vs Navigator behavior, nested New folder button, conflict/invalid/hidden name/cancel/stale parent and immediate tree refresh; zero API calls.`);
+        await page.close();
+        continue;
+      }
       if (process.env.VCC_EXACT_PATH_ONLY) {
         const root="03 Areas/Operations/Teaching ";
         const current=root+"/Winter";
