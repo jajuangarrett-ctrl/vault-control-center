@@ -7,8 +7,8 @@ import {
 } from "./reusable-file-leaf";
 import { launchTalkToVault, type TalkToVaultSelection } from "./talk-to-vault";
 import { VaultControlCenterSettingTab } from "./settings";
-import { applyDashboardTheme, clearDashboardTheme } from "./theme";
-import { DASHBOARD_VIEW_TYPE, DEFAULT_SETTINGS, type DashboardSettings } from "./types";
+import { applyDashboardTheme, clearDashboardTheme, normalizeDarkPalette } from "./theme";
+import { DASHBOARD_VIEW_TYPE, DEFAULT_SETTINGS, type DashboardSettings, type DarkPalette } from "./types";
 import { VaultControlCenterView } from "./view";
 import { desktopMailCacheBridge } from "./mail-cache-bridge";
 import { createRemoteMailClient, createRemoteMailRelay, isRemoteMailPath, parseHostState, type HostState } from "./mail-cache-remote";
@@ -227,6 +227,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     this.settings = {
       schemaVersion: DEFAULT_SETTINGS.schemaVersion,
       theme: saved.theme === "light" ? "light" : "dark",
+      darkPalette: normalizeDarkPalette(saved.darkPalette),
       applyShellTheme: booleanSetting(saved.applyShellTheme, DEFAULT_SETTINGS.applyShellTheme),
       glassHomeCards: booleanSetting(saved.glassHomeCards, DEFAULT_SETTINGS.glassHomeCards),
       areasFolder: stringSetting(saved.areasFolder, DEFAULT_SETTINGS.areasFolder),
@@ -317,8 +318,19 @@ export default class VaultControlCenterPlugin extends Plugin {
     await this.refreshDashboardViews(false);
   }
 
+  async setDarkPalette(palette: DarkPalette): Promise<void> {
+    const next = normalizeDarkPalette(palette);
+    if (this.settings.darkPalette === next) return;
+    this.settings.darkPalette = next;
+    this.applyTheme();
+    await this.saveSettings();
+  }
+
   applyTheme(): void {
     applyDashboardTheme(this.settings);
+    for (const leaf of this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE)) {
+      if (leaf.view instanceof VaultControlCenterView) leaf.view.syncAppearance();
+    }
   }
 
   scheduleRefresh(): void {

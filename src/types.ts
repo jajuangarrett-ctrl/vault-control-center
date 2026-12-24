@@ -19,11 +19,20 @@ export const ROUTES = [
 
 export type DashboardRoute = (typeof ROUTES)[number];
 export type DashboardTheme = "dark" | "light";
+export const DARK_PALETTES = [
+  { id: "original", label: "Original navy" },
+  { id: "slate-blue", label: "Slate Blue" },
+  { id: "eucalyptus", label: "Eucalyptus" },
+  { id: "dusty-plum", label: "Dusty Plum" },
+  { id: "mineral-gray", label: "Mineral Gray" },
+] as const;
+export type DarkPalette = (typeof DARK_PALETTES)[number]["id"];
 export type ClipboardTemplateId = "meetingFollowUp" | "programUpdate" | "emailHandoff";
 
 export interface DashboardSettings {
   schemaVersion: number;
   theme: DashboardTheme;
+  darkPalette: DarkPalette;
   applyShellTheme: boolean;
   glassHomeCards: boolean;
   areasFolder: string;
@@ -76,6 +85,7 @@ export const ROUTE_DEFINITIONS: readonly RouteDefinition[] = [
 export const DEFAULT_SETTINGS: DashboardSettings = {
   schemaVersion: 7,
   theme: "dark",
+  darkPalette: "original",
   applyShellTheme: true,
   glassHomeCards: false,
   areasFolder: "03 Areas",

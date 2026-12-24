@@ -1,6 +1,6 @@
 import { App, Notice, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import type VaultControlCenterPlugin from "./plugin";
-import type { DashboardTheme } from "./types";
+import { DARK_PALETTES, type DashboardTheme, type DarkPalette } from "./types";
 
 export class VaultControlCenterSettingTab extends PluginSettingTab {
   constructor(app: App, private readonly plugin: VaultControlCenterPlugin) {
@@ -14,7 +14,7 @@ export class VaultControlCenterSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Vault Control Center").setHeading();
     containerEl.createEl("p", {
       cls: "setting-item-description",
-      text: "Configure the live folders and coordinated navy/orange interface. Derived vault data is never saved in plugin settings.",
+      text: "Configure the live folders and dashboard appearance. Derived vault data is never saved in plugin settings.",
     });
 
     new Setting(containerEl).setName("Appearance").setHeading();
@@ -33,6 +33,15 @@ export class VaultControlCenterSettingTab extends PluginSettingTab {
             await this.plugin.refreshDashboardViews(false);
           })
       );
+
+    new Setting(containerEl)
+      .setName("Dark theme palette")
+      .setDesc("Choose the colors used in dark mode. Light mode stays unchanged.")
+      .addDropdown(dropdown => {
+        for (const palette of DARK_PALETTES) dropdown.addOption(palette.id, palette.label);
+        dropdown.setValue(this.plugin.settings.darkPalette)
+          .onChange(value => this.plugin.setDarkPalette(value as DarkPalette));
+      });
 
     new Setting(containerEl)
       .setName("Coordinate the Obsidian shell")

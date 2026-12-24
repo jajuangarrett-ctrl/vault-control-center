@@ -38,6 +38,8 @@ import { renderReviewPath } from "./file-review-path";
 import type { TaskboardSnapshot } from "./taskboard";
 import {
   DEFAULT_SETTINGS,
+  DARK_PALETTES,
+  type DarkPalette,
   type ClipboardTemplateId,
   type DashboardRoute,
   type DashboardSettings,
@@ -115,6 +117,7 @@ export interface DashboardRenderContext {
   updateTemplate: (id: ClipboardTemplateId, value: string) => void;
   resetTemplate: (id: ClipboardTemplateId) => void;
   setTheme: (theme: DashboardTheme) => void;
+  setDarkPalette: (palette: DarkPalette) => void;
   setShellTheme: (enabled: boolean) => void;
   setGlassHomeCards: (enabled: boolean) => void;
   openNativeSettings: () => void;
@@ -1130,6 +1133,17 @@ function renderSettings(parent: HTMLElement, context: DashboardRenderContext): v
     button.createSpan({ text: theme === "dark" ? "Throwback dark" : "Throwback light" });
     button.addEventListener("click", () => context.setTheme(theme));
   }
+  const paletteLabel = appearance.createEl("label", { cls: "fjg-vcc-dark-palette-row" });
+  paletteLabel.createSpan({ cls: "fjg-vcc-dark-palette-label", text: "Dark theme palette" });
+  const paletteSelect = paletteLabel.createEl("select", {
+    cls: "fjg-vcc-dark-palette-select",
+    attr: { "data-vcc-dark-palette-select": "", "aria-label": "Dark theme palette", "data-ignore-swipe": "true" },
+  });
+  for (const palette of DARK_PALETTES) paletteSelect.createEl("option", { text: palette.label, value: palette.id });
+  paletteSelect.value = context.settings.darkPalette;
+  paletteSelect.addEventListener("change", () => context.setDarkPalette(paletteSelect.value as DarkPalette));
+  appearance.createEl("p", { text: "The palette is remembered when you switch to light mode and back." });
+
   const glassLabel = appearance.createEl("label", { cls: "fjg-vcc-toggle-row" });
   const glassToggle = glassLabel.createEl("input", {
     attr: { type: "checkbox", "data-glass-home-cards-toggle": "" },

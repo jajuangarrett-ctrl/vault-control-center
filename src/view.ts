@@ -81,6 +81,8 @@ import { buildVaultFolderListing, resolveVaultBrowserFolder } from "./vault-brow
 import { oppositeTheme } from "./theme";
 import {
   DASHBOARD_VIEW_TYPE,
+  DARK_PALETTES,
+  type DarkPalette,
   ROUTES,
   ROUTE_DEFINITIONS,
   type ClipboardTemplateId,
@@ -536,6 +538,7 @@ export class VaultControlCenterView extends ItemView {
       cls: "fjg-vcc",
       attr: {
         "data-theme": this.plugin.settings.theme,
+        "data-dark-palette": this.plugin.settings.darkPalette,
         ...(this.previewDashboardHidden ? { "data-preview-dashboard-hidden": "true" } : {}),
         ...(this.previewBrowserCollapsed ? { "data-browser-collapsed": "true" } : {}),
       },
@@ -581,6 +584,14 @@ export class VaultControlCenterView extends ItemView {
       className: "fjg-vcc-theme-toggle",
       onClick: () => void this.setTheme(oppositeTheme(this.plugin.settings.theme)),
     });
+
+    const palette = actions.createEl("select", {
+      cls: "fjg-vcc-dark-palette-select fjg-vcc-header-palette",
+      attr: { "data-vcc-dark-palette-select": "", "aria-label": "Dark theme palette", title: "Dark theme palette", "data-ignore-swipe": "true" },
+    });
+    for (const option of DARK_PALETTES) palette.createEl("option", { text: option.label, value: option.id });
+    palette.value = this.plugin.settings.darkPalette;
+    palette.addEventListener("change", () => void this.plugin.setDarkPalette(palette.value as DarkPalette));
 
     this.createQuickActionsButton(actions, "header");
 
@@ -1404,6 +1415,7 @@ export class VaultControlCenterView extends ItemView {
       updateTemplate: (id, value) => this.updateTemplate(id, value),
       resetTemplate: (id) => void this.resetTemplate(id),
       setTheme: (theme) => void this.setTheme(theme),
+      setDarkPalette: (palette) => void this.plugin.setDarkPalette(palette),
       setShellTheme: (enabled) => void this.setShellTheme(enabled),
       setGlassHomeCards: (enabled) => void this.plugin.setGlassHomeCards(enabled),
       openNativeSettings: () => this.openNativeSettings(),
@@ -2730,6 +2742,16 @@ export class VaultControlCenterView extends ItemView {
     await this.plugin.saveSettings();
     this.plugin.applyTheme();
     this.renderShell();
+  }
+
+  syncAppearance(): void {
+    if (!this.rootEl) return;
+    const { theme, darkPalette } = this.plugin.settings;
+    this.rootEl.dataset.theme = theme;
+    this.rootEl.dataset.darkPalette = darkPalette;
+    this.rootEl.querySelectorAll<HTMLSelectElement>("[data-vcc-dark-palette-select]").forEach(select => {
+      select.value = darkPalette;
+    });
   }
 
   syncHomeCardStyle(): void {
