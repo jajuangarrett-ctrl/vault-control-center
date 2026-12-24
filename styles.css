@@ -5094,3 +5094,292 @@ body.is-mobile .fjg-vcc-global-results {max-height:min(45dvh,360px);}
   color: #171717;
   background: #fff;
 }
+
+/* Optional medium-dark palettes. No native Obsidian tokens are changed unless
+ * the existing Coordinate Obsidian shell setting is enabled. The dashboard
+ * and companion always follow the selected VCC palette. Light/original
+ * have no palette attribute on the body and retain their original CSS. */
+
+body[data-fjg-vcc-dark-palette="slate-blue"],
+.fjg-vcc[data-theme="dark"][data-dark-palette="slate-blue"] {
+  --vcc-palette-chrome: #35475C;
+  --vcc-palette-chrome-rgb: 53 71 92;
+  --vcc-palette-reading: #40556C;
+  --vcc-palette-raised: #536B83;
+  --vcc-palette-hover: #5A6F84;
+  --vcc-palette-border: #8EAFCB;
+  --vcc-palette-accent: #B9D3E9;
+  --vcc-palette-accent-rgb: 185 211 233;
+  --vcc-palette-link: #F0F7FF;
+  --vcc-palette-link-rgb: 240 247 255;
+  --vcc-palette-muted: #EEF4FA;
+}
+
+body[data-fjg-vcc-dark-palette="eucalyptus"],
+.fjg-vcc[data-theme="dark"][data-dark-palette="eucalyptus"] {
+  --vcc-palette-chrome: #35483F;
+  --vcc-palette-chrome-rgb: 53 72 63;
+  --vcc-palette-reading: #405B4E;
+  --vcc-palette-raised: #526E5E;
+  --vcc-palette-hover: #577364;
+  --vcc-palette-border: #B1D3B9;
+  --vcc-palette-accent: #BFE0CA;
+  --vcc-palette-accent-rgb: 191 224 202;
+  --vcc-palette-link: #E8F8EE;
+  --vcc-palette-link-rgb: 232 248 238;
+  --vcc-palette-muted: #EDF8F0;
+}
+
+body[data-fjg-vcc-dark-palette="dusty-plum"],
+.fjg-vcc[data-theme="dark"][data-dark-palette="dusty-plum"] {
+  --vcc-palette-chrome: #454052;
+  --vcc-palette-chrome-rgb: 69 64 82;
+  --vcc-palette-reading: #514A62;
+  --vcc-palette-raised: #615775;
+  --vcc-palette-hover: #6C617E;
+  --vcc-palette-border: #D2BEE7;
+  --vcc-palette-accent: #DDCCF4;
+  --vcc-palette-accent-rgb: 221 204 244;
+  --vcc-palette-link: #F4EAFF;
+  --vcc-palette-link-rgb: 244 234 255;
+  --vcc-palette-muted: #EEE6F7;
+}
+
+body[data-fjg-vcc-dark-palette="mineral-gray"],
+.fjg-vcc[data-theme="dark"][data-dark-palette="mineral-gray"] {
+  --vcc-palette-chrome: #3D434A;
+  --vcc-palette-chrome-rgb: 61 67 74;
+  --vcc-palette-reading: #4B535C;
+  --vcc-palette-raised: #5A646F;
+  --vcc-palette-hover: #646F7A;
+  --vcc-palette-border: #E3C88C;
+  --vcc-palette-accent: #EAD8A9;
+  --vcc-palette-accent-rgb: 234 216 169;
+  --vcc-palette-link: #FFF4E2;
+  --vcc-palette-link-rgb: 255 244 226;
+  --vcc-palette-muted: #F0F4F8;
+}
+
+/* Dashboard components use both the VCC-specific and locally scoped native
+ * variables, including Markdown, gridlines, forms, and embedded editors. */
+.fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) {
+  --vcc-canvas: var(--vcc-palette-chrome);
+  --vcc-canvas-rgb: var(--vcc-palette-chrome-rgb);
+  --vcc-canvas-gradient: var(--vcc-palette-chrome);
+  --vcc-surface: var(--vcc-palette-reading);
+  --vcc-surface-raised: var(--vcc-palette-raised);
+  --vcc-surface-hover: var(--vcc-palette-hover);
+  --vcc-text: #fff;
+  --vcc-text-muted: var(--vcc-palette-muted);
+  --vcc-border: color-mix(in srgb, var(--vcc-palette-border) 55%, var(--vcc-palette-reading));
+  --vcc-border-strong: var(--vcc-palette-accent);
+  --vcc-orange: var(--vcc-palette-accent);
+  --vcc-orange-rgb: var(--vcc-palette-accent-rgb);
+  --vcc-gold: #ead594;
+  --vcc-gold-rgb: 234 213 148;
+  --vcc-gold-ink: #fff0bc;
+  --vcc-blue: var(--vcc-palette-link);
+  --vcc-blue-rgb: var(--vcc-palette-link-rgb);
+  --vcc-accent-ink: #162029;
+  --vcc-positive: #def7c8;
+  --vcc-warning: #fff0bc;
+  --vcc-critical: #ffd5d3;
+  --vcc-shadow: 0 9px 24px rgb(14 20 28 / 0.17);
+  --background-primary: var(--vcc-palette-reading);
+  --background-primary-alt: var(--vcc-palette-chrome);
+  --background-secondary: var(--vcc-palette-reading);
+  --background-secondary-alt: var(--vcc-palette-raised);
+  --background-modifier-border: var(--vcc-border);
+  --background-modifier-border-hover: var(--vcc-border-strong);
+  --background-modifier-hover: color-mix(in srgb, var(--vcc-palette-link) 8%, transparent);
+  --background-modifier-form-field: var(--vcc-palette-chrome);
+  --text-normal: #fff;
+  --text-muted: var(--vcc-palette-muted);
+  --text-faint: var(--vcc-palette-muted);
+  --text-accent: var(--vcc-palette-link);
+  --text-accent-hover: #fff;
+  --text-on-accent: #162029;
+  --text-error: #ffd5d3;
+  --text-warning: #fff0bc;
+  --interactive-normal: var(--vcc-palette-raised);
+  --interactive-hover: var(--vcc-palette-hover);
+  --interactive-accent: var(--vcc-palette-accent);
+  --interactive-accent-hover: var(--vcc-palette-link);
+  --table-border-color: var(--vcc-border);
+  --table-header-color: #fff;
+  --table-header-background: var(--vcc-palette-raised);
+  --code-background: var(--vcc-palette-chrome);
+  --code-normal: #fff;
+  --link-color: var(--vcc-palette-link);
+  --link-external-color: var(--vcc-palette-link);
+  --link-color-hover: #fff;
+  --link-external-color-hover: #fff;
+  --h1-color: #fff;
+  --h2-color: #fff;
+  --h3-color: #fff;
+  --h4-color: #fff;
+  --h5-color: #fff;
+  --h6-color: #fff;
+}
+body[data-fjg-vcc-dark-palette] .fjg-vcc-host {
+  background: var(--vcc-palette-chrome);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) .fjg-vcc-preview-body {
+  background: var(--vcc-palette-reading);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) .fjg-vcc-preview-markdown {
+  color: #fff;
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) .fjg-vcc-preview-markdown :is(a, .internal-link, .external-link) {
+  color: var(--vcc-palette-link);
+  text-decoration: underline;
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) .fjg-vcc-preview-markdown :is(td, th) {
+  border-color: var(--vcc-border);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) .fjg-vcc-preview-markdown th {
+  background: var(--vcc-palette-raised);
+  color: #fff;
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) .fjg-vcc-preview-markdown .callout {
+  --fjg-callout-surface: var(--vcc-palette-reading);
+  --fjg-callout-text: #fff;
+  --fjg-callout-border: var(--vcc-border);
+  --fjg-callout-accent: color-mix(in srgb, rgb(var(--callout-color, 131, 162, 255)) 20%, #fff);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) .fjg-vcc-preview-markdown .callout > .callout-title {
+  background: var(--vcc-palette-raised) !important;
+}
+
+/* Native shell remains opt-in, via the existing setting. */
+body.fjg-vcc-shell-enabled.fjg-vcc-theme-dark[data-fjg-vcc-dark-palette] {
+  --vcc-shell-canvas: var(--vcc-palette-chrome);
+  --vcc-shell-surface: var(--vcc-palette-reading);
+  --vcc-shell-raised: var(--vcc-palette-raised);
+  --vcc-shell-hover: var(--vcc-palette-hover);
+  --vcc-shell-text: #fff;
+  --vcc-shell-muted: var(--vcc-palette-muted);
+  --vcc-shell-border: color-mix(in srgb, var(--vcc-palette-border) 55%, var(--vcc-palette-reading));
+  --vcc-shell-orange: var(--vcc-palette-accent);
+  --vcc-shell-gold: #ead594;
+  --vcc-shell-gold-ink: #fff0bc;
+  --vcc-shell-blue: var(--vcc-palette-link);
+  --background-primary: var(--vcc-palette-reading);
+  --background-primary-alt: var(--vcc-palette-chrome);
+  --background-secondary: var(--vcc-palette-reading);
+  --background-secondary-alt: var(--vcc-palette-raised);
+  --background-modifier-border: var(--vcc-shell-border);
+  --background-modifier-border-hover: var(--vcc-palette-accent);
+  --background-modifier-hover: color-mix(in srgb, var(--vcc-palette-link) 8%, transparent);
+  --background-modifier-active-hover: var(--vcc-palette-raised);
+  --background-modifier-form-field: var(--vcc-palette-chrome);
+  --background-modifier-form-field-highlighted: var(--vcc-palette-raised);
+  --background-modifier-box-shadow: rgb(14 20 28 / .24);
+  --text-normal: #fff;
+  --text-muted: var(--vcc-palette-muted);
+  --text-faint: var(--vcc-palette-muted);
+  --text-on-accent: #162029;
+  --text-accent: var(--vcc-palette-link);
+  --text-accent-hover: #fff;
+  --interactive-normal: var(--vcc-palette-raised);
+  --interactive-hover: var(--vcc-palette-hover);
+  --interactive-accent: var(--vcc-palette-accent);
+  --interactive-accent-hover: var(--vcc-palette-link);
+  --scrollbar-thumb-bg: var(--vcc-shell-border);
+  --scrollbar-active-thumb-bg: var(--vcc-palette-accent);
+  --link-color: var(--vcc-palette-link);
+  --link-external-color: var(--vcc-palette-link);
+  --link-color-hover: #fff;
+  --link-external-color-hover: #fff;
+}
+body.fjg-vcc-shell-enabled[data-fjg-vcc-dark-palette] .workspace-leaf-content[data-type="markdown"] .callout {
+  --fjg-callout-accent: color-mix(in srgb, rgb(var(--callout-color, 131, 162, 255)) 20%, #fff);
+}
+body.fjg-vcc-shell-enabled[data-fjg-vcc-dark-palette] .workspace-leaf-content[data-type="markdown"] .callout > .callout-title {
+  background: var(--vcc-palette-raised) !important;
+}
+body.fjg-vcc-shell-enabled[data-fjg-vcc-dark-palette] .workspace-leaf-content[data-type="file-explorer"] .nav-files-container :is(.nav-folder-title,.nav-file-title) {
+  color: #fff !important;
+}
+
+/* Coordinates the existing Quick Actions companion even when native shell
+ * coordination is off; no companion code/version change is necessary. */
+body[data-fjg-vcc-dark-palette] :is(.fjg-vcca-panel,.fjg-vcca-quick-sheet) {
+  --background-primary: var(--vcc-palette-chrome);
+  --background-secondary: var(--vcc-palette-reading);
+  --background-secondary-alt: var(--vcc-palette-raised);
+  --background-modifier-border: color-mix(in srgb, var(--vcc-palette-border) 55%, var(--vcc-palette-reading));
+  --text-normal: #fff;
+  --text-muted: var(--vcc-palette-muted);
+  --text-faint: var(--vcc-palette-muted);
+  --text-accent: var(--vcc-palette-link);
+  --interactive-normal: var(--vcc-palette-raised);
+  --interactive-hover: var(--vcc-palette-hover);
+  --interactive-accent: var(--vcc-palette-accent);
+  --vcca-sheet-text: #fff;
+  --vcca-sheet-muted: var(--vcc-palette-muted);
+  background: var(--vcc-palette-chrome);
+  color: #fff;
+  color-scheme: dark;
+  border-color: var(--background-modifier-border);
+}
+body[data-fjg-vcc-dark-palette] .fjg-vcca-panel :is(h3,strong),
+body[data-fjg-vcc-dark-palette] .fjg-vcca-quick-sheet .modal-title { color: #fff; }
+body[data-fjg-vcc-dark-palette] :is(.fjg-vcca-panel,.fjg-vcca-quick-sheet) button {
+  background: var(--vcc-palette-raised);
+  color: #fff;
+  border-color: var(--background-modifier-border);
+}
+body[data-fjg-vcc-dark-palette] :is(.fjg-vcca-panel,.fjg-vcca-quick-sheet) button:hover:not(:disabled) {
+  background: var(--vcc-palette-hover);
+  color: #fff;
+}
+body[data-fjg-vcc-dark-palette] :is(.fjg-vcca-panel,.fjg-vcca-quick-sheet) button:focus-visible {
+  outline: 2px solid var(--vcc-palette-accent);
+  outline-offset: 1px;
+}
+body[data-fjg-vcc-dark-palette] .fjg-vcca-quick-sheet .fjg-vcca-sheet-persistent {
+  background: var(--vcc-palette-chrome);
+}
+body[data-fjg-vcc-dark-palette] :is(.fjg-vcca-panel,.fjg-vcca-quick-sheet) :is(.fjg-vcca-global-shortcuts button,.fjg-vcca-sheet-action) {
+  background: var(--vcc-palette-raised);
+  color: #fff;
+  border-color: var(--background-modifier-border);
+}
+body[data-fjg-vcc-dark-palette] :is(.fjg-vcca-panel,.fjg-vcca-quick-sheet) :is(.fjg-vcca-global-shortcuts button,.fjg-vcca-sheet-action):hover {
+  background: var(--vcc-palette-hover);
+}
+body[data-fjg-vcc-dark-palette] .fjg-vcca-panel button[aria-current="true"] {
+  color: #fff;
+  outline: 2px solid var(--vcc-palette-accent);
+}
+
+.fjg-vcc-dark-palette-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  color: var(--vcc-text);
+}
+.fjg-vcc .fjg-vcc-dark-palette-select {
+  border: 1px solid var(--vcc-border);
+  border-radius: var(--vcc-radius-md);
+  background-color: var(--vcc-surface-raised);
+  color: var(--vcc-text);
+  min-height: 34px;
+  max-width: 100%;
+  padding-inline: 8px 24px;
+  font-size: 13px;
+}
+.fjg-vcc .fjg-vcc-header-palette { flex: 0 0 auto; width: auto; }
+.fjg-vcc[data-theme="light"] .fjg-vcc-header-palette { display: none; }
+@container fjg-vcc (max-width: 1000px) {
+  .fjg-vcc .fjg-vcc-header-palette { display: none; }
+}
+.is-mobile .fjg-vcc-dark-palette-row .fjg-vcc-dark-palette-select {
+  min-height: 44px;
+  min-width: min(12rem, 100%);
+}
+
