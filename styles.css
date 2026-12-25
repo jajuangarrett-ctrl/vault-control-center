@@ -5407,3 +5407,27 @@ body[data-fjg-vcc-dark-palette] .fjg-vcca-panel button[aria-current="true"] {
 .fjg-vcc-hp-section label { display:flex; align-items:center; gap:8px; min-height:44px; margin-right:auto; }
 .fjg-vcc-hp-dialog-actions { justify-content:flex-end; position:sticky; bottom:0; padding:12px 0; background:var(--background-primary); }
 .fjg-vcc-homepage-error { color:var(--text-error); padding:12px; }
+
+
+/* Native homepage surface: stable actions and recovery outside any web frame. */
+.fjg-vcc-homepage-surface{display:flex;flex-direction:column;min-height:540px;height:calc(100vh - 200px);width:100%;overflow:hidden;background:var(--background-primary)}
+.fjg-vcc-homepage-view>.fjg-vcc-homepage-surface{height:100%;min-height:0}
+.fjg-vcc-homepage-document{flex:1;min-height:0;min-width:0;width:100%;overflow:hidden}
+.fjg-vcc-homepage-navigation{flex:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin:0;border-bottom:1px solid var(--background-modifier-border);background:var(--background-primary)}
+.fjg-vcc-homepage-navigation button{min-height:44px;margin:0}
+.fjg-vcc-homepage-navigation .fjg-vcc-folder-breadcrumbs{flex:1;min-width:150px;display:flex;gap:6px;align-items:center;overflow-x:auto;white-space:nowrap}
+.fjg-vcc-homepage-navigation .fjg-vcc-folder-crumb{flex-shrink:0}
+.fjg-vcc-homepage-navigation .fjg-vcc-folder-crumb[aria-current]{opacity:1;color:var(--text-normal);font-weight:600}
+.fjg-vcc-homepage-status{flex:none;margin:0;padding:10px 16px;background:var(--background-secondary);color:var(--text-normal)}
+.fjg-vcc-homepage-status[hidden]{display:none}
+.fjg-vcc-homepage-recovery{padding:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.fjg-vcc-homepage-recovery p{width:100%}
+.fjg-vcc-homepage-recovery button{min-height:44px}
+.is-mobile .fjg-vcc-homepage-navigation .fjg-vcc-folder-breadcrumbs{order:2;flex-basis:100%}
+
+.fjg-vcc-homepage-navigation .fjg-vcc-folder-crumb{border:0;border-radius:6px;color:var(--text-muted);background:transparent;box-shadow:none}
+.fjg-vcc-homepage-navigation .fjg-vcc-folder-breadcrumbs{flex-wrap:nowrap}
+
+.fjg-vcc-homepage-view{display:flex;flex-direction:column}
+.fjg-vcc-homepage-view>.fjg-vcc-homepage-surface{flex:1;height:auto;min-height:0}
+.fjg-vcc-homepage-recovery{flex:none}

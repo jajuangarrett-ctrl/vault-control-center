@@ -7,8 +7,8 @@ import { fixture } from '../tests/saved-homepage-fixture';
 import type VaultControlCenterPlugin from './plugin';
 function setup(){
   const manifest=fixture(),file=Object.assign(new TFile(),{path:manifest.entries[0].path});
-  const openFile=vi.fn(async()=>{}),getLeaf=vi.fn(()=>({openFile}));
-  const plugin={app:{vault:{getName:()=>manifest.vault,getAbstractFileByPath:(p:string)=>p===file.path?file:null},workspace:{getLeaf}}} as unknown as VaultControlCenterPlugin;
+  const openFile=vi.fn(async()=>{}),leaf={openFile,getViewState:()=>({})},getLeaf=vi.fn(()=>leaf);
+  const plugin={app:{vault:{getName:()=>manifest.vault,getAbstractFileByPath:(p:string)=>p===file.path?file:null},workspace:{getLeaf,iterateAllLeaves:(fn:any)=>fn(leaf),revealLeaf:async()=>{}}}} as unknown as VaultControlCenterPlugin;
   const controller=new HomepageController(plugin),loaded={manifest,file,raw:'fixture'};
   return {controller,loaded,openFile,getLeaf,file};
 }

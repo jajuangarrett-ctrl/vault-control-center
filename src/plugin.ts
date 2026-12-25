@@ -230,6 +230,7 @@ export default class VaultControlCenterPlugin extends Plugin {
   }
 
   onunload(): void {
+    this.homepages?.dispose();
     this.mailRelay?.stop();
     if (this.refreshTimer !== null) window.clearTimeout(this.refreshTimer);
     this.reusableFileLeafController?.reset();
