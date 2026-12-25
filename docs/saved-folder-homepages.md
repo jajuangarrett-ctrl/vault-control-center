@@ -1,6 +1,6 @@
 # Saved folder homepages
 
-VCC 0.3.80 provides an optional, local HTML homepage for an individual folder. It keeps the live overview available and changes no global folder defaults. No hosting, AI, API calls, source-document edits or automatic homepage generation are involved.
+VCC 0.3.81 provides an optional, local HTML homepage for an individual folder. It keeps the live overview available and changes no global folder defaults. No hosting, AI, API calls, source-document edits or automatic homepage generation are involved.
 
 ## Use
 
@@ -16,7 +16,13 @@ The saved HTML contains its manifest, preferences, generated inventory and prese
 
 Use **Open homepage** in VCC or **Open saved VCC homepage** from the HTML file's context menu. VCC uses a native homepage view with style-isolated, inert controls on desktop and mobile. Folder navigation never navigates an iframe or invokes a custom URL from the embedded surface. It does not change extension associations or the existing HTML viewer. The installed HTML Viewer 0.2.4 rejects Obsidian app URLs; it is not the interactive entry point for these pages. If a separate reader blocks the page's buttons, return to VCC and use its controls. Exported HTML can also be read in a normal browser, with CSS-only sections and local Obsidian links.
 
-Compact layouts expose a collapsible Sections control. Wide layouts start with navigation expanded. The persistent VCC-style toolbar provides Back, Up, Home and a tappable folder path. Back restores the previous section, scroll and expanded folders. Native file links reuse a separate document tab, preserving the homepage. Section and navigation history survive refresh and are included in Obsidian workspace state. Reload page and Live overview remain visible if an action fails; an unavailable saved page offers Reload page and Open VCC. Update VCC through BRAT on other devices. Actual receiving-device sync and physical Duo operation must be checked on that device; simulated widths do not establish either.
+Compact layouts expose a collapsible Sections control. Wide layouts start with navigation expanded. The persistent VCC-style toolbar provides Back, Up, Home and a tappable folder path. Back restores the previous section, scroll and expanded folders. Section and navigation history survive refresh and are included in Obsidian workspace state. Reload page and Live overview remain visible if an action fails; an unavailable saved page offers Reload page and Open VCC. Update VCC through BRAT on other devices. Actual receiving-device sync and physical Duo operation must be checked on that device; simulated widths do not establish either.
+
+## Preview a file
+
+Choose a featured document or any file in a folder, **All files** or **Recently updated**. VCC opens its regular preview in the originating dashboard. The browser shows the file’s containing folder and selection. A homepage displayed directly inside the dashboard stays in place and marks the selected file. Markdown has the usual **Edit** and **Preview** controls. PDF uses the embedded viewer, Word uses Docxer when enabled, and HTML follows VCC’s usual desktop source or mobile viewer behavior. Use **Open in tab** for a separate Obsidian tab.
+
+**Back** retraces links followed inside a note, then returns to the same homepage section with its scroll position and expanded folders. The homepage toolbar’s **Back** continues through folders. These controls work with existing saved pages without regenerating them.
 
 ## Refresh and safety
 
@@ -34,8 +40,10 @@ Compact layouts expose a collapsible Sections control. Wide layouts start with n
 
 `tests/saved-homepage-surface.cjs` runs the actual native surface in Chromium and WebKit at 390, 740 and 1280 px with synthetic inventory. It covers featured folders/files, nested paths, Back/Up/Home, scroll restoration, remount, repeated touch/click events, Refresh/Customize/Live overview callbacks and visible recovery. The same script reproduces the old parent-handler failure in a script-disabled iframe: WebKit calls the handler zero times; Chromium calls it once.
 
-`tests/saved-homepage-obsidian.js` is restricted to the named synthetic Obsidian test vault. It exercises VCC's create/customize/default/refresh/native-file workflow. Do not run it against a personal vault.
+The surface test also exercises the production homepage controller with a simulated preview host. It checks folder tap isolation, repeat requests, file routing and scroll restoration. Native preview rendering is tested in Obsidian.
+
+Run `python3 tests/saved-homepage-obsidian.py` with python-docx and reportlab to supply synthetic Word and PDF samples to `tests/saved-homepage-obsidian.js`. This runner targets only the named test vault with the test build and Docxer enabled. It creates a new synthetic folder, exercises Create, Open, Customize, Refresh, Live overview and both saved homepage modes, checks the real preview and editor, and compares workspace tabs and Back behavior. Repeat with Obsidian mobile emulation enabled.
 
 ## Release isolation
 
-The 0.3.80 BRAT assets are built on `release/homepage-0.3.80` from the homepage-only 0.3.79 tag, whose baseline is released 0.3.78. Previously held Talk to Vault folder-context and new-folder work remains excluded from this release and installation. Source integration on main is separate from the release assets; future releases must respect any remaining hold.
+The 0.3.81 BRAT assets are built on `release/homepage-0.3.81` from the homepage-only 0.3.80 tag, whose baseline is released 0.3.78. Previously held Talk to Vault folder-context and new-folder work remains excluded from this release and installation. Source integration on main is separate from the release assets; future releases must respect any remaining hold.

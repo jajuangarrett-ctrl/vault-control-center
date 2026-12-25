@@ -4,7 +4,16 @@ const {buildSync}=require('esbuild');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{
  const out=process.env.HOMEPAGE_EVIDENCE;fs.mkdirSync(out,{recursive:true});
- buildSync({stdin:{contents:`import {mountHomepageSurface} from './src/saved-homepage-surface';import {fixture} from './tests/saved-homepage-fixture';window.mountHomepageSurface=mountHomepageSurface;window.fixture=fixture;`,resolveDir:process.cwd()},bundle:true,format:'iife',outfile:path.join(out,'surface.js')});
+ // Only the host API is stubbed. The saved page, inventory checks and return callback are production code.
+ const stub=path.resolve(out,'obsidian.js');
+ fs.writeFileSync(stub,`export class TFile{};export class TFolder{};export class Modal{};export class SuggestModal{};export class ItemView{};export class Notice{constructor(message){throw Error(message)}};export const Platform={get isMobile(){return window.mobile}};export function setIcon(){}`);
+ buildSync({stdin:{contents:`
+   import {mountHomepageSurface} from './src/saved-homepage-surface';
+   import {HomepageController,SavedHomepageView} from './src/saved-homepage-ui';
+   import {TFile} from 'obsidian';
+   import {fixture} from './tests/saved-homepage-fixture';
+   Object.assign(window,{mountHomepageSurface,fixture,HomepageController,SavedHomepageView,TFile});
+ `,resolveDir:process.cwd()},alias:{obsidian:stub},bundle:true,format:'iife',outfile:path.join(out,'surface.js')});
  const bundle=fs.readFileSync(path.join(out,'surface.js'),'utf8'),styles=fs.readFileSync('styles.css','utf8');
  const results=[],baseline=[];
  for(const engine of ['chromium','webkit']){
@@ -61,7 +70,52 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     const geometry=await page.evaluate(()=>{const d=document.querySelector('.fjg-vcc-homepage-document').shadowRoot;return {overflow:document.documentElement.scrollWidth>innerWidth||d.querySelector('.homepage-document').scrollWidth>innerWidth,iframe:document.querySelectorAll('iframe').length,links:d.querySelectorAll('a[href]').length,minHeight:Math.min(...Array.from(document.querySelectorAll('.fjg-vcc-homepage-navigation button')).filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect().height))}});
     assert.equal(geometry.overflow,false);assert.equal(geometry.iframe,0);assert.equal(geometry.links,0);assert(geometry.minHeight>=44);
     assert.deepEqual(errors,[]);assert.deepEqual(network,[]);await page.screenshot({path:path.join(out,engine+'-'+width+'.png')});
-    results.push({engine,width,touch:mobile,folders:true,breadcrumbs:true,backScrollRestore:true,remount:true,file:true,actions:true,repeatedTap:true,recovery:true,...geometry});await page.close();
+    await page.evaluate(()=>{
+     window.surface.dispose();
+     const host=document.getElementById('app'),m=window.manifest;
+     const folder=m.folder+'/Program Overview/Nested';
+     for(const name of ['Test.md','Test.docx','Test.pdf','Test.html'])m.entries.push({path:folder+'/'+name,kind:'file',mtime:1000,size:12});
+     const files=m.entries.filter(e=>e.kind==='file').map(e=>Object.assign(new window.TFile(),e));
+     const owner={view:Object.assign(Object.create(window.SavedHomepageView.prototype),{page:m.page,containerEl:host})};
+     const preview=document.body.appendChild(document.createElement('section'));
+     preview.id='preview';preview.hidden=true;const back=preview.appendChild(document.createElement('button'));back.textContent='Back to saved homepage';
+     window.previews=[];
+     const workspace={getLeavesOfType:()=>[owner],revealLeaf:async l=>{if(l!==owner)throw Error('wrong leaf');host.style.display='';preview.hidden=true},setActiveLeaf:l=>{window.homeActive=l===owner}};
+     const plugin={app:{workspace,vault:{getName:()=>m.vault,getAbstractFileByPath:p=>files.find(f=>f.path===p)}},
+      previewHomepageFile:async(file,source)=>{
+       window.previews.push(file.path);window.homeActive=false;
+       host.style.display='none';preview.hidden=false;back.onclick=()=>source.back();return true;
+      }};
+     const controller=new window.HomepageController(plugin);
+     window.surface=controller.surface(host,{manifest:m},owner);
+    });
+    page.setDefaultTimeout(4000);
+    const previewBack=page.locator('#preview button');
+    await tap(page.locator('#home .cards .hp-link').filter({hasText:'Program Overview'}));
+    await tap(visible().locator('.plain-links .hp-link').filter({hasText:'Nested'}));
+    assert.deepEqual(await page.evaluate(()=>window.previews),[], 'folder tap opened a file underneath');
+    for(const name of ['Test.md','Test.docx','Test.pdf','Test.html','Test.md']){
+     await tap(visible().locator('[data-homepage-action=file]').filter({hasText:name}));
+     await previewBack.waitFor({state:'visible'});
+     assert.equal(await page.evaluate(()=>window.previews.at(-1)),'Programs/Example/Program Overview/Nested/'+name);
+     await tap(previewBack);
+     assert(await page.evaluate(()=>window.homeActive));
+     assert.equal(await visible().getAttribute('id'),'folder-Program%20Overview%2FNested');
+    }
+    await tap(toolbar.getByRole('button',{name:'Home',exact:true}));
+    await tap(page.locator('.start .hp-link').filter({hasText:'All files'}));
+    const before=await page.evaluate(()=>{
+     const d=document.querySelector('.fjg-vcc-homepage-document').shadowRoot;
+     d.querySelector('details.tree').open=true;d.querySelector('.homepage-document').scrollTop=205;
+     const state=window.surface.state();const b=d.querySelector('#all-files [data-homepage-action=file]');b.click();b.click();return state;
+    });
+    assert(before.current.top>0);
+    await tap(previewBack);
+    assert.deepEqual(await page.evaluate(()=>window.surface.state()),before);
+    assert.equal(await page.evaluate(()=>window.previews.length),6);
+    assert.equal(page.context().pages().length,1);
+    assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
+    results.push({engine,width,touch:mobile,controllerReturn:true,previewRequests:6,folders:true,breadcrumbs:true,backScrollRestore:true,remount:true,file:true,actions:true,repeatedTap:true,recovery:true,...geometry});await page.close();
    }
   }finally{await browser.close()}
  }

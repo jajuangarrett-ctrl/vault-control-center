@@ -1,3 +1,10 @@
+## 0.3.81 — Preview saved homepage files inside VCC
+
+- Open featured documents and file rows in VCC’s existing preview pane, with the selected file, folder context, Markdown editor and optional Open in tab action.
+- Return through linked notes to the same homepage section, scroll position and expanded folders. Keep inline homepages in place.
+- Prevent a touch on a folder from also activating a file beneath it after navigation.
+- Keep the 0.3.80 homepage format and settings. This release excludes held Talk to Vault and New Folder work.
+
 ## 0.3.80 — Stable saved-homepage navigation on mobile
 
 - Replace the iframe click dependency that WebKit blocks with style-isolated native controls and exact typed actions.
