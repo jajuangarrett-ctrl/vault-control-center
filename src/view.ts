@@ -1,3 +1,4 @@
+import type { HomepagePreviewSource } from "./saved-homepage-ui";
 import { mountGlobalSearch } from "./global-search";
 import { bindEditorKeyboardSwipe, hideEmbeddedEditorKeyboard } from "./mobile-editor-keyboard";
 import { buildFolderMarkdownIndex, renderLiveFolderOverview, type FolderFocusSession } from "./live-folder-overview";
@@ -125,6 +126,7 @@ const TASKBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
 let dashboardViewSequence = 0;
 
 interface PreviewOpenOptions {
+  homepage?: HomepagePreviewSource;
   focus?: boolean;
   recordHistory?: boolean;
   htmlOpenRequestId?: number;
@@ -226,6 +228,7 @@ export class VaultControlCenterView extends ItemView {
   private previewMoveFile: TFile | null = null;
   private htmlOpenRequestId = 0;
   private previewHistory: string[] = [];
+  private previewHomepage?: HomepagePreviewSource;
   private previewBackStack: Array<{ file: TFile; scrollTop: number }> = [];
   private previewResizeObserver: ResizeObserver | null = null;
   private templateSaveTimer: number | null = null;
@@ -321,6 +324,7 @@ export class VaultControlCenterView extends ItemView {
     this.mobileDockEl = null;
     this.searchInputEl = null;
     this.previewReturnFocusEl = null;
+    this.previewHomepage = undefined;
     this.activePreviewFile = null;
     this.markdownPaneMode = "preview";
     this.previewBrowserCollapsed = false;
@@ -934,7 +938,7 @@ export class VaultControlCenterView extends ItemView {
   /** Change only the dashboard browser, not the existing preview. Navigator
    * picks expose the selected file's actual folder without overriding the
    * person's choice to hide the file pane or the header. */
-  private showCompanionFolder(folder: TFolder, fromNavigator: boolean): void {
+  private showCompanionFolder(folder: TFolder, fromNavigator: boolean, browseFiles = false): void {
     const previousRoute = this.route;
     this.folderHomeBrowseKey = "";
     this.route = "all-files";
@@ -949,7 +953,7 @@ export class VaultControlCenterView extends ItemView {
       sections.add("");
       this.liveSections.set(path, sections);
       const customHome = this.folderHomeFile(path);
-      if (customHome && (!this.usesLiveOverview(customHome) || customHome === this.activePreviewFile)) this.folderHomeBrowseKey = key;
+      if (browseFiles || (customHome && (!this.usesLiveOverview(customHome) || customHome === this.activePreviewFile))) this.folderHomeBrowseKey = key;
       this.liveReturn = undefined;
     }
     if (previousRoute !== this.route) this.syncHtmlCatalog();
@@ -964,6 +968,19 @@ export class VaultControlCenterView extends ItemView {
     this.renderContent();
     this.contentRegionEl?.scrollTo({ top: 0 });
     void this.app.workspace.requestSaveLayout?.();
+  }
+
+  async previewHomepageFile(file: TFile, source: HomepagePreviewSource): Promise<boolean> {
+    const folder = file.parent;
+    if (!folder || !this.companionEntryIsLive(file) || !this.companionEntryIsLive(folder)) return false;
+    // Use the same preview, editor and link history as a live folder selection.
+    // Inline homepages stay in place. A standalone homepage needs its file's
+    // containing folder in the browser, even if that folder defaults to saved.
+    if (!source.inline) this.showCompanionFolder(folder, true, true);
+    await this.openPreview(file.path, { homepage: source });
+    if (this.activePreviewFile !== file || this.previewHomepage !== source || file.parent !== folder ||
+        !this.companionEntryIsLive(file) || !this.companionEntryIsLive(folder)) return false;
+    return true;
   }
 
   async companionPreviewFromNavigator(file: TFile): Promise<boolean> {
@@ -1168,10 +1185,10 @@ export class VaultControlCenterView extends ItemView {
       renderFiles: (parent, files) => renderFileList(parent, files, context),
       newNote: folder => this.newNoteInFolder(folder),
       newFolder: folder => this.newFolderInFolder(folder),
-      openSavedHomepage: folder => this.plugin.homepages.openDefault(folder),
+      openSavedHomepage: folder => this.plugin.homepages.openDefault(folder, this.leaf),
       folderAction: (parent, folder) => {
         this.renderTalkToFolderButton(parent, folder);
-        void this.plugin.homepages.mount(parent, folder, () => {}, true);
+        void this.plugin.homepages.mount(parent, folder, () => {}, this.leaf, true);
       },
     });
   }
@@ -1184,7 +1201,8 @@ export class VaultControlCenterView extends ItemView {
 
   private renderFolderHome(parent: HTMLElement, path: string, name: string, back: () => void, browse: () => void): void {
     const mount = parent.createDiv({cls:"fjg-vcc-homepage-mount"});
-    void this.plugin.homepages.mount(mount, path, () => this.renderLegacyFolderHome(mount, path, name, back, browse));
+    void this.plugin.homepages.mount(mount, path, () => this.renderLegacyFolderHome(mount, path, name, back, browse), this.leaf)
+      .then(() => { if (mount.isConnected) this.plugin.homepages.selectPreview(this.leaf, this.activePreviewFile?.path ?? ""); });
   }
 
   private renderLegacyFolderHome(parent: HTMLElement, path: string, name: string, back: () => void, browse: () => void): void {
@@ -1791,7 +1809,7 @@ export class VaultControlCenterView extends ItemView {
       return;
     }
 
-    const liveKey = this.currentLiveOverviewKey();
+    const liveKey = options.homepage?.inline ? "inline-homepage" : this.currentLiveOverviewKey();
     if (liveKey && (!this.liveReturn || this.rootEl?.getAttribute("data-preview-mode") !== "overlay")) {
       this.liveReturn = { key: liveKey, host: this.mobileFolderScroller().scrollTop, region: this.contentRegionEl?.scrollTop ?? 0 };
     }
@@ -1819,6 +1837,7 @@ export class VaultControlCenterView extends ItemView {
       });
       if (this.previewBackStack.length > 30) this.previewBackStack.shift();
     } else if (!options.navigation) {
+      this.previewHomepage = options.homepage;
       this.previewBackStack = [];
     }
     this.activePreviewFile = target;
@@ -1831,17 +1850,20 @@ export class VaultControlCenterView extends ItemView {
 
   private renderPreviewBack(header: HTMLElement): void {
     const previous = this.previewBackStack.at(-1);
+    const destination = previous ? "Back to " + previous.file.basename
+      : this.previewHomepage ? "Back to saved homepage" : "Back to the dashboard";
     createButton(header, {
       label: "Back",
       icon: "arrow-left",
       className: "fjg-vcc-preview-back",
-      ariaLabel: previous ? "Back to " + previous.file.basename : "Back to the dashboard",
-      title: previous ? "Back to " + previous.file.basename : "Back to the dashboard",
+      ariaLabel: destination,
+      title: destination,
       onClick: () => void this.goBackInPreview(),
     });
   }
 
   private async goBackInPreview(): Promise<void> {
+    if (!this.activePreviewFile && !this.pendingPreviewPath) return;
     let step: (typeof this.previewBackStack)[number] | undefined;
     while ((step = this.previewBackStack.pop())) {
       if (!this.companionEntryIsLive(step.file)) continue;
@@ -2559,12 +2581,14 @@ export class VaultControlCenterView extends ItemView {
 
   private async closePreview(options: PreviewCloseOptions = {}): Promise<void> {
     this.previewBackStack = [];
+    const homepage = this.previewHomepage;
+    this.previewHomepage = undefined;
     const liveReturn = this.liveReturn;
     this.liveReturn = undefined;
     this.htmlOpenRequestId += 1;
     const activePath = this.activePreviewFile?.path || this.pendingPreviewPath;
     const returnFocus = this.previewReturnFocusEl;
-    this.previewRequestId += 1;
+    const requestId = ++this.previewRequestId;
     this.disposePreviewComponent();
     this.activePreviewFile = null;
     this.pendingPreviewPath = "";
@@ -2572,6 +2596,7 @@ export class VaultControlCenterView extends ItemView {
     this.previewBrowserCollapsed = false;
     this.markdownPaneMode = "preview";
     await this.nativeMarkdownEditor.dispose();
+    if (requestId !== this.previewRequestId) return;
     if (this.previewPaneEl) {
       this.previewPaneEl.empty();
       this.previewPaneEl.hidden = true;
@@ -2585,6 +2610,14 @@ export class VaultControlCenterView extends ItemView {
     this.syncPreviewSelection();
 
     if (options.restoreFocus === false) return;
+    if (homepage) {
+      await homepage.back();
+      if (homepage.inline && liveReturn && requestId === this.previewRequestId) {
+        this.contentEl.scrollTop = liveReturn.host;
+        if (this.contentRegionEl) this.contentRegionEl.scrollTop = liveReturn.region;
+      }
+      return;
+    }
     if (liveReturn && liveReturn.key === this.currentLiveOverviewKey()) {
       this.contentEl.scrollTop = liveReturn.host;
       if (this.contentRegionEl) this.contentRegionEl.scrollTop = liveReturn.region;
@@ -2646,6 +2679,7 @@ export class VaultControlCenterView extends ItemView {
   private syncPreviewSelection(): void {
     this.plugin.notifyCompanion?.(this.leaf);
     const activePath = this.activePreviewFile?.path || this.pendingPreviewPath;
+    this.plugin.homepages?.selectPreview(this.leaf, activePath);
     for (const row of Array.from(
       this.contentRegionEl?.querySelectorAll<HTMLElement>("[data-file-path]") ?? []
     )) {

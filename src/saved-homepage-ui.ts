@@ -1,6 +1,5 @@
 import { mountHomepageSurface, type HomepageSurface } from './saved-homepage-surface';
-import { type HomepageNavigationState } from './saved-homepage-navigation';
-import { ReusableFileLeafController } from './reusable-file-leaf';
+import { homepageAction, type HomepageNavigationState } from './saved-homepage-navigation';
 import { ItemView, Modal, Notice, Platform, SuggestModal, TFile, type App, type WorkspaceLeaf } from 'obsidian';
 import type VaultControlCenterPlugin from './plugin';
 import { createButton } from './dom';
@@ -92,16 +91,22 @@ export class CustomizeHomepage extends Modal {
   }
 }
 
+export interface HomepagePreviewSource {
+  origin?:WorkspaceLeaf;
+  inline:boolean;
+  back:()=>Promise<void>;
+}
+
 export class HomepageController {
   readonly store:HomepageStore;
   readonly forceLive=new Set<string>();
   private activeFolder='';
   private sessions=new Map<string,HomepageNavigationState>();
   private surfaces=new Set<HomepageSurface>();
-  private fileLeaves:ReusableFileLeafController;
+  private origins=new WeakMap<WorkspaceLeaf,WorkspaceLeaf>();
   private opening:Promise<void>|null=null;
   private openingPage='';
-  constructor(readonly plugin:VaultControlCenterPlugin) { this.store=new HomepageStore(plugin.app);this.fileLeaves=new ReusableFileLeafController(plugin.app.workspace); }
+  constructor(readonly plugin:VaultControlCenterPlugin) { this.store=new HomepageStore(plugin.app); }
   async customize(folder:string,done:()=>void=()=>{}):Promise<void> {
     try { new CustomizeHomepage(this,folder,await this.store.find(folder),done).open(); } catch(e) {new Notice(message(e));}
   }
@@ -116,7 +121,7 @@ export class HomepageController {
     for(const leaf of this.plugin.app.workspace.getLeavesOfType(SAVED_HOMEPAGE_VIEW)) if(leaf.view instanceof SavedHomepageView && leaf.view.page===loaded.manifest.page) await leaf.view.draw();
     await this.plugin.refreshDashboardViews(false);
   }
-  async open(page:string):Promise<void> {
+  async open(page:string,origin?:WorkspaceLeaf):Promise<void> {
     if(this.opening&&this.openingPage===page)return this.opening;
     const previous=this.opening;
     const operation=(async()=>{
@@ -125,6 +130,7 @@ export class HomepageController {
         await this.store.read(page);
         const workspace=this.plugin.app.workspace;
         const leaf=workspace.getLeavesOfType(SAVED_HOMEPAGE_VIEW)[0]??workspace.getLeaf('tab');
+        if(origin)this.origins.set(leaf,origin);else this.origins.delete(leaf);
         await leaf.setViewState({type:SAVED_HOMEPAGE_VIEW,state:{page},active:true});
         await workspace.revealLeaf(leaf);
       } catch(e) {new Notice(message(e));}
@@ -132,9 +138,9 @@ export class HomepageController {
     this.opening=operation;this.openingPage=page;
     try{await operation;}finally{if(this.opening===operation){this.opening=null;this.openingPage='';}}
   }
-  async openDefault(folder:string):Promise<boolean> {
+  async openDefault(folder:string,origin?:WorkspaceLeaf):Promise<boolean> {
     if(!eligibleHomePath(folder))return false;
-    try {const loaded=await this.store.find(folder);if(loaded?.manifest.defaultView!=='saved')return false;await this.open(loaded.manifest.page);return true;}
+    try {const loaded=await this.store.find(folder);if(loaded?.manifest.defaultView!=='saved')return false;await this.open(loaded.manifest.page,origin);return true;}
     catch(e){new Notice(message(e));return false;}
   }
   async overview(folder:string):Promise<void> {
@@ -162,35 +168,62 @@ export class HomepageController {
     } catch(e) {new Notice(message(e));}
   }
   /** Only exact generated links are accepted. No executable messages or page JS. */
-  async handleLink(href:string,loaded:LoadedHomepage):Promise<void> {
+  async handleLink(href:string,loaded:LoadedHomepage,source:HomepagePreviewSource):Promise<void> {
     const m={...loaded.manifest,vault:this.plugin.app.vault.getName()};
-    if(href===homepageUri(m,'refresh')) {await this.refresh(loaded);return;}
-    if(href===homepageUri(m,'customize')) {await this.customize(m.folder);return;}
-    if(href===homepageUri(m,'overview')) {await this.overview(m.folder);return;}
-    let uri:URL; try{uri=new URL(href);}catch{return;}
-    if(uri.protocol!=='obsidian:' || uri.hostname!=='open' || uri.username || uri.password || uri.hash || uri.pathname || [...uri.searchParams.keys()].some(k=>!['vault','file'].includes(k)) || uri.searchParams.getAll('file').length!==1 || uri.searchParams.getAll('vault').length!==1 || uri.searchParams.get('vault')!==m.vault) return;
-    const path=uri.searchParams.get('file')??'';
-    if(!eligibleHomePath(path) || !m.entries.some(e=>e.kind==='file'&&e.path===path))return;
-    const file=this.plugin.app.vault.getAbstractFileByPath(path);
-    if(!(file instanceof TFile) || file.path!==path) {new Notice('This file moved or was removed. Refresh the homepage.');return;}
-    await this.fileLeaves.openFile(file);
+    const action=homepageAction(m,href);
+    if(action?.kind==='refresh') {await this.refresh(loaded);return;}
+    if(action?.kind==='customize') {await this.customize(m.folder);return;}
+    if(action?.kind==='overview') {await this.overview(m.folder);return;}
+    if(action?.kind!=='file'||!eligibleHomePath(action.path))return;
+    const file=this.plugin.app.vault.getAbstractFileByPath(action.path);
+    if(!(file instanceof TFile)||file.path!==action.path) {new Notice('This file moved or was removed. Refresh the homepage.');return;}
+    if(!await this.plugin.previewHomepageFile(file,source))new Notice('Could not preview this file in VCC. Refresh the homepage and try again.');
   }
-  surface(parent:HTMLElement,loaded:LoadedHomepage,state?:unknown,onState?:()=>void):HomepageSurface {
+  selectPreview(owner:WorkspaceLeaf,path:string):void {
+    for(const surface of this.surfaces)if(owner.view.containerEl.contains(surface.element))surface.select(path);
+  }
+  /** Keep the point of return local to this click, even if another view of the
+   * same page changes its own navigation or the dashboard refreshes. */
+  private previewSource(owner:WorkspaceLeaf,page:string,state:HomepageNavigationState):HomepagePreviewSource {
+    const workspace=this.plugin.app.workspace;
+    const inline=!(owner.view instanceof SavedHomepageView);
+    const origin=inline?owner:this.origins.get(owner);
+    return {origin,inline,back:async()=>{
+      let target=owner;
+      if(!inline){
+        if(workspace.getLeavesOfType(SAVED_HOMEPAGE_VIEW).includes(owner)&&
+            owner.view instanceof SavedHomepageView&&owner.view.page===page){
+          await workspace.revealLeaf(owner);
+        }else{
+          await this.open(page,origin);
+          const reopened=workspace.getLeavesOfType(SAVED_HOMEPAGE_VIEW).find(l=>l.view instanceof SavedHomepageView&&l.view.page===page);
+          if(!reopened)return;
+          target=reopened;
+        }
+        workspace.setActiveLeaf(target,{focus:true});
+      }
+      this.sessions.set(page,state);
+      for(const surface of this.surfaces){
+        if(surface.page===page&&target.view.containerEl.contains(surface.element))surface.restore(state);
+      }
+    }};
+  }
+  surface(parent:HTMLElement,loaded:LoadedHomepage,owner:WorkspaceLeaf,state?:unknown,onState?:()=>void):HomepageSurface {
     for(const previous of this.surfaces)if(!previous.element.isConnected){previous.dispose();this.surfaces.delete(previous);}
     const local={...loaded.manifest,vault:this.plugin.app.vault.getName()};
     const surface=mountHomepageSurface(parent,local,{
       mobile:Platform.isMobile,state:state??this.sessions.get(local.page),
       onState:next=>{this.sessions.set(local.page,next);onState?.();},
       onReload:async()=>{const current=await this.store.read(local.page);await this.changed(current);},
-      onAction:async action=>{
-        if(action.kind==='file')await this.handleLink(fileUri(local.vault,action.path),loaded);
-        else await this.handleLink(homepageUri(local,action.kind),loaded);
+      onAction:async (action,position)=>{
+        const href=action.kind==='file'?fileUri(local.vault,action.path):homepageUri(local,action.kind);
+        await this.handleLink(href,loaded,this.previewSource(owner,local.page,position));
       },
     });
     this.surfaces.add(surface);return surface;
   }
-  dispose():void {for(const surface of this.surfaces)surface.dispose();this.surfaces.clear();this.fileLeaves.reset();}
-  async mount(parent:HTMLElement,folder:string,renderLive:()=>void,controlsOnly=false):Promise<void> {
+  dispose():void {for(const surface of this.surfaces)surface.dispose();this.surfaces.clear();}
+  async mount(parent:HTMLElement,folder:string,renderLive:()=>void,owner:WorkspaceLeaf,controlsOnly=false):Promise<void> {
     if(!folder || !eligibleHomePath(folder)) {renderLive();return;}
     if(!controlsOnly&&this.activeFolder!==folder) {this.forceLive.clear();this.activeFolder=folder;}
     try {
@@ -202,12 +235,12 @@ export class HomepageController {
       bar.createEl('strong',{text:'Saved homepage'+(controlsOnly?' · '+homeName(folder):'')});
       if(!loaded) createButton(bar,{label:'Create homepage',icon:'plus',onClick:()=>void this.customize(folder)});
       else {
-        createButton(bar,{label:'Open homepage',icon:'external-link',onClick:()=>void this.open(loaded.manifest.page)});
+        createButton(bar,{label:'Open homepage',icon:'external-link',onClick:()=>void this.open(loaded.manifest.page,owner)});
         createButton(bar,{label:'Refresh homepage',icon:'refresh-cw',onClick:()=>void this.refresh(loaded)});
         createButton(bar,{label:'Customize homepage',icon:'sliders-horizontal',onClick:()=>void this.customize(folder)});
         createButton(bar,{label:'Live overview',icon:'folder-open',onClick:()=>void this.overview(folder)});
         bar.createEl('small',{text:'Folder clicks: '+(loaded.manifest.defaultView==='saved'?'Saved homepage':'Live overview')});
-        if(showSaved) this.surface(parent,loaded);
+        if(showSaved) this.surface(parent,loaded,owner);
       }
     } catch(e) {if(parent.isConnected){renderLive();parent.createEl('p',{cls:'fjg-vcc-homepage-error',text:message(e)});}}
   }
@@ -248,7 +281,7 @@ export class SavedHomepageView extends ItemView {
     const state=this.restoredNavigation??this.currentSurface?.state();
     try {
       const loaded=await this.controller.store.read(this.page);if(generation!==this.generation)return;
-      const surface=this.controller.surface(this.contentEl,loaded,state,()=>this.app.workspace.requestSaveLayout());
+      const surface=this.controller.surface(this.contentEl,loaded,this.leaf,state,()=>this.app.workspace.requestSaveLayout());
       this.currentSurface?.dispose();this.currentSurface=surface;this.restoredNavigation=undefined;
       this.contentEl.replaceChildren(surface.element);
     } catch(e) {

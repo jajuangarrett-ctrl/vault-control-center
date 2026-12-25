@@ -5,11 +5,18 @@ import { HomepageNavigation, homepageAction, homepageBreadcrumbs, parentSection,
 export interface HomepageSurfaceOptions {
   mobile:boolean;
   state?:unknown;
-  onAction:(action:Exclude<HomepageAction,{kind:'section'}>)=>Promise<void>;
+  onAction:(action:Exclude<HomepageAction,{kind:'section'}>,state:HomepageNavigationState)=>Promise<void>;
   onReload:()=>Promise<void>;
   onState:(state:HomepageNavigationState)=>void;
 }
-export interface HomepageSurface { element:HTMLElement; state:()=>HomepageNavigationState; dispose:()=>void; }
+export interface HomepageSurface {
+  element:HTMLElement;
+  page:string;
+  state:()=>HomepageNavigationState;
+  restore:(state:HomepageNavigationState)=>void;
+  select:(path:string)=>void;
+  dispose:()=>void;
+}
 
 /** Only our deterministic, escaped renderer enters this style-isolated DOM.
  * No saved markup, page scripts, href navigation, eval or message bridge runs. */
@@ -36,6 +43,7 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
     .hp-link.button,.hp-link.card{border:1px solid var(--line);background:var(--paper)}
     .hp-link.primary{background:var(--accent);color:white;border-color:var(--accent)}
     .hp-link:hover{background:var(--calm)}.hp-link.primary:hover{background:#244b40}
+    .hp-link[aria-current="true"]{background:var(--calm);box-shadow:inset 3px 0 var(--accent)}
     .nav .hp-link{width:100%}.rows .hp-link{width:100%}.skip:not(:focus){display:none}
     .nav-close,.nav-open{user-select:none;-webkit-user-select:none}
     @container vcc-homepage (max-width:760px){.nav{height:auto}.hero h1{font-size:30px}}
@@ -44,7 +52,7 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   const doc=owner.createElement('div');doc.className='homepage-document';
   for(const child of Array.from(parsed.body.childNodes))doc.append(owner.importNode(child,true));
   shadow.append(doc);
-  const navigation=new HomepageNavigation(manifest,options.state);
+  let navigation=new HomepageNavigation(manifest,options.state);
   let disposed=false,busy=false;
   const actions=new WeakMap<HTMLElement,HomepageAction>();
   const capture=(notify=false)=>{
@@ -53,21 +61,33 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
     const state=navigation.state();if(notify)options.onState(state);return state;
   };
   const remember=()=>capture(true);
-  const run=async(action:()=>Promise<void>)=>{
-    if(busy||disposed)return;busy=true;remember();status.hidden=false;status.textContent='Opening…';
-    try{await action();if(!disposed){status.hidden=true;status.textContent='';}}
+  const run=async(action:(state:HomepageNavigationState)=>Promise<void>)=>{
+    if(busy||disposed)return;busy=true;const state=remember();status.hidden=false;status.textContent='Opening…';
+    try{await action(state);if(!disposed){status.hidden=true;status.textContent='';}}
     catch(e){if(!disposed){status.hidden=false;status.textContent=e instanceof Error?e.message:'Could not open this item. Use Reload or Live overview.';}}
     finally{busy=false;}
   };
+  // A section change can put a different button under the finger before
+  // the browser synthesizes click. Cancel only the handled tap's touchend.
+  function bind(button:HTMLButtonElement,action:()=>void){
+    bindNavigationTap(button,options.mobile,action);
+    if(!options.mobile)return;
+    let handled=false;
+    button.addEventListener('pointerup',e=>{handled=e.pointerType==='touch'&&e.defaultPrevented;});
+    button.addEventListener('touchend',e=>{
+      if(handled&&e.cancelable)e.preventDefault();
+      handled=false;
+    },{passive:false});
+  }
   const activate=(action:HomepageAction)=>{
     if(action.kind==='section'){remember();if(navigation.go(action.section)){if(host.clientWidth<=760)navigation.current.nav=false;show();}}
-    else void run(()=>options.onAction(action));
+    else void run(state=>options.onAction(action,state));
   };
   for(const anchor of Array.from(doc.querySelectorAll<HTMLAnchorElement>('a'))){
     const href=anchor.getAttribute('href')??'',action=homepageAction(manifest,href);
     const button=owner.createElement('button');button.type='button';button.className=anchor.className+' hp-link';button.dataset.ignoreSwipe='true';
     while(anchor.firstChild)button.append(anchor.firstChild);
-    if(action){actions.set(button,action);button.dataset.homepageAction=action.kind;bindNavigationTap(button,options.mobile,()=>activate(action));}
+    if(action){actions.set(button,action);button.dataset.homepageAction=action.kind;bind(button,()=>activate(action));}
     else button.disabled=true;
     button.addEventListener('click',e=>e.stopPropagation());anchor.replaceWith(button);
   }
@@ -77,14 +97,14 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   }
   const button=(label:string,click:()=>void,cls='')=>{
     const b=owner.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.setAttribute('aria-label',label);b.dataset.ignoreSwipe='true';
-    bindNavigationTap(b,options.mobile,click);toolbar.append(b);return b;
+    bind(b,click);toolbar.append(b);return b;
   };
   const back=button('Back',()=>{remember();if(navigation.back())show();});
   const up=button('Up',()=>{const section=parentSection(manifest,navigation.current.section);if(section)activate({kind:'section',section});});
   button('Home',()=>activate({kind:'section',section:'home'}));
   const crumbs=toolbar.appendChild(owner.createElement('nav'));crumbs.className='fjg-vcc-folder-breadcrumbs';crumbs.setAttribute('aria-label','Homepage folder path');
   button('Reload page',()=>void run(options.onReload),'fjg-vcc-homepage-reload');
-  button('Live overview',()=>void run(()=>options.onAction({kind:'overview'})));
+  button('Live overview',()=>void run(state=>options.onAction({kind:'overview'},state)));
   function show(){
     if(disposed)return;
     for(const page of Array.from(doc.querySelectorAll<HTMLElement>('.pages > .page')))page.style.display=page.id===navigation.current.section?'block':'none';
@@ -98,7 +118,7 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
       if(index){const sep=owner.createElement('span');sep.className='fjg-vcc-folder-separator';sep.textContent='/';sep.setAttribute('aria-hidden','true');crumbs.append(sep);}
       const b=owner.createElement('button');b.type='button';b.className='fjg-vcc-folder-crumb';b.textContent=crumb.label;b.dataset.ignoreSwipe='true';
       if(crumb.section===navigation.current.section){b.setAttribute('aria-current','page');b.disabled=true;}
-      else bindNavigationTap(b,options.mobile,()=>activate({kind:'section',section:crumb.section}));
+      else bind(b,()=>activate({kind:'section',section:crumb.section}));
       crumbs.append(b);
     }
     doc.scrollTop=navigation.current.top;
@@ -114,5 +134,14 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   parent.append(element);
   const resize=new view.ResizeObserver(()=>{host.style.setProperty('--hp-height',host.clientHeight+'px');});resize.observe(host);
   host.style.setProperty('--hp-height',host.clientHeight+'px');show();
-  return {element,state:()=>capture(),dispose:()=>{if(disposed)return;disposed=true;resize.disconnect();element.remove();}};
+  const select=(path:string)=>{
+    for(const link of Array.from(doc.querySelectorAll<HTMLElement>('[data-homepage-action="file"]'))){
+      const action=actions.get(link);
+      if(action?.kind==='file'&&action.path===path)link.setAttribute('aria-current','true');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  return {element,page:manifest.page,state:()=>capture(),select,
+    restore:state=>{navigation=new HomepageNavigation(manifest,state);show();},
+    dispose:()=>{if(disposed)return;disposed=true;resize.disconnect();element.remove();}};
 }

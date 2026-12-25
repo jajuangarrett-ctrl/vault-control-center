@@ -1,4 +1,4 @@
-import { HomepageController, SavedHomepageView, SAVED_HOMEPAGE_VIEW } from "./saved-homepage-ui";
+import { type HomepagePreviewSource, HomepageController, SavedHomepageView, SAVED_HOMEPAGE_VIEW } from "./saved-homepage-ui";
 import { COMPANION_CONTEXT_EVENT, COMPANION_PLUGIN_ID, type CompanionQuickActions, type VaultCompanionBridge } from "./companion-contract";
 import { Notice, Platform, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { isExcludedPath, isSensitivePath, normalizeVaultPath } from "./data";
@@ -385,6 +385,15 @@ export default class VaultControlCenterPlugin extends Plugin {
     const leaf = this.app.workspace.getLeaf("tab");
     await leaf.setViewState({ type: DASHBOARD_VIEW_TYPE, active: true });
     await this.app.workspace.revealLeaf(leaf);
+  }
+
+  async previewHomepageFile(file: TFile, source: HomepagePreviewSource): Promise<boolean> {
+    const path = file.path;
+    const leaf = await this.openCompanionDashboard(source.origin);
+    // Revealing a deferred dashboard may yield while a sync moves or replaces a file.
+    if (!leaf || file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file) return false;
+    if (this.app.workspace.activeLeaf !== leaf) this.app.workspace.setActiveLeaf(leaf, { focus: true });
+    return this.companionView(leaf)?.previewHomepageFile(file, source) ?? false;
   }
 
   private async openCompanionDashboard(origin?: WorkspaceLeaf): Promise<WorkspaceLeaf | null> {
