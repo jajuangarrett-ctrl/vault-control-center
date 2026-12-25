@@ -1,0 +1,39 @@
+# Saved folder homepages
+
+VCC 0.3.79 adds an optional, local HTML homepage for an individual folder. It keeps the live overview available and changes no global folder defaults. No hosting, AI, API calls, source-document edits or automatic homepage generation are involved.
+
+## Use
+
+1. Open a folder in VCC, or use **Focus on folder** in the live tree. Choose **Create homepage** under the folder actions. The setup window shows the exact source folder.
+2. Choose a new `.html` filename, title, introduction and Start here text. Existing filenames cannot be replaced.
+3. Add highlighted folders and featured documents from that folder's actual tree. Set labels and descriptions, move cards up or down, unpin them, or reassign an unavailable card without moving its position.
+4. Choose whether a VCC folder click opens the live overview or saved homepage. This preference belongs only to this folder. Explicit Focus remains available.
+5. Use **Open homepage**, **Refresh homepage**, and **Customize homepage** from the folder controls. The command palette also provides **Refresh saved folder homepage**. All files includes root files, nested folders, empty folders and the visible inventory regardless of pinning or hidden homepage sections.
+
+## Viewing and sync
+
+The saved HTML contains its manifest, preferences, generated inventory and presentation in one file. Sync that HTML through the existing vault sync service; there is no separate device-local preferences file or absolute filesystem dependency. Source folder paths remain vault-relative. The VCC view resolves links using the current vault name, including when a receiving device uses a different vault name.
+
+Use **Open homepage** in VCC or **Open saved VCC homepage** from the HTML file's context menu. VCC uses a dedicated sandboxed homepage view on desktop and mobile. It does not change extension associations or the existing HTML viewer. The installed HTML Viewer 0.2.4 rejects Obsidian app URLs; it is not the interactive entry point for these pages. If a separate reader blocks the page's buttons, return to VCC and use its controls. Exported HTML can also be read in a normal browser, with CSS-only sections and local Obsidian links.
+
+Compact layouts expose a collapsible Sections control. Wide layouts start with navigation expanded. In VCC, the selected section, navigation state and scroll position survive refresh for the current session. Update VCC through BRAT on other devices. Actual receiving-device sync and physical Duo operation must be checked on that device; simulated widths do not establish either.
+
+## Refresh and safety
+
+- Refresh is manual. It scans metadata for this folder only: path, kind, modified time and size. It does not read source note bodies or send content anywhere. Unchanged metadata and preferences produce no write. Cached discovery is invalidated by candidate HTML metadata or a rename.
+- Curated wording, pin ordering, section visibility and the folder-specific default remain in the HTML manifest. Recorded local renames within scope can follow pins; missing or cross-device-renamed pins stay in their positions as unavailable until reassigned. Deletions never cascade to source files.
+- Writes use Obsidian `Vault.process` with an exact-content comparison and current folder/inventory checks. Repeated operations on a folder are serialized. Existing ordinary HTML, stale customization snapshots, edited generated markup, moved/renamed pages, missing folders and duplicate/conflict copies stop updates. No force-overwrite, auto-delete or auto-recreation path exists.
+- A homepage moved or renamed outside VCC must be restored to its original location before refreshing, or recreated explicitly with a different filename. Keep any conflicting copies until their settings are reconciled in Obsidian. Offline concurrent edits across devices cannot be globally locked; wait for sync before editing on a second device and retain conflict copies.
+- Use Customize to edit the page. Direct changes to generated HTML are detected and preserved rather than silently overwritten. The format version and deterministic renderer are part of the ownership contract; a future renderer change needs an explicit migration.
+- Hidden/system/credential paths are omitted. Limits are 6,000 inventory entries, 60 pins per kind, and 6 MB generated HTML. Unsupported folders fail without changing files.
+- Saved pages contain no JavaScript. The VCC iframe allows same-origin DOM access for its trusted host but forbids page scripts; the document CSP also denies scripts, network, forms and external resources. The host accepts only exact generated homepage actions and inventory-file app URIs. There is no page-supplied command or JavaScript bridge. External `obsidian://vcc-homepage` links validate the vault, page, ID and action; Refresh requires a local confirmation.
+
+## Validation
+
+`npm test` and `npm run build` cover existing VCC behavior plus manifest, escaping, metadata, collision, stale-write, rename/delete/conflict and link-boundary cases. Run `tests/saved-homepage-browser.cjs` with an available Playwright installation and browser; optional environment variables are `PLAYWRIGHT_MODULE`, `BROWSER_EXECUTABLE`, and `HOMEPAGE_EVIDENCE`. Fixtures are synthetic. The browser check covers 390, 740, 1280 and 1920 px, sections, folder Back, links, overflow, touch targets and zero network requests.
+
+`tests/saved-homepage-obsidian.js` is restricted to the named synthetic Obsidian test vault. It exercises VCC's create/customize/default/refresh/native-file workflow. Do not run it against a personal vault.
+
+## Release isolation
+
+The 0.3.79 BRAT assets are built on the `release/homepage-0.3.79` branch from released 0.3.78. Previously held Talk to Vault folder-context and new-folder work remains excluded from this release and installation. Source integration on main is separate from the release assets; future releases must respect any remaining hold.

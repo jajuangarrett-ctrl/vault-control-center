@@ -5384,3 +5384,26 @@ body[data-fjg-vcc-dark-palette] .fjg-vcca-panel button[aria-current="true"] {
   min-width: min(12rem, 100%);
 }
 
+
+
+/* Optional, script-free saved folder homepages. */
+.fjg-vcc-homepage-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:14px 0; padding:12px; border:1px solid var(--background-modifier-border); border-radius:10px; }
+.fjg-vcc-homepage-controls strong { margin-right:8px; }
+.fjg-vcc-homepage-controls small { color:var(--text-muted); }
+.fjg-vcc-homepage-controls button,.fjg-vcc-homepage-modal button { min-height:44px; }
+.fjg-vcc-homepage-frame { display:block; width:100%; height:calc(100vh - 200px); min-height:540px; border:0; background:#fafbf8; border-radius:10px; }
+.fjg-vcc-homepage-view { padding:0!important; height:100%; overflow:hidden; }
+.fjg-vcc-homepage-view .fjg-vcc-homepage-frame { height:100%; min-height:0; border-radius:0; }
+.fjg-vcc-homepage-modal { width:min(760px,96vw); }
+.fjg-vcc-homepage-modal .modal-content { overflow:auto; }
+.fjg-vcc-hp-field { display:flex; flex-direction:column; gap:6px; margin:14px 0; font-weight:600; }
+.fjg-vcc-hp-field input,.fjg-vcc-hp-field select,.fjg-vcc-hp-field textarea { width:100%; min-height:44px; font-weight:400; }
+.fjg-vcc-hp-field textarea { min-height:90px; resize:vertical; }
+.fjg-vcc-hp-pin { padding:12px; margin:8px 0; border:1px solid var(--background-modifier-border); border-radius:8px; display:grid; gap:8px; }
+.fjg-vcc-hp-pin input { width:100%; min-height:40px; }
+.fjg-vcc-hp-pin small { overflow-wrap:anywhere; color:var(--text-muted); }
+.fjg-vcc-hp-pin-actions,.fjg-vcc-hp-dialog-actions,.fjg-vcc-hp-section { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.fjg-vcc-hp-section { margin:8px 0; }
+.fjg-vcc-hp-section label { display:flex; align-items:center; gap:8px; min-height:44px; margin-right:auto; }
+.fjg-vcc-hp-dialog-actions { justify-content:flex-end; position:sticky; bottom:0; padding:12px 0; background:var(--background-primary); }
+.fjg-vcc-homepage-error { color:var(--text-error); padding:12px; }

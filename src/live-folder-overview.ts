@@ -18,6 +18,7 @@ interface LiveFolderOverviewOptions {
   newNote: (path: string) => void;
   newFolder: (path: string) => void;
   folderAction?: (parent: HTMLElement, path: string) => void;
+  openSavedHomepage?: (path: string) => Promise<boolean>;
   copyFullFolderPath: (path: string) => void;
   focusSession?: FolderFocusSession;
   onFocusChange: (session?: FolderFocusSession) => void;
@@ -77,11 +78,12 @@ export function renderLiveFolderOverview(parent: HTMLElement, options: LiveFolde
       icon: topLevelFiles ? "files" : "folder",
       className: "fjg-vcc-live-folder-toggle",
       title: topLevelFiles ? undefined : "Expand or collapse · Shift-click to focus",
-      onClick: event => {
+      onClick: async event => {
         if (!topLevelFiles && event.shiftKey) {
           focusFolder(path);
           return;
         }
+        if (!topLevelFiles && options.openSavedHomepage && await options.openSavedHomepage(path)) return;
         if (openSections.has(key)) openSections.delete(key);
         else openSections.add(key);
         sync();

@@ -196,3 +196,7 @@ A short introduction to the workspace.
 In Documents (All Files) and Programs, opening that folder displays its home. Only links listed under section headings are shown as cards. **Browse Files** switches to the regular browser, and **Folder Home** switches back. Use **Edit Home** to change the ordering or links without changing the plugin. The file list updates with normal vault refreshes; the optional Recently edited callout only shows an explicitly pinned file. Removing the opt-in property restores the normal browser.
 
 **Refresh Summary** is manual. Select up to four eligible new or changed Markdown files; the picker starts empty and sends only the selected text to OpenAI on confirmation. It uses FJG Objective Manager’s existing OpenAI connection (no second key or settings copy). The summary and reviewed revisions are stored beside the home in `_folder-home-summary.json`; other devices need that file and their own working Objective Manager connection to refresh. Unchanged content makes no request, and failures leave the previous summary intact. Only send notes approved for AI use.
+
+## Optional saved folder homepages
+
+Version 0.3.79 adds opt-in HTML homepages, highlighted folders/documents, per-folder defaults and guarded manual refresh. See [Saved folder homepages](docs/saved-folder-homepages.md) for use, sync, safety and viewer compatibility.

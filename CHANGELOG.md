@@ -1,3 +1,11 @@
+## 0.3.79 — Optional saved folder homepages
+
+- Add per-folder Create, Open, Refresh and Customize controls, including focused live folders.
+- Preserve ordered folder/document pins, curated text, section choices and per-folder click defaults in one portable HTML file.
+- Add a responsive, script-free homepage viewer with validated vault-file links and a narrow refresh protocol.
+- Refuse collisions, stale writes, manual markup edits, moved pages and conflict copies.
+- Build this release from 0.3.78, excluding previously held Talk to Vault changes.
+
 ## 0.3.78
 
 - Adds Slate Blue, Eucalyptus, Dusty Plum, and Mineral Gray to Vault Control Center **Settings → Appearance → Dark theme palette** (also in the wider desktop header and native plugin settings). Original navy remains the default; light mode is unchanged and remembers the selected dark palette.
