@@ -1,3 +1,4 @@
+import { HomepageController, SavedHomepageView, SAVED_HOMEPAGE_VIEW } from "./saved-homepage-ui";
 import { COMPANION_CONTEXT_EVENT, COMPANION_PLUGIN_ID, type CompanionQuickActions, type VaultCompanionBridge } from "./companion-contract";
 import { Notice, Platform, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { isExcludedPath, isSensitivePath, normalizeVaultPath } from "./data";
@@ -87,6 +88,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     this.app.workspace.trigger(COMPANION_CONTEXT_EVENT, leaf);
   }
 
+  homepages!: HomepageController;
   fileReview!: FileReviewStore;
   settings: DashboardSettings = structuredClone(DEFAULT_SETTINGS);
   private refreshTimer: number | null = null;
@@ -145,6 +147,27 @@ export default class VaultControlCenterPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
     this.fileReview = new FileReviewStore(this.app);
+    this.homepages = new HomepageController(this);
+    this.registerView(SAVED_HOMEPAGE_VIEW, leaf => new SavedHomepageView(leaf, this.homepages));
+    this.registerObsidianProtocolHandler("vcc-homepage", params => void this.homepages.protocol(params));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.homepages.store.recordRename(file.path, oldPath)));
+    this.addCommand({id:"refresh-saved-folder-homepage", name:"Refresh saved folder homepage", checkCallback: checking => {
+      const view = this.app.workspace.getActiveViewOfType(SavedHomepageView);
+      const dashboard = this.app.workspace.getActiveViewOfType(VaultControlCenterView);
+      const path = dashboard?.homepageFolderPath();
+      if (!view?.page && !path) return false;
+      if (!checking) void (async () => {
+        try {
+          const loaded = view?.page ? await this.homepages.store.read(view.page) : await this.homepages.store.find(path!);
+          if (loaded) await this.homepages.refresh(loaded);
+          else new Notice("No saved homepage here yet. Choose Create homepage in the folder overview.");
+        } catch (e) { new Notice(e instanceof Error ? e.message : "Could not refresh the homepage."); }
+      })();
+      return true;
+    }});
+    this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => {
+      if (file instanceof TFile && file.extension === "html") menu.addItem(item => item.setTitle("Open saved VCC homepage").setIcon("house").onClick(() => void this.homepages.open(file.path)));
+    }));
     this.applyTheme();
 
     this.registerView(

@@ -1163,11 +1163,26 @@ export class VaultControlCenterView extends ItemView {
       },
       renderFiles: (parent, files) => renderFileList(parent, files, context),
       newNote: folder => this.newNoteInFolder(folder),
-      folderAction: (parent, folder) => this.renderTalkToFolderButton(parent, folder),
+      openSavedHomepage: folder => this.plugin.homepages.openDefault(folder),
+      folderAction: (parent, folder) => {
+        this.renderTalkToFolderButton(parent, folder);
+        void this.plugin.homepages.mount(parent, folder, () => {}, true);
+      },
     });
   }
 
+  homepageFolderPath(): string {
+    const focused = this.contentRegionEl?.querySelector(".fjg-vcc-focused-folder-title")
+      ?.closest<HTMLElement>(".fjg-vcc-live-subfolder")?.dataset.folderPath;
+    return focused || (this.route === "all-files" ? this.allFilesFolderPath : this.currentFolderPath());
+  }
+
   private renderFolderHome(parent: HTMLElement, path: string, name: string, back: () => void, browse: () => void): void {
+    const mount = parent.createDiv({cls:"fjg-vcc-homepage-mount"});
+    void this.plugin.homepages.mount(mount, path, () => this.renderLegacyFolderHome(mount, path, name, back, browse));
+  }
+
+  private renderLegacyFolderHome(parent: HTMLElement, path: string, name: string, back: () => void, browse: () => void): void {
     const note = this.folderHomeFile(path);
     const home = parent.createDiv({cls:"fjg-vcc-folder-home"});
     if (!note || this.usesLiveOverview(note)) {

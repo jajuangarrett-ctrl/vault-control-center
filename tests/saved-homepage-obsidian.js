@@ -1,0 +1,43 @@
+// Execute with the Obsidian CLI in the synthetic test vault only.
+(async()=>{
+if(app.vault.getName()!=='obsidian-books-test')throw Error('Synthetic test vault required');
+const must=(v,m)=>{if(!v)throw Error(m)},wait=(ms=250)=>new Promise(r=>setTimeout(r,ms));
+const folder='02 Programs/Homepage QA '+Date.now();
+for(const p of ['02 Programs',folder,folder+'/Forms',folder+'/Training',folder+'/Empty'])if(!app.vault.getAbstractFileByPath(p))await app.vault.createFolder(p);
+for(const [p,content] of [['Root.md','# Root fixture'],['Forms/Guide.md','# Guide fixture'],['Training/Lesson.md','# Lesson fixture'],['index.html','<!doctype html><title>Existing index fixture</title>'],['Interactive App.html','<!doctype html><title>Existing app fixture</title>']])if(!app.vault.getAbstractFileByPath(folder+'/'+p))await app.vault.create(folder+'/'+p,content);
+const host=app.plugins.getPlugin('vault-control-center');must(host.manifest.version==='0.3.79','wrong build');
+await host.openDashboard();const leaf=app.workspace.getLeavesOfType('fjg-vault-control-center')[0],v=leaf.view;
+await v.refresh();await v.companionReveal(app.vault.getFolderByPath(folder));await wait(700);
+const button=(label,where=document)=>[...where.querySelectorAll('button')].find(e=>e.textContent.trim()===label);
+const controls=()=>v.contentEl.querySelector('.fjg-vcc-homepage-controls');
+must(button('Create homepage',controls()),'missing Create homepage through VCC');button('Create homepage',controls()).click();await wait();
+let modal=document.querySelector('.fjg-vcc-homepage-modal');must(modal,'create modal missing');
+const fill=(label,value)=>{const el=[...modal.querySelectorAll('.fjg-vcc-hp-field')].find(e=>e.querySelector('span')?.textContent===label).querySelector('input,textarea');el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));};
+fill('Title','Homepage QA workspace');fill('Start here','My curated wording stays here.');
+button('Add featured document',modal).click();await wait();
+const suggestion=[...document.querySelectorAll('.suggestion-item')].find(e=>e.textContent.includes('Root.md'));must(suggestion,'document suggestion missing');suggestion.click();await wait();
+button('Create homepage',modal).click();await wait(1200);
+const page=folder+'/'+folder.split('/').pop()+' Home.html';must(app.vault.getFileByPath(page),'homepage not created');
+must(!document.querySelector('.fjg-vcc-homepage-modal'),'create modal did not finish');
+let loaded=await host.homepages.store.read(page);must(loaded.manifest.documents[0].path===folder+'/Root.md','document pin missing');
+must(button('Open homepage',controls()),'Open homepage control missing');button('Open homepage',controls()).click();await wait(800);
+const hp=app.workspace.getLeavesOfType('fjg-vcc-saved-homepage')[0].view;
+let frame=hp.contentEl.querySelector('iframe'),doc=frame.contentDocument;must(doc.querySelector('h1').textContent==='Homepage QA workspace','wrong homepage');
+must(frame.getAttribute('sandbox')==='allow-same-origin','page scripts allowed');
+doc.querySelector('.start a[href="#all-files"]').click();must(doc.getElementById('all-files').style.display==='block','All files failed');
+const rootLink=[...doc.querySelectorAll('#all-files a')].find(e=>e.textContent.includes('Root.md'));must(rootLink,'top-level file missing');rootLink.click();await wait(400);must(app.workspace.getActiveFile()?.path===folder+'/Root.md','native file link failed');
+await app.workspace.revealLeaf(leaf);await v.companionReveal(app.vault.getFolderByPath(folder));await wait();button('Customize homepage',controls()).click();await wait();
+modal=document.querySelector('.fjg-vcc-homepage-modal');must(modal,'customize missing');
+const pins=modal.querySelector('.fjg-vcc-hp-pins');const previous=[...pins.children].map(e=>e.querySelector('small').textContent);button('Move down',pins.children[0]).click();
+const select=modal.querySelector('select');select.value='saved';select.dispatchEvent(new Event('change',{bubbles:true}));
+button('Save changes',modal).click();await wait(1000);loaded=await host.homepages.store.read(page);
+must(loaded.manifest.defaultView==='saved','default not saved');must(loaded.manifest.folders[0].path===previous[1],'order not kept');
+must(v.contentEl.querySelector('.fjg-vcc-homepage-frame'),'saved default did not render');
+if(!app.vault.getAbstractFileByPath(folder+'/Forms/New.md'))await app.vault.create(folder+'/Forms/New.md','# New fixture');
+await wait(900);button('Refresh homepage',controls()).click();await wait(1000);loaded=await host.homepages.store.read(page);
+must(loaded.manifest.entries.some(e=>e.path===folder+'/Forms/New.md'),'new file missing');must(loaded.manifest.callout==='My curated wording stays here.','wording lost');must(loaded.manifest.folders[0].path===previous[1],'pin order lost');
+button('Live overview',controls()).click();await wait(500);must(v.contentEl.querySelector('.fjg-vcc-live-overview'),'live overview inaccessible');
+must(await app.vault.read(app.vault.getFileByPath(folder+'/index.html'))==='<!doctype html><title>Existing index fixture</title>','existing index modified');
+must(await app.vault.read(app.vault.getFileByPath(folder+'/Interactive App.html'))==='<!doctype html><title>Existing app fixture</title>','existing app modified');
+return JSON.stringify({pass:true,page,create:true,nativeLink:true,customizeOrder:true,persistedDefault:true,refresh:true,liveOverview:true,originalsUnchanged:true});
+})()
