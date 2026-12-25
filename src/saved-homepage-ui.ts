@@ -1,9 +1,12 @@
-import { ItemView, Modal, Notice, SuggestModal, TFile, type App, type WorkspaceLeaf } from 'obsidian';
+import { mountHomepageSurface, type HomepageSurface } from './saved-homepage-surface';
+import { type HomepageNavigationState } from './saved-homepage-navigation';
+import { ReusableFileLeafController } from './reusable-file-leaf';
+import { ItemView, Modal, Notice, Platform, SuggestModal, TFile, type App, type WorkspaceLeaf } from 'obsidian';
 import type VaultControlCenterPlugin from './plugin';
 import { createButton } from './dom';
 import { DASHBOARD_VIEW_TYPE } from './types';
 import { HomepageStore, eligibleHomePath, type LoadedHomepage } from './saved-homepage-store';
-import { homeName, homeParent, homepageUri, renderHomepage, type HomeEntry, type HomePin, type HomeSection, type SavedHomepage } from './saved-homepage';
+import { fileUri, safeHomePath, homeName, homeParent, homepageUri, type HomeEntry, type HomePin, type HomeSection, type SavedHomepage } from './saved-homepage';
 
 export const SAVED_HOMEPAGE_VIEW = 'fjg-vcc-saved-homepage';
 const message=(e:unknown)=>e instanceof Error?e.message:'The homepage could not be updated. The previous file was kept.';
@@ -93,8 +96,12 @@ export class HomepageController {
   readonly store:HomepageStore;
   readonly forceLive=new Set<string>();
   private activeFolder='';
-  private sessions=new Map<string,{section:string;top:number;nav:boolean}>();
-  constructor(readonly plugin:VaultControlCenterPlugin) { this.store=new HomepageStore(plugin.app); }
+  private sessions=new Map<string,HomepageNavigationState>();
+  private surfaces=new Set<HomepageSurface>();
+  private fileLeaves:ReusableFileLeafController;
+  private opening:Promise<void>|null=null;
+  private openingPage='';
+  constructor(readonly plugin:VaultControlCenterPlugin) { this.store=new HomepageStore(plugin.app);this.fileLeaves=new ReusableFileLeafController(plugin.app.workspace); }
   async customize(folder:string,done:()=>void=()=>{}):Promise<void> {
     try { new CustomizeHomepage(this,folder,await this.store.find(folder),done).open(); } catch(e) {new Notice(message(e));}
   }
@@ -110,12 +117,20 @@ export class HomepageController {
     await this.plugin.refreshDashboardViews(false);
   }
   async open(page:string):Promise<void> {
-    try {
-      await this.store.read(page);
-      const workspace=this.plugin.app.workspace;
-      const leaf=workspace.getLeavesOfType(SAVED_HOMEPAGE_VIEW)[0]??workspace.getLeaf('tab');
-      await leaf.setViewState({type:SAVED_HOMEPAGE_VIEW,state:{page},active:true}); await workspace.revealLeaf(leaf);
-    } catch(e) {new Notice(message(e));}
+    if(this.opening&&this.openingPage===page)return this.opening;
+    const previous=this.opening;
+    const operation=(async()=>{
+      await previous;
+      try {
+        await this.store.read(page);
+        const workspace=this.plugin.app.workspace;
+        const leaf=workspace.getLeavesOfType(SAVED_HOMEPAGE_VIEW)[0]??workspace.getLeaf('tab');
+        await leaf.setViewState({type:SAVED_HOMEPAGE_VIEW,state:{page},active:true});
+        await workspace.revealLeaf(leaf);
+      } catch(e) {new Notice(message(e));}
+    })();
+    this.opening=operation;this.openingPage=page;
+    try{await operation;}finally{if(this.opening===operation){this.opening=null;this.openingPage='';}}
   }
   async openDefault(folder:string):Promise<boolean> {
     if(!eligibleHomePath(folder))return false;
@@ -158,44 +173,23 @@ export class HomepageController {
     if(!eligibleHomePath(path) || !m.entries.some(e=>e.kind==='file'&&e.path===path))return;
     const file=this.plugin.app.vault.getAbstractFileByPath(path);
     if(!(file instanceof TFile) || file.path!==path) {new Notice('This file moved or was removed. Refresh the homepage.');return;}
-    await this.plugin.app.workspace.getLeaf('tab').openFile(file);
+    await this.fileLeaves.openFile(file);
   }
-  frame(parent:HTMLElement,loaded:LoadedHomepage):HTMLIFrameElement {
-    const iframe=parent.createEl('iframe',{cls:'fjg-vcc-homepage-frame',attr:{title:loaded.manifest.title,sandbox:'allow-same-origin',referrerpolicy:'no-referrer'}});
-    iframe.addEventListener('load',()=>{
-      const doc=iframe.contentDocument; if(!doc)return;
-      const session=this.sessions.get(loaded.manifest.page)??{section:'home',top:0,nav:false};
-      this.sessions.set(loaded.manifest.page,session);
-      const select=(id:string)=>{
-        const target=doc.getElementById(id);
-        if(!target?.classList.contains('page'))return null;
-        session.section=id;
-        doc.querySelectorAll<HTMLElement>('.pages>.page').forEach(p=>p.style.display=p===target?'block':'none');
-        return target;
-      };
-      select(session.section)??select('home');
-      const nav=doc.getElementById('nav-toggle') as HTMLInputElement;
-      nav.checked=session.nav;
-      nav.addEventListener('change',()=>session.nav=nav.checked);
-      iframe.contentWindow?.scrollTo(0,session.top);
-      iframe.contentWindow?.addEventListener('scroll',()=>{session.top=iframe.contentWindow?.scrollY??0;},{passive:true});
-      doc.addEventListener('click',event=>{
-        const a=(event.target as Element)?.closest?.('a'); if(!a)return;
-        const href=a.getAttribute('href')??'';
-        event.preventDefault();
-        if(href.startsWith('#')) {
-          const id=href.slice(1), target=select(id);
-          if(!target)return;
-          // Script-free CSS works in exported files; use explicit panels in srcdoc,
-          // whose fragment navigation would otherwise inherit the host base URL.
-          if(iframe.clientWidth<=760) {nav.checked=false;session.nav=false;}
-          session.top=0;iframe.contentWindow?.scrollTo(0,0); target.setAttribute('tabindex','-1'); target.focus({preventScroll:true});
-        } else void this.handleLink(href,loaded);
-      });
+  surface(parent:HTMLElement,loaded:LoadedHomepage,state?:unknown,onState?:()=>void):HomepageSurface {
+    for(const previous of this.surfaces)if(!previous.element.isConnected){previous.dispose();this.surfaces.delete(previous);}
+    const local={...loaded.manifest,vault:this.plugin.app.vault.getName()};
+    const surface=mountHomepageSurface(parent,local,{
+      mobile:Platform.isMobile,state:state??this.sessions.get(local.page),
+      onState:next=>{this.sessions.set(local.page,next);onState?.();},
+      onReload:async()=>{const current=await this.store.read(local.page);await this.changed(current);},
+      onAction:async action=>{
+        if(action.kind==='file')await this.handleLink(fileUri(local.vault,action.path),loaded);
+        else await this.handleLink(homepageUri(local,action.kind),loaded);
+      },
     });
-    iframe.srcdoc=renderHomepage({...loaded.manifest,vault:this.plugin.app.vault.getName()});
-    return iframe;
+    this.surfaces.add(surface);return surface;
   }
+  dispose():void {for(const surface of this.surfaces)surface.dispose();this.surfaces.clear();this.fileLeaves.reset();}
   async mount(parent:HTMLElement,folder:string,renderLive:()=>void,controlsOnly=false):Promise<void> {
     if(!folder || !eligibleHomePath(folder)) {renderLive();return;}
     if(!controlsOnly&&this.activeFolder!==folder) {this.forceLive.clear();this.activeFolder=folder;}
@@ -213,7 +207,7 @@ export class HomepageController {
         createButton(bar,{label:'Customize homepage',icon:'sliders-horizontal',onClick:()=>void this.customize(folder)});
         createButton(bar,{label:'Live overview',icon:'folder-open',onClick:()=>void this.overview(folder)});
         bar.createEl('small',{text:'Folder clicks: '+(loaded.manifest.defaultView==='saved'?'Saved homepage':'Live overview')});
-        if(showSaved) this.frame(parent,loaded);
+        if(showSaved) this.surface(parent,loaded);
       }
     } catch(e) {if(parent.isConnected){renderLive();parent.createEl('p',{cls:'fjg-vcc-homepage-error',text:message(e)});}}
   }
@@ -222,16 +216,45 @@ export class HomepageController {
 export class SavedHomepageView extends ItemView {
   page='';
   private generation=0;
+  private currentSurface:HomepageSurface|null=null;
+  private restoredNavigation:unknown;
   constructor(leaf:WorkspaceLeaf,private controller:HomepageController) {super(leaf);}
   getViewType():string {return SAVED_HOMEPAGE_VIEW;}
   getDisplayText():string {return this.page?homeName(this.page):'Saved homepage';}
   getIcon():string {return 'house';}
-  getState():Record<string,unknown> {return {page:this.page};}
-  async setState(state:{page?:unknown},result:Parameters<ItemView['setState']>[1]):Promise<void> {this.page=typeof state.page==='string'?state.page:'';await this.draw();await super.setState(state,result);}
-  async onOpen():Promise<void> {this.contentEl.addClass('fjg-vcc-homepage-view');if(this.page)await this.draw();}
+  getState():Record<string,unknown> {return {...super.getState(),page:this.page,navigation:this.currentSurface?.state()??this.restoredNavigation};}
+  async setState(state:unknown,result:Parameters<ItemView['setState']>[1]):Promise<void> {
+    const s=state&&typeof state==='object'?state as {page?:unknown;navigation?:unknown}:{};
+    const next=typeof s.page==='string'&&safeHomePath(s.page)&&s.page.endsWith('.html')?s.page:this.page;
+    if(next!==this.page){this.currentSurface?.dispose();this.currentSurface=null;this.restoredNavigation=undefined;}
+    this.page=next;
+    if(s.navigation!==undefined)this.restoredNavigation=s.navigation;
+    await super.setState(state,result);
+    await this.draw();
+  }
+  async onOpen():Promise<void> {this.contentEl.addClass('fjg-vcc-homepage-view');await this.draw();}
+  async onClose():Promise<void> {this.generation++;this.currentSurface?.dispose();this.currentSurface=null;}
+  private recovery(text:string):void {
+    const holder=this.contentEl.createDiv({cls:'fjg-vcc-homepage-recovery'});
+    this.contentEl.prepend(holder);
+    holder.createEl('p',{text,attr:{role:'status'}});
+    createButton(holder,{label:'Reload page',disabled:!this.page,onClick:()=>void this.draw()});
+    createButton(holder,{label:'Open VCC',onClick:()=>void this.controller.plugin.openDashboard()});
+  }
   async draw():Promise<void> {
     const generation=++this.generation;
-    try {const loaded=await this.controller.store.read(this.page);if(generation!==this.generation)return;this.contentEl.empty();this.controller.frame(this.contentEl,loaded);}
-    catch(e){if(generation===this.generation){this.contentEl.empty();this.contentEl.createEl('p',{text:message(e)});}}
+    if(!this.page){if(!this.currentSurface){this.contentEl.empty();this.recovery('Choose Open homepage from a folder in VCC.');}return;}
+    if(!this.currentSurface){this.contentEl.empty();this.recovery('Loading saved homepage…');}
+    const state=this.restoredNavigation??this.currentSurface?.state();
+    try {
+      const loaded=await this.controller.store.read(this.page);if(generation!==this.generation)return;
+      const surface=this.controller.surface(this.contentEl,loaded,state,()=>this.app.workspace.requestSaveLayout());
+      this.currentSurface?.dispose();this.currentSurface=surface;this.restoredNavigation=undefined;
+      this.contentEl.replaceChildren(surface.element);
+    } catch(e) {
+      if(generation!==this.generation)return;
+      this.contentEl.querySelector('.fjg-vcc-homepage-recovery')?.remove();
+      this.recovery(message(e)+' Use Reload page or Open VCC to continue.');
+    }
   }
 }

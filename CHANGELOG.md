@@ -1,3 +1,11 @@
+## 0.3.80 — Stable saved-homepage navigation on mobile
+
+- Replace the iframe click dependency that WebKit blocks with style-isolated native controls and exact typed actions.
+- Keep Back, Up, Home, folder breadcrumbs, Reload page and Live overview visible; restore folder scroll and expanded trees with Back.
+- Preserve the saved view when opening documents, reopening, restoring workspace state and tapping repeatedly. Empty or unavailable pages show native recovery.
+- Keep the existing saved HTML format, curated pins, source documents and per-folder settings unchanged.
+- Build from homepage-only 0.3.79; held Talk to Vault and New Folder changes remain excluded.
+
 ## 0.3.79 — Optional saved folder homepages
 
 - Add per-folder Create, Open, Refresh and Customize controls, including focused live folders.
