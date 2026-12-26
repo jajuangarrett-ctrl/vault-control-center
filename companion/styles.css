@@ -406,3 +406,30 @@
   flex:1 1 auto; max-height:none; min-height:0;
 }
 .fjg-vcca-follow-panel .fjg-vcca-actions-footer:has(details[open]) details[open] { flex:1 1 0; }
+
+/* Mobile: one compact folder toolbar. The full path, follow/pin and history
+   are reachable under Folder controls instead of consuming three always-on rows. */
+.fjg-vcca-follow-panel .fjg-vcca-browser-controls {
+  display:flex; flex-direction:column; gap:4px; min-width:0;
+}
+.fjg-vcca-follow-panel button.fjg-vcca-mobile-heading-action { display:none; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser:not(.is-collapsed) { min-height:170px; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-heading { gap:3px; min-width:0; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-heading strong {
+  min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1 1 0;
+}
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-heading :is(.fjg-vcca-mobile-heading-action,.fjg-vcca-browser-toggle) {
+  display:flex; flex:0 0 44px; width:44px; height:44px; min-height:44px;
+  min-width:44px; justify-content:center; align-items:center; padding:0; gap:0;
+}
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-heading :is(.fjg-vcca-mobile-heading-action,.fjg-vcca-browser-toggle) span:last-child { display:none; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-heading :is(.fjg-vcca-mobile-heading-action,.fjg-vcca-browser-toggle) svg { width:19px; height:19px; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-heading .fjg-vcca-mobile-heading-action:is(.is-pinned,[aria-expanded="true"]) {
+  color:var(--text-accent);
+  outline:1px solid var(--interactive-accent);
+}
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-controls:not(.is-open) { display:none; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-controls.is-open {
+  border:1px solid var(--background-modifier-border); border-radius:8px; padding:5px;
+}
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-controls .fjg-vcca-desktop-parent { display:none; }

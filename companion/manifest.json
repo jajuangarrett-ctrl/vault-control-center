@@ -1,7 +1,7 @@
 {
   "id": "fjg-vault-center-companion",
   "name": "FJG Vault Center Companion",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "minAppVersion": "1.12.7",
   "description": "Persistent Quick Actions and active-note folder browser for Vault Control Center.",
   "author": "Franklin Garrett",
