@@ -397,3 +397,12 @@
   position:sticky; top:0; z-index:1; background:var(--background-primary);
 }
 .is-mobile .fjg-vcca-follow-panel .fjg-vcca-actions-footer:has(details[open]) { max-height:max(180px,38%); }
+
+/* Each section can be independently folded. Keep Home navigable even with
+   shortcuts collapsed, and leave both action headers available when expanded. */
+.fjg-vcca-follow-panel .fjg-vcca-header-utility { grid-template-columns:minmax(0,1fr); }
+.fjg-vcca-follow-panel .fjg-vcca-browser.is-collapsed > .fjg-vcca-browser-heading { min-height:30px; }
+.fjg-vcca-follow-panel .fjg-vcca-browser.is-collapsed ~ .fjg-vcca-actions-footer:has(details[open]) {
+  flex:1 1 auto; max-height:none; min-height:0;
+}
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer:has(details[open]) details[open] { flex:1 1 0; }
