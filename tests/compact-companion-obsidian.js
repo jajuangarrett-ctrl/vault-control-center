@@ -1,0 +1,64 @@
+(async()=>{
+ if(app.vault.getName()!=="obsidian-books-test")throw Error("Fixture only");
+ const p=app.plugins.getPlugin("vault-control-center"),q=app.plugins.getPlugin("fjg-vault-center-companion"),w=app.workspace;
+ const wait=(ms=80)=>new Promise(r=>setTimeout(r,ms)),check=(ok,msg)=>{if(!ok)throw Error(msg)},until=async(fn,msg)=>{for(let i=0;i<50;i++){if(fn())return;await wait(80)}throw Error(msg)};
+ await p.openDashboard();const leaf=w.getLeavesOfType("fjg-vault-control-center")[0],view=leaf.view,old=view.getState();
+ const root="02 Programs/Compact Sidebar QA "+Date.now(),a=root+"/Active project folder",b=root+"/Pinned folder",file=a+"/A long file name that must remain fully readable in a narrow sidebar.md";
+ const all=["Folder actions","Current note actions"],getPanel=()=>w.getLeavesOfType("fjg-vcc-companion-actions")[0]?.view.contentEl;
+ const btn=(root,label)=>[...root.querySelectorAll("button")].find(e=>e.textContent.trim()===label),click=(root,l)=>{const e=btn(root,l);check(e&&!e.disabled,"Missing "+l);e.click()};
+ const selector="[data-path]",browser=()=>getPanel().querySelector(".fjg-vcca-browser"),rows=()=>browser().querySelector(".fjg-vcca-rows");
+ const summary=n=>[...getPanel().querySelectorAll("summary")].find(e=>e.textContent===n);
+ const target=()=>getPanel().querySelector("[data-global-action=new-note]");
+ let host,styles,prevMobile=document.body.classList.contains("is-mobile"),captured=[],bridge=p.companionBridge,oldShortcut=bridge.shortcut,oldFolder=bridge.folderAction;
+ const dimensions=[];
+ try{
+  for(const f of [root,a,b])await app.vault.createFolder(f);
+  await app.vault.create(file,"# Synthetic QA");for(let i=0;i<52;i++)await app.vault.create(a+"/File "+String(i).padStart(2,"0")+".md","# Example");
+  await app.vault.create(b+"/Other file.md","# Example");
+  await q.openBrowserFile(app.vault.getFileByPath(file));await q.openActions();await until(()=>rows()?.querySelector('[aria-current=true]'),"No active file in sidebar");
+  host=getPanel();styles=host.getAttribute("style");
+  check(host.querySelectorAll("[data-global-action]").length===11,"Lost shortcuts");
+  check(all.every(n=>!summary(n).parentElement.open),"Action groups not collapsed by default");
+  check(target().textContent.includes("active")&&target().title.includes(a),"Global note target unclear");
+  for(const [width,height,mobile] of (prevMobile?[[320,710,true],[320,420,true]]:[[360,850,false],[300,680,false],[320,420,false]])){
+   Object.assign(host.style,{width:width+"px",height:height+"px",minHeight:"0",maxHeight:height+"px",minWidth:"0",maxWidth:width+"px"});
+   await wait(180);
+   const r=rows(),frame=host.querySelector(".fjg-vcca-follow-panel"),header=host.querySelector(".fjg-vcca-home-bar"),footer=host.querySelector(".fjg-vcca-actions-footer");
+   const metrics={width,height,mobile,frameHeight:Math.round(frame.getBoundingClientRect().height),headerHeight:Math.round(header.getBoundingClientRect().height),fileHeight:Math.round(r.getBoundingClientRect().height),fileOverflow:r.scrollHeight>r.clientHeight,footerHeight:Math.round(footer.getBoundingClientRect().height),overflowX:frame.scrollWidth>frame.clientWidth+2};
+   dimensions.push(metrics);
+   check(r.clientHeight>=65,"No independently usable file area "+JSON.stringify(metrics));
+   check(r.scrollHeight>r.clientHeight,"File list does not scroll");
+   check(!metrics.overflowX,"Horizontal overflow");
+   const fullName=r.querySelector('[aria-current=true]');check(fullName?.textContent.includes("fully readable"),"Active filename truncated");
+   const originalHeader=header.scrollTop,originalBody=host.querySelector(".fjg-vcca-panel-body").scrollTop;
+   r.scrollTop=230;await wait();check(r.scrollTop>0&&header.scrollTop===originalHeader&&host.querySelector(".fjg-vcca-panel-body").scrollTop===originalBody,"Independent file scroll failed");
+   check([...host.querySelectorAll(".fjg-vcca-global-shortcuts button")].every(e=>e.textContent.trim()&&e.scrollWidth<=e.clientWidth+2),"Clipped shortcut names");
+  }
+  const grid=getPanel().querySelector(".fjg-vcca-global-shortcuts");
+  check(grid.hidden,"Short sidebar did not prioritize the file list");
+  click(getPanel(),"Show shortcuts");await wait(100);
+  check(!grid.hidden&&[...grid.querySelectorAll("button")].every(e=>e.textContent.trim()&&e.scrollWidth<=e.clientWidth+2),"Show shortcuts lost a label");
+  click(getPanel(),"Collapse shortcuts");await wait(100);check(grid.hidden,"Manual collapse did not work");
+  const old=rows().scrollTop;summary("Folder actions").click();check(summary("Folder actions").parentElement.open,"Folder action group did not open");
+  const here=btn(getPanel(),"New note here");check(here?.title.includes(a),"Folder-specific label unclear");
+  summary("Current note actions").click();check(summary("Current note actions").parentElement.open&&!summary("Folder actions").parentElement.open,"Accordion did not keep less-used group collapsed");
+  summary("Current note actions").click();check(all.every(n=>!summary(n).parentElement.open),"Closing group failed");
+  check(rows().scrollTop===old||rows().scrollTop>0,"Actions discarded file scroll");
+  click(browser(),"Pin folder");click(browser(),"Up");
+  await wait();[...rows().querySelectorAll(selector)].find(e=>e.dataset.path===b).click();await wait();
+  check(target().title.includes(a),"Pinned folder changed active global note target");
+  summary("Folder actions").click();check(btn(getPanel(),"New note here").title.includes(b),"Pinned folder action is not labeled correctly");
+  bridge.shortcut=async(_leaf,action,selection)=>{captured.push({action,path:selection.folder.path,kind:"global"})};bridge.folderAction=async(_leaf,folder,action)=>{captured.push({action,path:folder.path,kind:"folder"})};
+  target().click();await wait(250);btn(getPanel(),"New note here").click();await wait(250);
+  check(captured.some(x=>x.kind==="global"&&x.path===a&&x.action==="new-note"),"Global new note action target wrong");
+  check(captured.some(x=>x.kind==="folder"&&x.path===b&&x.action==="new-note"),"Browsed new note action target wrong");
+  check(view.activePreviewFile?.path===file,"Sidebar tests remounted/changed reader");
+  return JSON.stringify({pass:true,dimensions,targets:captured,accordion:true,shortcutCount:11,activeFile:true});
+ }finally{
+  bridge.shortcut=oldShortcut;bridge.folderAction=oldFolder;
+  if(host){if(styles==null)host.removeAttribute("style");else host.setAttribute("style",styles);}
+  document.body.classList.toggle("is-mobile",prevMobile);
+  await view.closePreview({restoreFocus:false});const folder=app.vault.getFolderByPath(root);if(folder)await app.vault.trash(folder,true);
+  await view.refresh();await view.setState(old,{});
+ }
+})().catch(e=>"FAIL "+e.stack)
