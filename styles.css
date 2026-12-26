@@ -5160,6 +5160,25 @@ body[data-fjg-vcc-dark-palette="mineral-gray"],
   --vcc-palette-muted: #F0F4F8;
 }
 
+/* Vault Duo: colors sampled directly from the supplied native-app screenshot (sRGB). */
+body[data-fjg-vcc-dark-palette="vault-duo"],
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] {
+  --vcc-palette-chrome: #141414;
+  --vcc-palette-chrome-rgb: 20 20 20;
+  --vcc-palette-reading: #141414;
+  --vcc-palette-raised: #1C1C1D;
+  --vcc-palette-hover: #12262A;
+  --vcc-palette-border: #363637;
+  --vcc-palette-accent: #04D1DF;
+  --vcc-palette-accent-rgb: 4 209 223;
+  --vcc-palette-link: #04D1DF;
+  --vcc-palette-link-rgb: 4 209 223;
+  --vcc-palette-muted: #98989A;
+  --vcc-duo-field: #222222;
+  --vcc-duo-table-stripe: #19191A;
+  --vcc-duo-active-tab: #102C2C;
+}
+
 /* Dashboard components use both the VCC-specific and locally scoped native
  * variables, including Markdown, gridlines, forms, and embedded editors. */
 .fjg-vcc[data-theme="dark"][data-dark-palette]:not([data-dark-palette="original"]) {
@@ -5430,3 +5449,50 @@ body[data-fjg-vcc-dark-palette] .fjg-vcca-panel button[aria-current="true"] {
 .fjg-vcc-homepage-view{display:flex;flex-direction:column}
 .fjg-vcc-homepage-view>.fjg-vcc-homepage-surface{flex:1;height:auto;min-height:0}
 .fjg-vcc-homepage-recovery{flex:none}
+
+/* Match Duo's charcoal reading surfaces, cyan folders and teal selection fills.
+   Keep structural layout, semantic warnings, and all other palettes unchanged. */
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] {
+  --vcc-gold: var(--vcc-palette-accent);
+  --vcc-gold-rgb: var(--vcc-palette-accent-rgb);
+  --vcc-gold-ink: var(--vcc-palette-accent);
+  --vcc-accent-ink: #141414;
+  --vcc-border: var(--vcc-palette-border);
+  --background-modifier-form-field: var(--vcc-duo-field);
+  --table-header-background: var(--vcc-duo-table-stripe);
+  --text-on-accent: #141414;
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] :is(.fjg-vcc-global-field, input[type="search"]) {
+  background: var(--vcc-duo-field);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] :is(.fjg-vcc-live-folder-toggle,.fjg-vcc-folder-up,.fjg-vcc-folder-chip,.fjg-vcc-folder-name,.fjg-vcc-folder-crumb) {
+  color: var(--vcc-palette-accent);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] :is(.fjg-vcc-live-folder-toggle,.fjg-vcc-folder-chip) {
+  background: var(--vcc-palette-raised);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] :is(.fjg-vcc-live-folder-toggle[aria-expanded="true"],.fjg-vcc-route-tab[aria-selected="true"],.fjg-vcc-route-tab.is-active,.fjg-vcc-mobile-dock-item[aria-current="page"],.fjg-vcc-mobile-dock-item.is-active) {
+  color: var(--vcc-palette-accent);
+  background: var(--vcc-duo-active-tab);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] .fjg-vcc-row:is(.is-selected,[aria-current="true"]) {
+  background: var(--vcc-palette-hover);
+  color: #fff;
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] .fjg-vcc-preview-markdown :is(th,tbody tr:nth-child(even) td) {
+  background: var(--vcc-duo-table-stripe);
+}
+.fjg-vcc[data-theme="dark"][data-dark-palette="vault-duo"] .fjg-vcc-preview-markdown tbody tr:nth-child(odd) td {
+  background: var(--vcc-palette-reading);
+}
+body.fjg-vcc-shell-enabled.fjg-vcc-theme-dark[data-fjg-vcc-dark-palette="vault-duo"] {
+  --vcc-shell-gold: var(--vcc-palette-accent);
+  --vcc-shell-gold-ink: var(--vcc-palette-accent);
+  --vcc-shell-border: var(--vcc-palette-border);
+  --background-modifier-form-field: var(--vcc-duo-field);
+  --text-on-accent: #141414;
+}
+body[data-fjg-vcc-dark-palette="vault-duo"] .fjg-vcca-panel button[aria-current="true"] {
+  background: var(--vcc-palette-hover);
+  color: var(--vcc-palette-accent);
+}

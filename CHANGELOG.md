@@ -1,3 +1,8 @@
+## 0.3.82 — Vault Duo dark palette
+
+- Adds Vault Duo (Charcoal & Cyan) as an optional dark theme, sampled from the native Duo screenshot. Charcoal background, gray cards, cyan folder/link accents, deep teal selection fills, white text and subtle striped tables.
+- Retains all existing palettes, light mode, shell coordination settings and saved homepage behavior; excludes held Talk to Vault and New Folder work.
+
 ## 0.3.81 — Preview saved homepage files inside VCC
 
 - Open featured documents and file rows in VCC’s existing preview pane, with the selected file, folder context, Markdown editor and optional Open in tab action.

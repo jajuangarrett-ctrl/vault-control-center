@@ -25,6 +25,7 @@ export const DARK_PALETTES = [
   { id: "eucalyptus", label: "Eucalyptus" },
   { id: "dusty-plum", label: "Dusty Plum" },
   { id: "mineral-gray", label: "Mineral Gray" },
+  { id: "vault-duo", label: "Vault Duo (Charcoal & Cyan)" },
 ] as const;
 export type DarkPalette = (typeof DARK_PALETTES)[number]["id"];
 export type ClipboardTemplateId = "meetingFollowUp" | "programUpdate" | "emailHandoff";
