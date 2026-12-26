@@ -8,7 +8,7 @@ import { newMarkdownFilename } from "./new-note-name";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
 import { bindFileFolderGesture, takeFileFolderGesture } from "./file-folder-gesture";
 import type { TAbstractFile } from "obsidian";
-import { COMPANION_AVAILABILITY_EVENT, type CompanionSelection, type CompanionShortcut } from "./companion-contract";
+import { COMPANION_AVAILABILITY_EVENT, type CompanionSelection, type CompanionShortcut, type CompanionFolderAction } from "./companion-contract";
 import { confirmsPreviewTaskBatch, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
 import { createControlButton, createPanel } from "./dom";
 import { mountCaptureToday } from "./capture-today";
@@ -216,7 +216,7 @@ export class VaultControlCenterView extends ItemView {
   private markdownPreview: { file: TFile; path: string; body: HTMLElement; source: string } | null = null;
   private readonly nativeMarkdownEditor: NativeMarkdownEditorSession;
   private markdownPaneMode: MarkdownPaneMode = "preview";
-  private previewBrowserCollapsed = false;
+  private previewBrowserCollapsed = true;
   private previewDashboardHidden = false;
   private folderRailCollapsed = true;
   private folderContentsChoice: { path: string; tab: FolderContentsTab } | null = null;
@@ -324,7 +324,7 @@ export class VaultControlCenterView extends ItemView {
     this.previewHomepage = undefined;
     this.activePreviewFile = null;
     this.markdownPaneMode = "preview";
-    this.previewBrowserCollapsed = false;
+    this.previewBrowserCollapsed = true;
   }
 
   getState(): Record<string, unknown> {
@@ -997,8 +997,38 @@ export class VaultControlCenterView extends ItemView {
     return this.activePreviewFile === file;
   }
 
-  async runCompanionShortcut(action: CompanionShortcut): Promise<void> {
-    const selection = this.companionSelection();
+  /** Sidebar file picks keep the current dashboard/homepage mounted and use normal preview history. */
+  async companionPreviewFromSidebar(file: TFile): Promise<boolean> {
+    if (!this.companionEntryIsLive(file) || !file.parent || !this.companionEntryIsLive(file.parent)) return false;
+    if (!this.contentEl.isShown() || Platform.isMobile) await this.app.workspace.revealLeaf(this.leaf);
+    if (!this.companionEntryIsLive(file)) return false;
+    if (this.activePreviewFile === file) return true;
+    await this.openPreview(file.path, { navigation: this.activePreviewFile ? "follow-link" : undefined, focus: Platform.isMobile });
+    return this.activePreviewFile === file;
+  }
+
+  async companionFolderAction(folder: TFolder, action: CompanionFolderAction): Promise<void> {
+    if (!this.companionEntryIsLive(folder)) { new Notice("That folder is no longer available."); return; }
+    const path = folder.isRoot() ? "" : folder.path;
+    if (action === "overview") {
+      await this.closePreview({restoreFocus: false});
+      await this.companionReveal(folder);
+    } else if (action === "new-note") this.newNoteInFolder(path);
+    else if (action === "talk-folder") this.plugin.openTalkToFolder(this.leaf, path);
+    else if (action === "copy-index") {
+      const list = (p: string) => {
+        const dir = p ? this.app.vault.getFolderByPath(p) : this.app.vault.getRoot();
+        if (!dir || !this.companionEntryIsLive(dir)) return null;
+        const listing = buildVaultFolderListing(this.app.vault, p, f => this.toDashboardFileItem(f));
+        listing.files = listing.files.filter(f => f.name !== "_folder-home-summary.json");
+        return listing;
+      };
+      await copyText(buildFolderMarkdownIndex(folder.name || "Vault root", path, list), "Copied the folder index as Markdown.");
+    }
+  }
+
+  async runCompanionShortcut(action: CompanionShortcut, supplied?: CompanionSelection): Promise<void> {
+    const selection = supplied && this.companionEntryIsLive(supplied.folder) && (!supplied.file || this.companionEntryIsLive(supplied.file) && supplied.file.parent === supplied.folder) ? supplied : this.companionSelection();
     if (action === "talk") {
       this.plugin.openTalkToVault(this.leaf, {folder:selection?.folder.isRoot() ? "" : selection?.folder.path ?? "", note:selection?.file?.path ?? ""});
     } else if (action === "new-note") {
@@ -1794,6 +1824,7 @@ export class VaultControlCenterView extends ItemView {
       this.reviewOrder = this.currentReviewPaths();
       this.reviewAnchor = target.path;
     }
+    if (!this.activePreviewFile) this.previewBrowserCollapsed = this.plugin.hasQuickActions;
     const fileChanged = this.activePreviewFile?.path !== target.path;
     if (options.navigation === "follow-link" && this.activePreviewFile && fileChanged) {
       this.previewBackStack.push({
@@ -1881,6 +1912,7 @@ export class VaultControlCenterView extends ItemView {
       await this.renderMissingPreview(path);
       return;
     }
+    if (!this.activePreviewFile) this.previewBrowserCollapsed = this.plugin.hasQuickActions;
     this.activePreviewFile = target;
     this.pendingPreviewPath = target.path;
     await this.renderPreview(target, false);
@@ -2558,7 +2590,7 @@ export class VaultControlCenterView extends ItemView {
     this.activePreviewFile = null;
     this.pendingPreviewPath = "";
     this.previewReturnFocusEl = null;
-    this.previewBrowserCollapsed = false;
+    this.previewBrowserCollapsed = true;
     this.markdownPaneMode = "preview";
     await this.nativeMarkdownEditor.dispose();
     if (requestId !== this.previewRequestId) return;

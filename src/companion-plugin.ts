@@ -1,7 +1,8 @@
-import { ItemView, Modal, Notice, Platform, Plugin, TFile, TFolder, setIcon, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
+import { FileView, ItemView, Modal, Notice, Platform, Plugin, TFile, TFolder, setIcon, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
 import { DASHBOARD_VIEW_TYPE } from "./types";
-import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type CompanionShortcut, type VaultCompanionBridge } from "./companion-contract";
+import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type CompanionShortcut, type CompanionFolderAction, type VaultCompanionBridge } from "./companion-contract";
 import { exactNoteLink, FolderHistory } from "./companion-navigation";
+import { isExcludedPath, isSensitivePath } from "./data";
 
 const HOME_LABEL = "Vault Control Center Home";
 const OBJECTIVES = "fjg-task-manager:open-dashboard";
@@ -17,6 +18,7 @@ type Source = { leaf: WorkspaceLeaf; bridge: VaultCompanionBridge };
 
 export default class CompanionPlugin extends Plugin {
   private sourceLeaf: WorkspaceLeaf | null = null;
+  private readingLeaf: WorkspaceLeaf | null = null;
   private panels = new Set<ActionPanel>();
   private pending = false;
   private quickModal: CompanionModal | null = null;
@@ -137,16 +139,18 @@ export default class CompanionPlugin extends Plugin {
     this.addCommand({ id: "open-actions", name: "Open quick actions", callback: () => void this.openActions() });
     this.addCommand({ id: "open-quick-actions-menu", name: "Open Vault Quick Actions menu", callback: () => this.openQuickActions() });
     this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
-      if (leaf?.view.getViewType() === DASHBOARD_VIEW_TYPE) this.sourceLeaf = leaf;
+      this.trackReadingLeaf(leaf);
       this.refresh();
     }));
-    this.registerEvent(this.app.workspace.on("layout-change", () => this.refresh()));
+    this.registerEvent(this.app.workspace.on("file-open", () => { this.trackReadingLeaf(this.app.workspace.activeLeaf); this.refresh(); }));
+    this.registerEvent(this.app.workspace.on("layout-change", () => { this.trackReadingLeaf(this.app.workspace.activeLeaf); this.refresh(); }));
     this.registerEvent(this.app.workspace.on(COMPANION_CONTEXT_EVENT as "layout-change", () => this.refresh()));
     this.registerEvent(this.app.vault.on("create", () => this.refresh()));
     this.registerEvent(this.app.vault.on("delete", () => this.refresh()));
     this.registerEvent(this.app.vault.on("rename", () => this.refresh()));
     this.app.workspace.onLayoutReady(() => {
       if (!this.enabled) return;
+      this.trackReadingLeaf(this.app.workspace.activeLeaf);
       this.notifyAvailability();
       if (!this.app.workspace.getLeavesOfType(COMPANION_VIEW).length) {
         void this.openActions(false);
@@ -173,6 +177,60 @@ export default class CompanionPlugin extends Plugin {
     const leaves = this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE);
     const leaf = this.sourceLeaf && leaves.includes(this.sourceLeaf) ? this.sourceLeaf : leaves.length === 1 ? leaves[0] : null;
     return bridge && leaf ? { bridge, leaf } : null;
+  }
+
+  private isReadingLeaf(leaf: WorkspaceLeaf | null): boolean {
+    if (!leaf) return false;
+    let found = false;
+    this.app.workspace.iterateRootLeaves(candidate => { if (candidate === leaf) found = true; });
+    return found;
+  }
+
+  private trackReadingLeaf(leaf: WorkspaceLeaf | null): void {
+    if (!this.isReadingLeaf(leaf)) return;
+    this.readingLeaf = leaf;
+    if (leaf?.view.getViewType() === DASHBOARD_VIEW_TYPE) this.sourceLeaf = leaf;
+  }
+
+  liveEntry(entry: TAbstractFile): boolean {
+    return (entry === this.app.vault.getRoot() || this.app.vault.getAbstractFileByPath(entry.path) === entry) && !isExcludedPath(entry.path) && !isSensitivePath(entry.path);
+  }
+
+  /** Context belongs to the center reading leaf, never a sidebar or stale editor. */
+  get sidebarSelection(): CompanionSelection | null {
+    const leaf = this.readingLeaf;
+    if (!this.isReadingLeaf(leaf) || !leaf) return null;
+    if (leaf.view.getViewType() === DASHBOARD_VIEW_TYPE) return this.bridge?.context(leaf) ?? null;
+    const file = leaf.view instanceof FileView ? leaf.view.file : null;
+    return file && file.parent && this.liveEntry(file) && this.liveEntry(file.parent) ? {file, folder:file.parent} : null;
+  }
+
+  listFolder(folder: TFolder): TAbstractFile[] {
+    if (!this.liveEntry(folder)) return [];
+    return folder.children.filter(item => this.liveEntry(item)).sort((a,b)=>Number(b instanceof TFolder)-Number(a instanceof TFolder)||a.name.localeCompare(b.name,undefined,{numeric:true})||a.path.localeCompare(b.path));
+  }
+
+  async openBrowserFile(file: TFile): Promise<void> {
+    if (!this.liveEntry(file)) return;
+    const source = await this.globalSource();
+    if (!source || !this.liveEntry(file)) return;
+    const result = source.bridge.previewFromCompanion ? await source.bridge.previewFromCompanion(source.leaf,file) : await this.previewResult(source,file.path,true);
+    if (!result) new Notice("That file is not available in Vault Control Center.");
+  }
+
+  async browserFolderAction(folder: TFolder, action: CompanionFolderAction | "reveal"): Promise<void> {
+    if (!this.liveEntry(folder)) return;
+    const source = action === "copy-index" ? this.source ?? await this.globalSource() : await this.globalSource();
+    if (!source || !this.liveEntry(folder)) return;
+    if (action === "reveal") await source.bridge.reveal(source.leaf,folder);
+    else if (source.bridge.folderAction) await source.bridge.folderAction(source.leaf,folder,action);
+    else new Notice("Update Vault Control Center to use this folder action.");
+  }
+
+  async openFolderSidebar(origin?: WorkspaceLeaf): Promise<void> {
+    if (origin) this.trackReadingLeaf(origin);
+    await this.openActions();
+    this.refresh();
   }
 
   get hasBridge(): boolean { return Boolean(this.bridge); }
@@ -208,12 +266,13 @@ export default class CompanionPlugin extends Plugin {
       return;
     }
     if (action === "agenda") { this.launchAgenda(); return; }
+    const context = origin ? this.chooseSource(origin)?.bridge.context(origin) : this.sidebarSelection;
     const source = await this.globalSource(origin);
     if (!source) return;
     if (action === "navigator") this.launchNavigator(source,this.app.vault.getRoot());
     else if (action === "omni") this.launchSearch(source);
     else if (source.bridge.shortcut) {
-      try { await source.bridge.shortcut(source.leaf,action); }
+      try { await source.bridge.shortcut(source.leaf,action,context ?? {file:null,folder:this.app.vault.getRoot()}); }
       catch { new Notice("That Vault Control Center shortcut could not open."); }
     } else new Notice("Update Vault Control Center to 0.3.74 or newer.");
   }
@@ -457,171 +516,114 @@ class CompanionSearchModal extends Modal {
 
 class ActionPanel {
   private readonly history = new FolderHistory<TFolder>();
-  private sourceLeaf: WorkspaceLeaf | null = null;
-  private selection: CompanionSelection | null = null;
+  private contextKey = "";
+  private previousFolder: TFolder | null = null;
+  private previousFile: TFile | null = null;
   private key = "";
+  private pinned = false;
+  private collapsed = false;
+  private filter = "";
   private readonly root: HTMLElement;
+  private browserScroll = 0;
 
   constructor(private readonly plugin: CompanionPlugin, host: HTMLElement, private readonly dismiss?: () => void) {
-    const frame = host.createDiv({ cls: "fjg-vcca-panel" });
+    host.addClass("fjg-vcca-sidebar-host");
+    const frame = host.createDiv({ cls: "fjg-vcca-panel fjg-vcca-follow-panel" });
     const header = frame.createDiv({ cls: "fjg-vcca-home-bar" });
     if (!dismiss) header.createEl("h3", { text: "Quick Actions" });
     renderPersistentShortcuts(header, action=>{this.dismiss?.();void this.plugin.globalShortcut(action);});
+    const shortcuts = header.querySelector<HTMLElement>(".fjg-vcca-global-shortcuts")!;
+    const utility=header.createDiv({cls:"fjg-vcca-header-utility"});
+    this.button(utility,"square-pen","Quick Capture",()=>this.plugin.capture(),!this.plugin.canCapture);
+    const collapse = utility.createEl("button",{cls:"fjg-vcca-shortcut-toggle",text:"Collapse shortcuts",attr:{type:"button","aria-expanded":"true"}});
+    collapse.onclick=()=>{shortcuts.hidden=!shortcuts.hidden;collapse.textContent=shortcuts.hidden?"Show shortcuts":"Collapse shortcuts";collapse.setAttribute("aria-expanded",String(!shortcuts.hidden));};
     this.root = frame.createDiv({ cls: "fjg-vcca-panel-body" });
   }
 
   private textFor(folder: TFolder): string { return folder.isRoot() ? "Vault root" : folder.path; }
-
   private button(host: HTMLElement, icon: string, label: string, action: () => void, disabled = false, description?: string): HTMLButtonElement {
-    const button = host.createEl("button", { attr: { type: "button" } });
-    button.disabled = disabled;
-    if (description) button.title = description;
-    setIcon(button.createSpan({ attr: { "aria-hidden": "true" } }), icon);
-    button.createSpan({ text: label });
-    button.addEventListener("click", action);
-    return button;
+    const button=host.createEl("button",{attr:{type:"button"}});button.disabled=disabled;
+    if(description)button.title=description;
+    setIcon(button.createSpan({attr:{"aria-hidden":"true"}}),icon);button.createSpan({text:label});button.addEventListener("click",action);return button;
   }
-
-  private live(source: Source): boolean {
-    const current = this.plugin.source;
-    return current?.leaf === source.leaf && current.bridge === source.bridge;
+  private valid(item: TAbstractFile): boolean { return this.plugin.liveEntry(item); }
+  private currentItem(selection: CompanionSelection): boolean {
+    const now=this.plugin.sidebarSelection;
+    if(now?.file===selection.file&&now?.folder===selection.folder&&this.valid(selection.file??selection.folder))return true;
+    new Notice("Active note changed. Choose the item again.");this.render(true);return false;
   }
-
-  private selected(source: Source, shown: CompanionSelection): boolean {
-    const current = this.live(source) ? source.bridge.context(source.leaf) : null;
-    if (current && current.file === shown.file && current.folder === shown.folder) return true;
-    new Notice("Vault Control Center changed selection. Choose the item again.");
-    this.render();
-    return false;
+  private async copy(text: string,label: string):Promise<void>{
+    try{await this.root.ownerDocument.defaultView!.navigator.clipboard.writeText(text);new Notice(`Copied ${label}.`);}catch{new Notice("Clipboard unavailable. No text was copied.");}
   }
-
-  private async copy(text: string, label: string): Promise<void> {
-    try {
-      await this.root.ownerDocument.defaultView!.navigator.clipboard.writeText(text);
-      new Notice(`Copied ${label}.`);
-    } catch {
-      new Notice("Clipboard unavailable. No text was copied.");
+  private visit(folder:TFolder,remember=true):void{
+    if(!this.valid(folder)){new Notice("That folder is no longer available.");this.render(true);return;}
+    if(remember)this.history.visit(folder);this.filter="";this.browserScroll=0;this.render(true);
+  }
+  private follow():void{
+    this.pinned=false;this.collapsed=false;this.filter="";this.browserScroll=0;
+    const selection=this.plugin.sidebarSelection;
+    this.history.reset(selection?.folder??this.plugin.app.vault.getRoot());this.render(true);
+  }
+  render(force=false):void{
+    const selection=this.plugin.sidebarSelection;
+    const contextKey=selection?JSON.stringify([selection.file?.path,selection.folder.path]):"no-note";
+    const contextChanged=contextKey!==this.contextKey;
+    const changedFile=selection?.file!==this.previousFile||selection?.folder!==this.previousFolder;
+    if(!this.history.current||!this.valid(this.history.current)){
+      this.pinned=false;this.history.reset(selection?.folder??this.plugin.app.vault.getRoot());this.filter="";this.browserScroll=0;
+    }else if(!this.pinned&&contextChanged&&changedFile&&selection&&selection.folder!==this.history.current){
+      this.history.reset(selection.folder);this.filter="";this.browserScroll=0;
     }
-  }
-
-  private async visit(source: Source, folder: TFolder, remember = true): Promise<void> {
-    if (!this.live(source) || !await source.bridge.reveal(source.leaf, folder)) {
-      new Notice("That Vault Control Center folder is no longer available.");
-      this.render(true);
-      return;
+    this.contextKey=contextKey;this.previousFolder=selection?.folder??null;this.previousFile=selection?.file??null;
+    const folder=this.history.current!;const entries=this.plugin.listFolder(folder);
+    const state=JSON.stringify([contextKey,folder.path,entries.map(e=>e.path),this.pinned,this.collapsed,this.history.canBack,this.history.canForward,this.plugin.hasBridge,this.plugin.canCapture]);
+    if(!force&&state===this.key)return;this.key=state;this.root.empty();
+    const browser=this.root.createEl("section",{cls:"fjg-vcca-browser",attr:{"aria-label":"Current folder browser"}});
+    const heading=browser.createDiv({cls:"fjg-vcca-browser-heading"});
+    heading.createEl("strong",{text:folder.isRoot()?"Vault root":folder.name});
+    const toggle=this.button(heading,this.collapsed?"panel-left-open":"panel-left-close",this.collapsed?"Show files":"Hide files",()=>{this.collapsed=!this.collapsed;this.render(true);});toggle.setAttribute("aria-expanded",String(!this.collapsed));
+    const context=browser.createDiv({cls:"fjg-vcca-current-context",attr:{"aria-live":"polite"}});
+    context.createEl("small",{text:this.textFor(folder)});
+    context.createEl("small",{text:selection?.file?`Active: ${selection.file.name}${selection.folder!==folder?" · "+selection.folder.path:""}`:selection?"Selected VCC folder":"No active note · browsing folder"});
+    const modes=browser.createDiv({cls:"fjg-vcca-mode-row"});
+    const follow=this.button(modes,"locate-fixed","Follow active note",()=>this.follow());follow.setAttribute("aria-pressed",String(!this.pinned));
+    const pin=this.button(modes,this.pinned?"pin-off":"pin",this.pinned?"Unpin folder":"Pin folder",()=>{if(this.pinned)this.follow();else{this.pinned=true;this.render(true);}});pin.setAttribute("aria-pressed",String(this.pinned));
+    if(!this.collapsed){
+      const nav=browser.createDiv({cls:"fjg-vcca-history"});
+      this.button(nav,"corner-left-up","Up",()=>{if(folder.parent&&this.valid(folder.parent))this.visit(folder.parent);},folder.isRoot()||!folder.parent||!this.valid(folder.parent));
+      const go=(dir:"back"|"forward")=>{const next=this.history.step(dir,target=>this.valid(target));if(next)this.visit(next,false);else this.render(true);};
+      this.button(nav,"chevron-left","Back",()=>go("back"),!this.history.canBack);this.button(nav,"chevron-right","Forward",()=>go("forward"),!this.history.canForward);
+      const input=browser.createEl("input",{cls:"fjg-vcca-folder-filter",attr:{type:"search",placeholder:"Filter this folder", "aria-label":"Filter this folder"}});input.value=this.filter;
+      const rows=browser.createDiv({cls:"fjg-vcca-rows",attr:{role:"group","aria-label":"Folder files and subfolders"}});
+      const paint=()=>{rows.empty();const matches=entries.filter(e=>e.name.toLocaleLowerCase().includes(this.filter.toLocaleLowerCase().trim()));
+        for(const entry of matches){if(!(entry instanceof TFolder||entry instanceof TFile))continue;
+          const row=this.button(rows,entry instanceof TFolder?"folder":"file-text",entry.name,()=>{if(!this.valid(entry))return;if(entry instanceof TFolder)this.visit(entry);else void this.plugin.openBrowserFile(entry);},entry instanceof TFile&&!this.plugin.hasBridge,entry.path);
+          row.dataset.path=entry.path;if(entry===selection?.file)row.setAttribute("aria-current","true");if(entry instanceof TFolder)row.addClass("fjg-vcca-folder-row");
+        }
+        if(!matches.length)rows.createEl("small",{text:"No matching files or folders."});
+      };input.oninput=()=>{this.filter=input.value;paint();};paint();rows.scrollTop=this.browserScroll;rows.addEventListener("scroll",()=>{this.browserScroll=rows.scrollTop;});
     }
-    if (remember) this.history.visit(folder);
-    this.render(true);
-  }
-
-  render(force = false): void {
-    const source = this.plugin.source;
-    const selection = source?.bridge.context(source.leaf) ?? null;
-    const nextLeaf = source?.leaf ?? null;
-    if (this.sourceLeaf !== nextLeaf) { this.sourceLeaf = nextLeaf; this.history.reset(); force = true; }
-    // A different embedded preview is a new context, but opening a sibling
-    // inside the same folder leaves Up/Back/Forward intact.
-    if (selection?.file && selection.file !== this.selection?.file &&
-        this.history.current && selection.folder !== this.history.current) this.history.reset();
-    this.selection = selection;
-
-    const folder = source && this.history.current;
-    const entries = folder && source ? source.bridge.list(source.leaf, folder) : null;
-    if (folder && !entries) this.history.reset();
-    const state = JSON.stringify([this.plugin.hasBridge, this.plugin.canCapture, this.plugin.canAgenda, this.plugin.canNavigate, this.plugin.canSearch, !!source,
-      selection?.file?.path, selection?.folder.path, entries ? folder?.path : null,
-      entries?.map(item => item.path), this.history.canBack, this.history.canForward]);
-    if (!force && state === this.key) return;
-    this.key = state;
-    this.root.empty();
-
-    const shortcuts = this.root.createDiv({ cls: "fjg-vcca-grid" });
-    this.button(shortcuts, "folder-search", "Browse This Folder", () => {
-      if (!source || !selection || !this.selected(source, selection)) return;
-      this.dismiss?.(); this.plugin.launchNavigator(source, selection.folder);
-    }, !selection || !this.plugin.canNavigate, "Open the selected folder in Folder Navigator; file picks stay in Vault Control Center.");
-    this.button(shortcuts, "square-pen", "Quick Capture", () => {
-      this.dismiss?.();
-      this.plugin.capture();
-    }, !this.plugin.canCapture, "Opens Objective Manager. You choose the destination; nothing is linked automatically.");
-    const target = this.root.createDiv({ cls: "fjg-vcca-target", attr: { "aria-live": "polite" } });
-    if (!source || !selection) {
-      target.createEl("strong", { text: !this.plugin.hasBridge ? "Vault Control Center 0.3.55+ required" : "No Vault Control Center selection" });
-      target.createEl("small", { text: "Select a file or folder in Vault Control Center. Actions never use the active editor tab." });
-      // Once Browse is open it can continue even without a preview, using the explicitly selected folder.
-      if (!source || !folder || !entries) return;
-    } else {
-      const item = selection.file ?? selection.folder;
-      target.createEl("strong", { text: selection.file?.name ?? (selection.folder.isRoot() ? "Vault root" : selection.folder.name) });
-      target.createEl("small", { text: selection.file ? item.path : this.textFor(selection.folder) });
-      const grid = this.root.createDiv({ cls: "fjg-vcca-grid" });
-      this.button(grid, "folder-open", "Browse folder", () => {
-        if (!this.selected(source, selection)) return;
-        void this.visit(source, selection.folder);
-      });
-      this.button(grid, "locate-fixed", "Reveal in Vault Center", () => {
-        if (!this.selected(source, selection)) return;
-        void source.bridge.reveal(source.leaf, selection.folder).then((ok) => {
-          if (ok) this.dismiss?.();
-          else new Notice("That folder is no longer available.");
-        });
-      });
-      if (selection.file) this.button(grid, "link", "Copy link", () => {
-        if (this.selected(source, selection) && selection.file) void this.copy(exactNoteLink(selection.file.path), "note link");
-      });
-      this.button(grid, "copy", "Copy Path", () => {
-        if (this.selected(source, selection)) void this.plugin.copyPath(item.path || "/", this.root.ownerDocument);
-      });
-      if (this.plugin.canRevealInFinder) this.button(grid, "folder-open", this.plugin.finderLabel, () => {
-        if (this.selected(source, selection)) void this.plugin.revealInFinder(item, this.root.ownerDocument);
-      }, false, "Open the selected folder in the system file manager, or select the actual file there.");
-      const more = this.root.createEl("details", { cls: "fjg-vcca-more" });
-      more.createEl("summary", { text: "More paths" });
-      const actions = more.createDiv({ cls: "fjg-vcca-grid" });
-      this.button(actions, "folder", "Copy parent folder", () => {
-        const parent = selection.file ? selection.folder : source.bridge.parent(source.leaf, item);
-        if (this.selected(source, selection) && parent) void this.copy(parent.isRoot() ? "/" : parent.path, "parent folder path");
-      }, !source.bridge.parent(source.leaf, item));
-      const adapter = this.plugin.app.vault.adapter;
-      if (Platform.isDesktopApp && "getFullPath" in adapter && typeof adapter.getFullPath === "function") {
-        const getFullPath = adapter.getFullPath.bind(adapter);
-        this.button(actions, "hard-drive", "Copy full path", () => {
-          if (this.selected(source, selection)) void this.copy(String(getFullPath(item.path)), "full path");
-        });
+    const details=this.root.createEl("details",{cls:"fjg-vcca-folder-actions"});details.createEl("summary",{text:"Folder actions"});
+    const actions=details.createDiv({cls:"fjg-vcca-grid"});
+    this.button(actions,"folder-search","Browse This Folder",()=>{this.follow();});
+    this.button(actions,"folder-open","Open folder overview",()=>void this.plugin.browserFolderAction(folder,"overview"),!this.plugin.hasBridge);
+    this.button(actions,"file-plus","New note",()=>void this.plugin.browserFolderAction(folder,"new-note"),!this.plugin.hasBridge);
+    this.button(actions,"messages-square","Talk to Folder",()=>void this.plugin.browserFolderAction(folder,"talk-folder"),folder.isRoot()||!this.plugin.hasBridge);
+    this.button(actions,"list-tree","Copy Markdown index",()=>void this.plugin.browserFolderAction(folder,"copy-index"),folder.isRoot()||!this.plugin.hasBridge);
+    if(selection){
+      const item=selection.file??selection.folder;
+      const target=this.root.createEl("details",{cls:"fjg-vcca-target-actions"});
+      target.createEl("summary",{text:selection.file?"Current note actions":"Selected folder actions"});
+      const grid=target.createDiv({cls:"fjg-vcca-grid"});
+      this.button(grid,"folder-open","Browse folder",()=>{if(this.currentItem(selection))this.follow();});
+      this.button(grid,"locate-fixed","Reveal in Vault Center",()=>{if(this.currentItem(selection))void this.plugin.browserFolderAction(selection.folder,"reveal");},!this.plugin.hasBridge);
+      if(selection.file)this.button(grid,"link","Copy link",()=>{if(this.currentItem(selection)&&selection.file)void this.copy(exactNoteLink(selection.file.path),"note link");});
+      this.button(grid,"copy","Copy Path",()=>{if(this.currentItem(selection))void this.plugin.copyPath(item.path||"/",this.root.ownerDocument);});
+      if(this.plugin.canRevealInFinder)this.button(grid,"folder-open",this.plugin.finderLabel,()=>{if(this.currentItem(selection))void this.plugin.revealInFinder(item,this.root.ownerDocument);});
+      this.button(grid,"folder","Copy parent folder",()=>{const parent=selection.file?selection.folder:item.parent;if(this.currentItem(selection)&&parent&&this.valid(parent))void this.copy(parent.isRoot()?"/":parent.path,"parent folder path");},!item.parent);
+      const adapter=this.plugin.app.vault.adapter;if(Platform.isDesktopApp&&"getFullPath" in adapter&&typeof adapter.getFullPath==="function"){
+        const getFullPath=adapter.getFullPath.bind(adapter);this.button(grid,"hard-drive","Copy full path",()=>{if(this.currentItem(selection))void this.copy(String(getFullPath(item.path)),"full path");});
       }
     }
-
-    if (!source || !folder || !entries) return;
-    const browser = this.root.createEl("section", { cls: "fjg-vcca-browser", attr: { "aria-label": "Vault Control Center folder contents" } });
-    const heading = browser.createDiv({ cls: "fjg-vcca-browser-heading" });
-    heading.createEl("strong", { text: folder.isRoot() ? "Vault root" : folder.name });
-    this.button(heading, "x", "Hide files", () => { this.history.reset(); this.render(true); });
-    browser.createEl("small", { text: this.textFor(folder) });
-    const nav = browser.createDiv({ cls: "fjg-vcca-history" });
-    const parent = source.bridge.parent(source.leaf, folder);
-    this.button(nav, "corner-left-up", "Up", () => { if (parent) void this.visit(source, parent); }, !parent);
-    const go = (dir: "back" | "forward") => {
-      if (!this.live(source)) return;
-      const item = this.history.step(dir, (target) => source.bridge.list(source.leaf, target) !== null);
-      if (item) void this.visit(source, item, false);
-      else this.render(true);
-    };
-    this.button(nav, "chevron-left", "Back", () => go("back"), !this.history.canBack);
-    this.button(nav, "chevron-right", "Forward", () => go("forward"), !this.history.canForward);
-    const rows = browser.createDiv({ cls: "fjg-vcca-rows" });
-    for (const entry of entries) {
-      if (!(entry instanceof TFolder || entry instanceof TFile)) continue;
-      const row = this.button(rows, entry instanceof TFolder ? "folder" : "file-text", entry.name, () => {
-        if (!this.live(source)) return;
-        if (entry instanceof TFolder) void this.visit(source, entry);
-        else void this.plugin.previewResult(source, entry.path, true).then((ok) => {
-          if (ok) this.dismiss?.();
-          else { new Notice("That file is no longer available in Vault Control Center."); this.render(true); }
-        });
-      });
-      row.title = entry.path;
-      if (entry === selection?.file) row.setAttribute("aria-current", "true");
-    }
-    if (!entries.length) rows.createEl("small", { text: "This folder has no available files or folders." });
   }
 }

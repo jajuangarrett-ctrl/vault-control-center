@@ -1,6 +1,6 @@
 // Run only in the isolated fixture vault. Real Finder folder/file behavior
 // is additionally verified interactively; this checks both entry points
-// and ensures the selected VCC object is forwarded, not an unrelated tab.
+// and ensures the true active note (VCC or native editor) is forwarded.
 (async()=>{
  if(app.vault.getName()!=="obsidian-books-test")throw Error("Fixture only");
  const w=app.workspace,host=app.plugins.getPlugin("vault-control-center"),quick=app.plugins.getPlugin("fjg-vault-center-companion");
@@ -33,8 +33,8 @@
   assert(captured.pop()===file&&!sheet(),"Sheet did not dismiss and reveal exact file");
   plain=w.getLeaf("tab");await plain.openFile(app.vault.getFileByPath(dir.path+"/Reading.md"));w.setActiveLeaf(plain,{focus:true});await delay();
   button(panel()).click();await delay();
-  assert(captured.pop()===file&&plain.view.file.name==="Reading.md","Unrelated editor supplied wrong context");
-  return "PASS folder, file, desktop sheet, retained VCC context, copy-path placement";
+  assert(captured.pop()===plain.view.file&&plain.view.file.name==="Reading.md","Native editor did not supply its actual context");
+  return "PASS folder, file, desktop sheet, active native context, copy-path placement";
  }finally{
   quick.revealInFinder=original;sheet()?.querySelector(".fjg-vcca-sheet-close")?.click();plain?.detach();
   if(view.activePreviewFile)await view.closePreview({restoreFocus:false});

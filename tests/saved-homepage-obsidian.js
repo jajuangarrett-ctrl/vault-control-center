@@ -10,7 +10,7 @@ const binaries=/* fixture-binaries */{};
 for(const [name,data] of Object.entries(binaries))await app.vault.createBinary(folder+'/Forms/'+name,Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
 for(let i=0;i<24;i++)await app.vault.create(folder+'/Item '+i+'.md','# Scroll fixture '+i);
 const until=async(test,label)=>{for(let i=0;i<60;i++){const value=test();if(value)return value;await wait(100)}throw Error(label)};
-const host=app.plugins.getPlugin('vault-control-center');must(host.manifest.version==='0.3.81','wrong build');
+const host=app.plugins.getPlugin('vault-control-center');must(host.manifest.version==='0.3.83','wrong build');
 await host.openDashboard();const leaf=app.workspace.getLeavesOfType('fjg-vault-control-center')[0],v=leaf.view;
 await v.refresh();await v.companionReveal(app.vault.getFolderByPath(folder));await wait(700);
 const button=(label,where=document)=>[...where.querySelectorAll('button')].find(e=>e.textContent.trim()===label);

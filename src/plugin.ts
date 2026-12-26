@@ -47,10 +47,10 @@ export default class VaultControlCenterPlugin extends Plugin {
     version: 1,
     home: (leaf) => this.openDashboardHome(leaf),
     open: (origin) => this.openCompanionDashboard(origin),
-    shortcut: async (leaf, action) => {
+    shortcut: async (leaf, action, selection) => {
       const view = this.companionView(leaf);
       if (!view) throw new Error("Dashboard unavailable");
-      await view.runCompanionShortcut(action);
+      await view.runCompanionShortcut(action, selection);
     },
     context: (leaf) => this.companionView(leaf)?.companionSelection() ?? null,
     list: (leaf, folder) => {
@@ -68,6 +68,11 @@ export default class VaultControlCenterPlugin extends Plugin {
     reveal: async (leaf, folder) => this.companionView(leaf)?.companionReveal(folder) ?? false,
     preview: async (leaf, file) => this.companionView(leaf)?.companionPreview(file) ?? false,
     previewFromNavigator: async (leaf, file) => this.companionView(leaf)?.companionPreviewFromNavigator(file) ?? false,
+    previewFromCompanion: async (leaf, file) => this.companionView(leaf)?.companionPreviewFromSidebar(file) ?? false,
+    folderAction: async (leaf, folder, action) => {
+      const view = this.companionView(leaf);
+      if (view) await view.companionFolderAction(folder, action);
+    },
   };
 
   private get quickActionsProvider(): CompanionQuickActions | null {
@@ -80,7 +85,8 @@ export default class VaultControlCenterPlugin extends Plugin {
 
   openQuickActions(leaf: WorkspaceLeaf, trigger: HTMLElement): void {
     const provider = this.quickActionsProvider;
-    if (provider) provider.openQuickActions(leaf, trigger);
+    if (provider?.openFolderSidebar) void provider.openFolderSidebar(leaf);
+    else if (provider) provider.openQuickActions(leaf, trigger);
     else new Notice("Enable or update FJG Vault Center Companion to use Quick Actions.");
   }
 
