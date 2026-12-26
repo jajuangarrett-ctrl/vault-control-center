@@ -8,7 +8,7 @@
  const ink=(el)=>getComputedStyle(el).color;
  const rgb=(hex)=>"rgb("+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(", ")+")";
  const old={theme:plugin.settings.theme,darkPalette:plugin.settings.darkPalette,applyShellTheme:plugin.settings.applyShellTheme};
- const palettes=[["slate-blue","#35475C","#40556C","#536B83"],["eucalyptus","#35483F","#405B4E","#526E5E"],["dusty-plum","#454052","#514A62","#615775"],["mineral-gray","#3D434A","#4B535C","#5A646F"]];
+ const palettes=[["slate-blue","#35475C","#40556C","#536B83"],["eucalyptus","#35483F","#405B4E","#526E5E"],["dusty-plum","#454052","#514A62","#615775"],["mineral-gray","#3D434A","#4B535C","#5A646F"],["vault-duo","#141414","#141414","#1C1C1D"]];
  const folder="QA Dark Palette "+Date.now(), path=folder+"/Reading.md";
  await plugin.openDashboard();
  const leaf=w.getLeavesOfType("fjg-vault-control-center")[0],v=leaf.view,state=v.getState();
@@ -22,7 +22,7 @@
    plugin.settings.theme="dark";plugin.settings.applyShellTheme=true;plugin.applyTheme();
    await q.openActions();await pause(300);await w.revealLeaf(leaf);await v.refresh();v.navigate("settings");await pause(350);
    assert(await until(()=>settingsSelect()),"Settings dropdown missing");
-   assert([...settingsSelect().options].map(o=>o.value).join(",")==="original,slate-blue,eucalyptus,dusty-plum,mineral-gray","Wrong theme options");
+   assert([...settingsSelect().options].map(o=>o.value).join(",")==="original,slate-blue,eucalyptus,dusty-plum,mineral-gray,vault-duo","Wrong theme options");
    assert(settingsSelect().getBoundingClientRect().width>0,"Settings control hidden");
    await v.openPreview(path);assert(await until(()=>previewBody()?.querySelector("table")),"Preview content not loaded");
    const doc=previewBody(), table=doc.querySelector("table");
@@ -36,7 +36,7 @@
      assert(bg(doc)===rgb(reading),"Reading surface "+id+" "+bg(doc));
      assert(ink(doc.querySelector("h1"))==="rgb(255, 255, 255)","Heading not white "+id+" "+ink(doc.querySelector("h1")));
      assert(ink(doc)==="rgb(255, 255, 255)","Text not white "+id);
-     assert(bg(doc.querySelector("th"))===rgb(raised),"Table header not matching "+id+" "+bg(doc.querySelector("th")));
+     assert(bg(doc.querySelector("th"))===rgb(id==="vault-duo"?"#19191A":raised),"Table header not matching "+id+" "+bg(doc.querySelector("th")));
      assert(ink(doc.querySelector(".callout-title"))==="rgb(255, 255, 255)","Callout text illegible "+id);
      assert(bg(doc.querySelector(".callout-title"))===rgb(raised),"Callout title surface not matching "+id+" "+bg(doc.querySelector(".callout-title")));
      assert(doc===previewBody()&&doc.querySelector("table")===table,"Theme switch rebuilt document");
@@ -53,14 +53,14 @@
    // Shell off: dashboard and companion keep their colors, global shell variables removed.
    plugin.settings.applyShellTheme=false;plugin.applyTheme();await pause();
    assert(!document.body.classList.contains("fjg-vcc-shell-enabled"),"Shell opt-out failed");
-   assert(bg(doc)===rgb("#4B535C")&&bg(companion())===rgb("#3D434A"),"Shell opt-out changed plugin palettes");
+   assert(bg(doc)===rgb("#141414")&&bg(companion())===rgb("#141414"),"Shell opt-out changed plugin palettes");
    // Use real existing Light/Dark header toggle, then verify saved palette returns.
    v.rootEl.querySelector(".fjg-vcc-theme-toggle").click();
    assert(await until(()=>plugin.settings.theme==="light" && !document.body.hasAttribute("data-fjg-vcc-dark-palette")),"Light toggle failed");
-   assert(plugin.settings.darkPalette==="mineral-gray","Light toggle erased palette");
+   assert(plugin.settings.darkPalette==="vault-duo","Light toggle erased palette");
    await pause(250);
    v.rootEl.querySelector(".fjg-vcc-theme-toggle").click();
-   assert(await until(()=>plugin.settings.theme==="dark"&&document.body.dataset.fjgVccDarkPalette==="mineral-gray"),"Dark palette didn't return");
+   assert(await until(()=>plugin.settings.theme==="dark"&&document.body.dataset.fjgVccDarkPalette==="vault-duo"),"Dark palette didn't return");
    await pause(300);
    await plugin.setDarkPalette("original");assert(!document.body.hasAttribute("data-fjg-vcc-dark-palette"),"Original navy leaked palette");
    assert(getComputedStyle(v.rootEl).getPropertyValue("--vcc-canvas").trim()==="#0a1238","Original navy changed");
