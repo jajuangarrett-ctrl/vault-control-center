@@ -601,9 +601,31 @@ class ActionPanel {
     browser.toggleClass("is-collapsed",this.collapsed);
     const heading=browser.createDiv({cls:"fjg-vcca-browser-heading"});
     heading.createEl("strong",{text:folder.isRoot()?"Vault root":folder.name,attr:{title:this.textFor(folder)}});
-    const toggle=this.button(heading,this.collapsed?"panel-left-open":"panel-left-close",this.collapsed?"Show files":"Hide files",()=>{this.collapsed=!this.collapsed;this.render(true);});toggle.setAttribute("aria-expanded",String(!this.collapsed));
+    const up=()=>{if(folder.parent&&this.valid(folder.parent))this.visit(folder.parent);};
+    const cannotGoUp=folder.isRoot()||!folder.parent||!this.valid(folder.parent);
     if(!this.collapsed){
-      const context=browser.createDiv({cls:"fjg-vcca-current-context",attr:{"aria-live":"polite"}});
+      const mobileUp=this.button(heading,"corner-left-up","Parent folder",up,cannotGoUp,"Go to parent folder");
+      mobileUp.addClass("fjg-vcca-mobile-heading-action");mobileUp.setAttribute("aria-label","Parent folder");
+    }
+    let controls: HTMLElement | undefined;
+    if(!this.collapsed){
+      const more=this.button(heading,"more-horizontal","Folder controls",()=>{
+        if(!controls)return;
+        const open=!controls.hasClass("is-open");
+        controls.toggleClass("is-open",open);more.setAttribute("aria-expanded",String(open));
+      },false,this.pinned?"Folder controls · pinned folder":"Folder controls · following active note");
+      more.addClass("fjg-vcca-mobile-heading-action");
+      more.setAttribute("aria-expanded","false");
+      more.setAttribute("aria-label",this.pinned?"Folder controls (pinned)":"Folder controls (following active note)");
+      if(this.pinned)more.addClass("is-pinned");
+    }
+    const toggle=this.button(heading,this.collapsed?"panel-left-open":"panel-left-close",this.collapsed?"Show files":"Hide files",()=>{this.collapsed=!this.collapsed;this.render(true);});
+    toggle.addClass("fjg-vcca-browser-toggle");
+    toggle.setAttribute("aria-label",this.collapsed?"Show files":"Hide files");
+    toggle.setAttribute("aria-expanded",String(!this.collapsed));
+    if(!this.collapsed){
+      controls=browser.createDiv({cls:"fjg-vcca-browser-controls"});
+      const context=controls.createDiv({cls:"fjg-vcca-current-context",attr:{"aria-live":"polite"}});
       context.createEl("small",{text:this.textFor(folder),attr:{title:this.textFor(folder)}});
       context.setAttribute("aria-label", "Browsing folder and active note");
       // The active file is already highlighted in the file list. Avoid repeating
@@ -613,11 +635,11 @@ class ActionPanel {
       } else if(!selection){
         context.createEl("small",{text:"No active note · browsing folder"});
       }
-      const modes=browser.createDiv({cls:"fjg-vcca-mode-row"});
+      const modes=controls.createDiv({cls:"fjg-vcca-mode-row"});
       const follow=this.button(modes,"locate-fixed","Follow active note",()=>this.follow());follow.setAttribute("aria-pressed",String(!this.pinned));
       const pin=this.button(modes,this.pinned?"pin-off":"pin",this.pinned?"Unpin folder":"Pin folder",()=>{if(this.pinned)this.follow();else{this.pinned=true;this.render(true);}});pin.setAttribute("aria-pressed",String(this.pinned));
-      const nav=browser.createDiv({cls:"fjg-vcca-history"});
-      this.button(nav,"corner-left-up","Up",()=>{if(folder.parent&&this.valid(folder.parent))this.visit(folder.parent);},folder.isRoot()||!folder.parent||!this.valid(folder.parent));
+      const nav=controls.createDiv({cls:"fjg-vcca-history"});
+      this.button(nav,"corner-left-up","Up",up,cannotGoUp).addClass("fjg-vcca-desktop-parent");
       const go=(dir:"back"|"forward")=>{const next=this.history.step(dir,target=>this.valid(target));if(next)this.visit(next,false);else this.render(true);};
       this.button(nav,"chevron-left","Back",()=>go("back"),!this.history.canBack);this.button(nav,"chevron-right","Forward",()=>go("forward"),!this.history.canForward);
       const input=browser.createEl("input",{cls:"fjg-vcca-folder-filter",attr:{type:"search",placeholder:"Filter this folder", "aria-label":"Filter this folder"}});input.value=this.filter;
