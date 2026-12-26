@@ -15,6 +15,8 @@ type Host = {
   commands?: { commands?: Record<string, unknown>; executeCommandById(id: string): boolean };
 };
 type Source = { leaf: WorkspaceLeaf; bridge: VaultCompanionBridge };
+type SidebarLayout = { shortcuts: boolean; filesCollapsed: boolean; actionGroups: Set<"folder" | "note"> };
+let nextFolderHeadingId = 0;
 
 export default class CompanionPlugin extends Plugin {
   private sourceLeaf: WorkspaceLeaf | null = null;
@@ -24,6 +26,7 @@ export default class CompanionPlugin extends Plugin {
   private quickModal: CompanionModal | null = null;
   private opening = false;
   private enabled = false;
+  private readonly sidebarLayout: SidebarLayout = { shortcuts:false, filesCollapsed:false, actionGroups:new Set() };
 
   get quickActionsAvailable(): boolean { return this.enabled; }
 
@@ -282,7 +285,7 @@ export default class CompanionPlugin extends Plugin {
   }
 
   mount(host: HTMLElement, dismiss?: () => void): ActionPanel {
-    const panel = new ActionPanel(this, host, dismiss);
+    const panel = new ActionPanel(this, host, this.sidebarLayout, dismiss);
     this.panels.add(panel);
     panel.render();
     return panel;
@@ -521,14 +524,16 @@ class ActionPanel {
   private previousFile: TFile | null = null;
   private key = "";
   private pinned = false;
-  private collapsed = false;
+  private get collapsed(): boolean { return this.layout.filesCollapsed; }
+  private set collapsed(value: boolean) { this.layout.filesCollapsed=value; }
   private filter = "";
   private readonly root: HTMLElement;
   private readonly header: HTMLElement;
-  private readonly openActionGroups = new Set<"folder" | "note">();
+  private readonly folderHeadingId = "fjg-vcca-folder-heading-" + ++nextFolderHeadingId;
+  private get openActionGroups() { return this.layout.actionGroups; }
   private browserScroll = 0;
 
-  constructor(private readonly plugin: CompanionPlugin, host: HTMLElement, private readonly dismiss?: () => void) {
+  constructor(private readonly plugin: CompanionPlugin, host: HTMLElement, private readonly layout: SidebarLayout, private readonly dismiss?: () => void) {
     host.addClass("fjg-vcca-sidebar-host");
     const frame = host.createDiv({ cls: "fjg-vcca-panel fjg-vcca-follow-panel" });
     const header = this.header = frame.createDiv({ cls: "fjg-vcca-home-bar" });
@@ -541,13 +546,14 @@ class ActionPanel {
     this.button(shortcuts,"square-pen","Quick Capture",()=>this.plugin.capture(),!this.plugin.canCapture);
     const collapse = utility.createEl("button",{cls:"fjg-vcca-shortcut-toggle",text:"Show shortcuts",attr:{type:"button","aria-expanded":"false"}});
     const showShortcuts=(visible:boolean)=>{
+      this.layout.shortcuts=visible;
       shortcuts.hidden=!visible;
       collapse.textContent=visible?"Collapse shortcuts":"Show shortcuts";
       collapse.setAttribute("aria-expanded",String(visible));
     };
     // Start file-first at every size. The toggle stays at the top and manual
     // choices survive context changes and resizes for the lifetime of the panel.
-    showShortcuts(false);
+    showShortcuts(this.layout.shortcuts);
     collapse.onclick=()=>showShortcuts(shortcuts.hidden);
     this.root = frame.createDiv({ cls: "fjg-vcca-panel-body" });
     this.header.querySelector("[data-global-action=new-note] span:last-child")?.setText("New note · active");
@@ -597,10 +603,10 @@ class ActionPanel {
       newNote.title = "Create a note in the active note or selected folder: " + this.textFor(activeTarget);
       newNote.setAttribute("aria-label", "New note in active folder: " + this.textFor(activeTarget));
     }
-    const browser=this.root.createEl("section",{cls:"fjg-vcca-browser",attr:{"aria-label":"Current folder browser"}});
+    const browser=this.root.createEl("section",{cls:"fjg-vcca-browser",attr:{"aria-labelledby":this.folderHeadingId}});
     browser.toggleClass("is-collapsed",this.collapsed);
     const heading=browser.createDiv({cls:"fjg-vcca-browser-heading"});
-    heading.createEl("strong",{text:folder.isRoot()?"Vault root":folder.name,attr:{title:this.textFor(folder)}});
+    heading.createEl("strong",{text:folder.isRoot()?"Vault root":folder.name,attr:{id:this.folderHeadingId,title:this.textFor(folder)}});
     const up=()=>{if(folder.parent&&this.valid(folder.parent))this.visit(folder.parent);};
     const cannotGoUp=folder.isRoot()||!folder.parent||!this.valid(folder.parent);
     if(!this.collapsed){
@@ -627,7 +633,6 @@ class ActionPanel {
       controls=browser.createDiv({cls:"fjg-vcca-browser-controls"});
       const context=controls.createDiv({cls:"fjg-vcca-current-context",attr:{"aria-live":"polite"}});
       context.createEl("small",{text:this.textFor(folder),attr:{title:this.textFor(folder)}});
-      context.setAttribute("aria-label", "Browsing folder and active note");
       // The active file is already highlighted in the file list. Avoid repeating
       // its entire name above the list unless the browsing context differs.
       if(selection?.file && selection.folder!==folder){
@@ -643,7 +648,7 @@ class ActionPanel {
       const go=(dir:"back"|"forward")=>{const next=this.history.step(dir,target=>this.valid(target));if(next)this.visit(next,false);else this.render(true);};
       this.button(nav,"chevron-left","Back",()=>go("back"),!this.history.canBack);this.button(nav,"chevron-right","Forward",()=>go("forward"),!this.history.canForward);
       const input=browser.createEl("input",{cls:"fjg-vcca-folder-filter",attr:{type:"search",placeholder:"Filter this folder", "aria-label":"Filter this folder"}});input.value=this.filter;
-      const rows=browser.createDiv({cls:"fjg-vcca-rows",attr:{role:"group","aria-label":"Folder files and subfolders"}});
+      const rows=browser.createDiv({cls:"fjg-vcca-rows",attr:{role:"group","aria-labelledby":this.folderHeadingId}});
       const paint=()=>{rows.empty();const matches=entries.filter(e=>e.name.toLocaleLowerCase().includes(this.filter.toLocaleLowerCase().trim()));
         for(const entry of matches){if(!(entry instanceof TFolder||entry instanceof TFile))continue;
           const row=this.button(rows,entry instanceof TFolder?"folder":"file-text",entry.name,()=>{if(!this.valid(entry))return;if(entry instanceof TFolder)this.visit(entry);else void this.plugin.openBrowserFile(entry);},entry instanceof TFile&&!this.plugin.hasBridge,entry.path);
@@ -664,7 +669,7 @@ class ActionPanel {
         });
       }
     }
-    const footer=this.root.createDiv({cls:"fjg-vcca-actions-footer",attr:{"aria-label":"Other actions"}});
+    const footer=this.root.createDiv({cls:"fjg-vcca-actions-footer"});
     const section=(group:"folder"|"note",label:string,cls:string)=>{
       const details=footer.createEl("details",{cls});
       details.open=this.openActionGroups.has(group);
@@ -678,7 +683,6 @@ class ActionPanel {
       return details;
     };
     const details=section("folder","Folder actions","fjg-vcca-folder-actions");
-    details.title = "Actions for the browsed folder: " + this.textFor(folder);
     const actions=details.createDiv({cls:"fjg-vcca-grid"});
     this.button(actions,"folder-search","Browse This Folder",()=>{this.follow();});
     this.button(actions,"folder-open","Open folder overview",()=>void this.plugin.browserFolderAction(folder,"overview"),!this.plugin.hasBridge);
@@ -686,9 +690,11 @@ class ActionPanel {
     newHere.setAttribute("aria-label","New note here: "+this.textFor(folder));
     this.button(actions,"messages-square","Talk to Folder",()=>void this.plugin.browserFolderAction(folder,"talk-folder"),folder.isRoot()||!this.plugin.hasBridge);
     this.button(actions,"list-tree","Copy Markdown index",()=>void this.plugin.browserFolderAction(folder,"copy-index"),folder.isRoot()||!this.plugin.hasBridge);
+    // Keep the section in the same place even when a shortcut has no note.
+    // Never retain stale file-specific actions or make the section disappear.
+    const target=section("note",selection && !selection.file?"Selected folder actions":"Current note actions","fjg-vcca-target-actions");
     if(selection){
       const item=selection.file??selection.folder;
-      const target=section("note",selection.file?"Current note actions":"Selected folder actions","fjg-vcca-target-actions");
       const grid=target.createDiv({cls:"fjg-vcca-grid"});
       this.button(grid,"folder-open","Browse folder",()=>{if(this.currentItem(selection))this.follow();});
       this.button(grid,"locate-fixed","Reveal in Vault Center",()=>{if(this.currentItem(selection))void this.plugin.browserFolderAction(selection.folder,"reveal");},!this.plugin.hasBridge);
@@ -699,6 +705,8 @@ class ActionPanel {
       const adapter=this.plugin.app.vault.adapter;if(Platform.isDesktopApp&&"getFullPath" in adapter&&typeof adapter.getFullPath==="function"){
         const getFullPath=adapter.getFullPath.bind(adapter);this.button(grid,"hard-drive","Copy full path",()=>{if(this.currentItem(selection))void this.copy(String(getFullPath(item.path)),"full path");});
       }
+    } else {
+      target.createEl("small",{cls:"fjg-vcca-empty-actions",text:"Open a note or select a folder to use these actions."});
     }
   }
 }

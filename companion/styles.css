@@ -392,7 +392,7 @@
   max-height:max(156px,38%);
 }
 .fjg-vcca-follow-panel .fjg-vcca-actions-footer:has(details[open]) details:not([open]) { flex:0 0 auto; }
-.fjg-vcca-follow-panel .fjg-vcca-actions-footer details[open] { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer details[open] { flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .fjg-vcca-follow-panel .fjg-vcca-actions-footer details[open] summary {
   position:sticky; top:0; z-index:1; background:var(--background-primary);
 }
@@ -403,9 +403,12 @@
 .fjg-vcca-follow-panel .fjg-vcca-header-utility { grid-template-columns:minmax(0,1fr); }
 .fjg-vcca-follow-panel .fjg-vcca-browser.is-collapsed > .fjg-vcca-browser-heading { min-height:30px; }
 .fjg-vcca-follow-panel .fjg-vcca-browser.is-collapsed ~ .fjg-vcca-actions-footer:has(details[open]) {
-  flex:1 1 auto; max-height:none; min-height:0;
+  flex:0 1 auto; max-height:none; min-height:0; overflow:auto;
 }
-.fjg-vcca-follow-panel .fjg-vcca-actions-footer:has(details[open]) details[open] { flex:1 1 0; }
+.fjg-vcca-follow-panel .fjg-vcca-browser.is-collapsed ~ .fjg-vcca-actions-footer details[open] {
+  flex:0 0 auto; overflow:visible;
+}
+.fjg-vcca-follow-panel .fjg-vcca-empty-actions { display:block; padding:4px 5px 8px; color:var(--text-muted); }
 
 /* Mobile: one compact folder toolbar. The full path, follow/pin and history
    are reachable under Folder controls instead of consuming three always-on rows. */

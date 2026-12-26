@@ -19,6 +19,11 @@
   host=getPanel();styles=host.getAttribute("style");
   if(mobileLayout&&!prevMobile)host.classList.add("is-mobile");
   check(host.querySelectorAll("[data-global-action]").length===11,"Lost shortcuts");
+  for (const el of [browser(),rows(),host.querySelector(".fjg-vcca-actions-footer"),host.querySelector(".fjg-vcca-folder-actions")]){
+    check(!el.hasAttribute("aria-label")&&!el.hasAttribute("title"),"Redundant container tooltip remains");
+  }
+  check(document.getElementById(browser().getAttribute("aria-labelledby"))?.textContent==="Active project folder","Accessible browser label lost");
+  check(document.getElementById(rows().getAttribute("aria-labelledby"))?.textContent==="Active project folder","Accessible file list label lost");
   check(all.every(n=>!summary(n).parentElement.open),"Action groups not collapsed by default");
   check(host.querySelector(".fjg-vcca-global-shortcuts").hidden&&btn(host,"Show shortcuts")?.getAttribute("aria-expanded")==="false"&&rows(),"File browser is not the only expanded section by default");
   check(target().textContent.includes("active")&&target().title.includes(a),"Global note target unclear");
@@ -73,6 +78,26 @@
   click(browser(),"Hide files");
   await q.openBrowserFile(app.vault.getFileByPath(b+"/Other file.md"));await until(()=>browser().querySelector("strong")?.textContent==="Pinned folder","Hidden browser did not follow");
   check(!rows()&&all.every(n=>summary(n).parentElement.open),"Opening another note reset independent collapses");
+  // With files hidden, expanded sections should hug their controls, not stretch
+  // to equal fractions of the available height.
+  Object.assign(host.style,{height:"850px",maxHeight:"850px"});await wait(100);
+  const f=host.querySelector(".fjg-vcca-folder-actions"),n=host.querySelector(".fjg-vcca-target-actions");
+  const gap=n.getBoundingClientRect().top-f.querySelector(".fjg-vcca-grid").getBoundingClientRect().bottom;
+  check(gap>=-2&&gap<20,"Large gap between expanded action sections: "+gap);
+  click(getPanel(),"Show shortcuts");
+  const stable=()=>!rows()&&host.querySelector(".fjg-vcca-folder-actions").open&&host.querySelector(".fjg-vcca-target-actions").open&&!host.querySelector(".fjg-vcca-global-shortcuts").hidden;
+  for(const shortcut of ["Recent","Bookmarks","Vault Control Center Home"]){
+    click(host,shortcut);await until(()=>!q.sidebarSelection,"Shortcut did not clear active selection "+shortcut);
+    await until(()=>host.querySelector(".fjg-vcca-empty-actions"),"Current note actions disappeared on "+shortcut);
+    check(stable()&&!host.querySelector(".fjg-vcca-target-actions button"),"Stale actions or inconsistent collapse on "+shortcut);
+  }
+  click(host,"Folders");await until(()=>q.sidebarSelection?.folder?.isRoot(),"Folders shortcut did not reach vault root");
+  await until(()=>host.querySelector(".fjg-vcca-target-actions summary")?.textContent==="Selected folder actions","Selected folder actions did not return");
+  check(stable()&&!btn(host.querySelector(".fjg-vcca-target-actions"),"Copy link"),"Folder actions state changed or stale copy link");
+  const remountHost=document.createElement("div");document.body.append(remountHost);const remount=q.mount(remountHost);
+  try {check(remountHost.querySelector(".fjg-vcca-browser.is-collapsed")&&remountHost.querySelector(".fjg-vcca-target-actions").open&&remountHost.querySelector(".fjg-vcca-folder-actions").open&&!remountHost.querySelector(".fjg-vcca-global-shortcuts").hidden,"Remount reset manual section choices");}
+  finally {q.unmount(remount);remountHost.remove();}
+  click(host,"Collapse shortcuts");
   await q.openBrowserFile(app.vault.getFileByPath(file));await until(()=>browser().querySelector("strong")?.textContent==="Active project folder","Hidden browser did not return");
   click(browser(),"Show files");check(rows().querySelector("[aria-current=true]")?.dataset.path===file,"Reopened browser did not highlight active note");
   summary("Folder actions").click();summary("Current note actions").click();
