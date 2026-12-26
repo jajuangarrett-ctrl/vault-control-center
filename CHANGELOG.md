@@ -1,3 +1,10 @@
+## 0.3.83 — Reading-first navigation
+
+- Start in full-width preview when Quick Actions is available; Show files brings back the familiar split view. The main dashboard and saved folder homepages are unchanged.
+- Quick Actions opens the persistent native sidebar. A new compatible bridge opens sidebar files without replacing dashboard or homepage history and exposes explicit folder actions.
+- Companion 0.1.8 follows the exact current VCC or native note, with optional pinning, independent folder history, filtering and compact persistent shortcuts.
+- Keep existing Talk to Vault and held New Folder work out of this release.
+
 ## 0.3.82 — Vault Duo dark palette
 
 - Adds Vault Duo (Charcoal & Cyan) as an optional dark theme, sampled from the native Duo screenshot. Charcoal background, gray cards, cyan folder/link accents, deep teal selection fills, white text and subtle striped tables.

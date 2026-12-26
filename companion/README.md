@@ -1,3 +1,7 @@
+## Reading-first sidebar (0.1.8)
+
+Quick Actions follows the current VCC preview or ordinary Obsidian note, including across folders. The folder list is visible by default; Follow active note and Pin folder distinguish automatic context from independent browsing. Filter, Up, Back and Forward browse without opening a note or changing the dashboard. Folder and current-note actions remain available below the list. All global shortcuts remain mounted, with an optional compact collapse. VCC 0.3.83 opens the persistent sidebar and preserves reading width and dashboard/homepage history when picking files. The explicit Reveal in Vault Center action is still available for the legacy split browser.
+
 # FJG Vault Center Companion (0.1.7)
 
 Optional Obsidian community plugin. Requires **Vault Control Center 0.3.58 or newer** for the in-dashboard button (the standalone sidebar works with 0.3.55+). Objective Manager is only required for Quick Capture. **Vault Control Center Home** requires Vault Control Center 0.3.72 or newer.

@@ -185,3 +185,33 @@
 .fjg-vcca-sheet-persistent .fjg-vcca-global-shortcuts button { color:#f5f7ff;background:#273650;border-color:#56627b; }
 .fjg-vcca-sheet-persistent .fjg-vcca-global-shortcuts button:hover {background:#344365;}
 .fjg-vcca-panel .fjg-vcca-global-home {min-height:44px;}
+
+/* Reading-first persistent sidebar: the browser is the primary content, with
+   compact persistent shortcuts and context actions beneath the file list. */
+.fjg-vcca-sidebar-host { height:100%; min-height:0; }
+.fjg-vcca-follow-panel { display:flex; flex-direction:column; gap:5px; padding:8px; min-height:100%; }
+.fjg-vcca-follow-panel .fjg-vcca-home-bar { position:sticky; top:0; padding:3px 0; gap:4px; }
+.fjg-vcca-follow-panel .fjg-vcca-shortcut-toggle { min-height:28px; justify-content:center; font-size:11px; }
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts[hidden] { display:none; }
+.fjg-vcca-follow-panel .fjg-vcca-panel-body { display:flex; flex-direction:column; gap:6px; min-height:0; flex:1 1 auto; }
+.fjg-vcca-follow-panel .fjg-vcca-browser { display:flex; flex-direction:column; min-height:0; gap:5px; padding:7px; }
+.fjg-vcca-follow-panel .fjg-vcca-browser-heading strong { flex:1; }
+.fjg-vcca-follow-panel .fjg-vcca-current-context { min-width:0; }
+.fjg-vcca-follow-panel .fjg-vcca-current-context small { overflow-wrap:anywhere; }
+.fjg-vcca-mode-row,.fjg-vcca-follow-panel .fjg-vcca-history { display:flex; flex-wrap:wrap; gap:4px; }
+.fjg-vcca-mode-row button { flex:1 1 auto; }
+.fjg-vcca-mode-row button[aria-pressed="true"] { color:var(--text-accent); outline:1px solid var(--interactive-accent); }
+.fjg-vcca-follow-panel .fjg-vcca-history button { flex:1 1 0; justify-content:center; padding:3px; }
+.fjg-vcca-folder-filter { width:100%; min-width:0; min-height:36px; }
+.fjg-vcca-follow-panel .fjg-vcca-rows { min-height:44px; max-height:min(45vh,520px); overflow:auto; overscroll-behavior:contain; }
+.fjg-vcca-follow-panel .fjg-vcca-rows button { width:100%; text-align:start; min-height:36px; }
+.fjg-vcca-follow-panel .fjg-vcca-folder-row { color:var(--text-accent); }
+.fjg-vcca-follow-panel :is(.fjg-vcca-folder-actions,.fjg-vcca-target-actions) summary { cursor:pointer; padding:7px 5px; color:var(--text-muted); }
+.fjg-vcca-follow-panel :is(.fjg-vcca-folder-actions,.fjg-vcca-target-actions) .fjg-vcca-grid { margin:4px 0; }
+.is-mobile .fjg-vcca-follow-panel :is(button,input,summary) { min-height:44px; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-rows { max-height:42dvh; }
+@media(max-height:550px) { .fjg-vcca-follow-panel .fjg-vcca-home-bar { position:static; } }
+
+.fjg-vcca-header-utility { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+.fjg-vcca-follow-panel .fjg-vcca-header-utility button { min-height:36px; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-header-utility button { min-height:44px; }

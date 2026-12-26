@@ -55,6 +55,10 @@ Additional features:
 - On Areas and Programs, any nonblank query replaces drill-down with all safe files across that route whose file name or full folder path matches; synthetic **All Areas** copies are deduplicated
 - In-memory file and task indexing; only a capped list of safe preview paths is retained in Obsidian workspace state so Recent remains accurate, while explicitly generated HTML thumbnails are portable vault files
 
+## Reading-first navigation
+
+When the Companion is enabled, opening a file starts with the file browser hidden. Show files restores the split view. Quick Actions opens the persistent native drawer/sidebar; its current-folder browser follows the active note or can pin a folder. Program overviews and saved homepages remain separate content views.
+
 ## Installation
 
 ### BRAT
