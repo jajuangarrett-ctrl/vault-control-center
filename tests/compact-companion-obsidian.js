@@ -20,6 +20,7 @@
   if(mobileLayout&&!prevMobile)host.classList.add("is-mobile");
   check(host.querySelectorAll("[data-global-action]").length===11,"Lost shortcuts");
   check(all.every(n=>!summary(n).parentElement.open),"Action groups not collapsed by default");
+  check(host.querySelector(".fjg-vcca-global-shortcuts").hidden&&btn(host,"Show shortcuts")?.getAttribute("aria-expanded")==="false"&&rows(),"File browser is not the only expanded section by default");
   check(target().textContent.includes("active")&&target().title.includes(a),"Global note target unclear");
   for(const [width,height,mobile] of (mobileLayout?[[320,710,true],[320,420,true]]:[[360,850,false],[300,680,false],[320,420,false]])){
    Object.assign(host.style,{width:width+"px",height:height+"px",minHeight:"0",maxHeight:height+"px",minWidth:"0",maxWidth:width+"px"});
@@ -27,6 +28,7 @@
    const r=rows(),frame=host.querySelector(".fjg-vcca-follow-panel"),header=host.querySelector(".fjg-vcca-home-bar"),footer=host.querySelector(".fjg-vcca-actions-footer");
    const metrics={width,height,mobile,frameHeight:Math.round(frame.getBoundingClientRect().height),headerHeight:Math.round(header.getBoundingClientRect().height),fileHeight:Math.round(r.getBoundingClientRect().height),fileOverflow:r.scrollHeight>r.clientHeight,footerHeight:Math.round(footer.getBoundingClientRect().height),overflowX:frame.scrollWidth>frame.clientWidth+2};
    dimensions.push(metrics);
+   check(host.querySelector(".fjg-vcca-global-shortcuts").hidden,"Shortcuts auto-expanded on resize");
    check(r.clientHeight>=65,"No independently usable file area "+JSON.stringify(metrics));
    check(r.scrollHeight>r.clientHeight,"File list does not scroll");
    check(!metrics.overflowX,"Horizontal overflow");
@@ -36,9 +38,13 @@
    check([...host.querySelectorAll(".fjg-vcca-global-shortcuts button")].every(e=>e.textContent.trim()&&e.scrollWidth<=e.clientWidth+2),"Clipped shortcut names");
   }
   const grid=getPanel().querySelector(".fjg-vcca-global-shortcuts");
-  check(grid.hidden,"Short sidebar did not prioritize the file list");
+  check(grid.hidden,"File-first default did not persist across sizes");
   click(getPanel(),"Show shortcuts");await wait(100);
   check(!grid.hidden&&[...grid.querySelectorAll("button")].every(e=>e.textContent.trim()&&e.scrollWidth<=e.clientWidth+2),"Show shortcuts lost a label");
+  await q.openBrowserFile(app.vault.getFileByPath(b+"/Other file.md"));await until(()=>browser().querySelector("strong")?.textContent==="Pinned folder","Could not navigate with shortcuts expanded");
+  check(!grid.hidden,"Navigating reset shortcut preference");
+  await q.openBrowserFile(app.vault.getFileByPath(file));await until(()=>browser().querySelector("strong")?.textContent==="Active project folder","Could not return to active file");
+  check(!grid.hidden,"Returning reset shortcut preference");
   click(getPanel(),"Collapse shortcuts");await wait(100);check(grid.hidden&&grid.contains(btn(getPanel(),"Quick Capture")),"Manual collapse did not hide all shortcuts");
   check(getPanel().querySelector("[data-global-action=home]").getBoundingClientRect().height>0,"Home disappeared when shortcuts collapsed");
   const old=rows().scrollTop;summary("Folder actions").click();check(summary("Folder actions").parentElement.open,"Folder action group did not open");
@@ -67,7 +73,7 @@
   check(captured.some(x=>x.kind==="global"&&x.path===a&&x.action==="new-note"),"Global new note action target wrong");
   check(captured.some(x=>x.kind==="folder"&&x.path===b&&x.action==="new-note"),"Browsed new note action target wrong");
   check(view.activePreviewFile?.path===file,"Sidebar tests remounted/changed reader");
-  return JSON.stringify({pass:true,dimensions,targets:captured,independentSections:true,shortcutCount:11,activeFile:true});
+  return JSON.stringify({pass:true,dimensions,targets:captured,fileFirstDefault:true,independentSections:true,shortcutCount:11,activeFile:true});
  }finally{
   bridge.shortcut=oldShortcut;bridge.folderAction=oldFolder;
   if(host){if(mobileLayout&&!prevMobile)host.classList.remove("is-mobile");if(styles==null)host.removeAttribute("style");else host.setAttribute("style",styles);}

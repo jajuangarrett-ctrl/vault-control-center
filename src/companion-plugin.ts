@@ -288,7 +288,7 @@ export default class CompanionPlugin extends Plugin {
     return panel;
   }
 
-  unmount(panel: ActionPanel): void { panel.dispose(); this.panels.delete(panel); }
+  unmount(panel: ActionPanel): void { this.panels.delete(panel); }
 
   private refresh(): void {
     if (this.pending) return;
@@ -527,8 +527,6 @@ class ActionPanel {
   private readonly header: HTMLElement;
   private readonly openActionGroups = new Set<"folder" | "note">();
   private browserScroll = 0;
-  private shortcutPreference: boolean | null = null;
-  private resizeObserver?: ResizeObserver;
 
   constructor(private readonly plugin: CompanionPlugin, host: HTMLElement, private readonly dismiss?: () => void) {
     host.addClass("fjg-vcca-sidebar-host");
@@ -541,24 +539,19 @@ class ActionPanel {
     // Keep the collapse control reachable even on extremely short sidebars.
     header.insertBefore(utility, shortcuts);
     this.button(shortcuts,"square-pen","Quick Capture",()=>this.plugin.capture(),!this.plugin.canCapture);
-    const collapse = utility.createEl("button",{cls:"fjg-vcca-shortcut-toggle",text:"Collapse shortcuts",attr:{type:"button","aria-expanded":"true"}});
+    const collapse = utility.createEl("button",{cls:"fjg-vcca-shortcut-toggle",text:"Show shortcuts",attr:{type:"button","aria-expanded":"false"}});
     const showShortcuts=(visible:boolean)=>{
       shortcuts.hidden=!visible;
       collapse.textContent=visible?"Collapse shortcuts":"Show shortcuts";
       collapse.setAttribute("aria-expanded",String(visible));
     };
-    collapse.onclick=()=>{this.shortcutPreference=shortcuts.hidden;showShortcuts(this.shortcutPreference);};
-    // On a short mobile/landscape sidebar, prioritize the folder list. Every
-    // shortcut remains mounted and one tap restores its full labeled grid.
-    this.resizeObserver=new ResizeObserver(()=>{
-      if(this.shortcutPreference===null && frame.clientHeight>0)showShortcuts(frame.clientHeight>=600);
-    });
-    this.resizeObserver.observe(frame);
+    // Start file-first at every size. The toggle stays at the top and manual
+    // choices survive context changes and resizes for the lifetime of the panel.
+    showShortcuts(false);
+    collapse.onclick=()=>showShortcuts(shortcuts.hidden);
     this.root = frame.createDiv({ cls: "fjg-vcca-panel-body" });
     this.header.querySelector("[data-global-action=new-note] span:last-child")?.setText("New note · active");
   }
-
-  dispose():void { this.resizeObserver?.disconnect(); }
 
   private textFor(folder: TFolder): string { return folder.isRoot() ? "Vault root" : folder.path; }
   private button(host: HTMLElement, icon: string, label: string, action: () => void, disabled = false, description?: string): HTMLButtonElement {
