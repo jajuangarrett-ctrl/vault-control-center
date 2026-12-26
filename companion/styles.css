@@ -215,3 +215,185 @@
 .fjg-vcca-header-utility { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
 .fjg-vcca-follow-panel .fjg-vcca-header-utility button { min-height:36px; }
 .is-mobile .fjg-vcca-follow-panel .fjg-vcca-header-utility button { min-height:44px; }
+
+/* Compact persistent sidebar: make the file browser the flexible region,
+   keep every shortcut name readable, and keep expanded action groups scrollable. */
+.fjg-vcca-sidebar-host { container-type:inline-size; overflow:hidden; }
+.fjg-vcca-follow-panel {
+  box-sizing:border-box;
+  height:100%;
+  min-height:0;
+  max-height:100%;
+  overflow:hidden;
+  gap:4px;
+  padding:6px;
+}
+.fjg-vcca-follow-panel .fjg-vcca-home-bar {
+  position:static;
+  display:flex;
+  flex-direction:column;
+  flex:0 0 auto;
+  min-height:0;
+  max-height:45%;
+  gap:3px;
+  padding:2px 0;
+  overflow:hidden;
+}
+.fjg-vcca-follow-panel .fjg-vcca-home-bar h3 {
+  font-size:var(--font-ui-medium);
+  flex:none;
+  line-height:1.15;
+}
+.fjg-vcca-follow-panel .fjg-vcca-global-home,
+.fjg-vcca-follow-panel .fjg-vcca-header-utility { flex:none; }
+.fjg-vcca-follow-panel .fjg-vcca-global-home { min-height:34px; padding:4px 6px; }
+.fjg-vcca-follow-panel .fjg-vcca-header-utility { gap:3px; }
+.fjg-vcca-follow-panel .fjg-vcca-header-utility button {
+  min-height:30px; padding:3px 5px; font-size:var(--font-ui-small);
+}
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts {
+  flex:0 1 auto;
+  overflow:auto;
+  overscroll-behavior:contain;
+  min-height:0;
+  gap:3px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  align-content:start;
+}
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button {
+  min-height:36px;
+  padding:3px 2px;
+  gap:2px;
+  border-radius:6px;
+}
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button span:last-child {
+  font-size:clamp(10px, var(--font-ui-small), 12px);
+  line-height:1.12;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button svg { width:15px!important; height:15px!important; }
+@container (min-width:350px) { .fjg-vcca-follow-panel .fjg-vcca-global-shortcuts { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@container (max-width:219px) { .fjg-vcca-follow-panel .fjg-vcca-global-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.fjg-vcca-follow-panel .fjg-vcca-panel-body { flex:1 1 0; min-height:0; overflow:auto; gap:4px; }
+.fjg-vcca-follow-panel .fjg-vcca-browser {
+  flex:1 1 0; min-height:214px; overflow:auto; padding:5px; gap:4px;
+}
+.fjg-vcca-follow-panel .fjg-vcca-browser.is-collapsed { flex:0 0 auto; min-height:0; }
+.fjg-vcca-follow-panel .fjg-vcca-browser > :not(.fjg-vcca-rows) { flex:none; }
+.fjg-vcca-follow-panel .fjg-vcca-browser-heading strong {
+  font-size:var(--font-ui-medium); line-height:1.16; overflow-wrap:anywhere;
+}
+.fjg-vcca-follow-panel .fjg-vcca-browser-heading button { min-height:30px; padding:3px 5px; }
+.fjg-vcca-follow-panel .fjg-vcca-current-context small {
+  font-size:var(--font-ui-smaller, .75rem); line-height:1.22; overflow-wrap:anywhere;
+}
+.fjg-vcca-follow-panel .fjg-vcca-mode-row button,
+.fjg-vcca-follow-panel .fjg-vcca-history button { min-height:30px; padding:3px 5px; }
+.fjg-vcca-follow-panel .fjg-vcca-folder-filter { min-height:30px; }
+.fjg-vcca-follow-panel .fjg-vcca-rows {
+  flex:1 1 0;
+  align-content:start;
+  min-height:70px;
+  max-height:none;
+  overflow:auto;
+  overscroll-behavior:contain;
+  gap:3px;
+  padding:1px;
+}
+.fjg-vcca-follow-panel .fjg-vcca-rows button {
+  min-height:34px;
+  padding:4px 6px;
+  font-size:var(--font-ui-small);
+  line-height:1.2;
+}
+.fjg-vcca-follow-panel .fjg-vcca-rows button span:last-child {
+  min-width:0; white-space:normal; overflow-wrap:anywhere;
+}
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer {
+  flex:0 0 auto;
+  min-width:0;
+  max-height:max(64px, 38%);
+  overflow:auto;
+  overscroll-behavior:contain;
+  border-top:1px solid var(--background-modifier-border);
+}
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer summary {
+  padding:5px 4px;
+  font-size:var(--font-ui-small);
+  line-height:1.25;
+  cursor:pointer;
+}
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer .fjg-vcca-grid { gap:3px; margin:2px 0; }
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer button { min-height:32px; padding:4px 5px; }
+.is-mobile .fjg-vcca-follow-panel :is(button,input,summary) { min-height:44px; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button { min-height:44px; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-rows { max-height:none; }
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-actions-footer { max-height:max(94px, 38%); }
+@media(max-height:550px) {
+  .fjg-vcca-follow-panel .fjg-vcca-home-bar { max-height:42%; overflow:auto; }
+  .fjg-vcca-follow-panel .fjg-vcca-browser { min-height:250px; }
+  .fjg-vcca-follow-panel .fjg-vcca-browser.is-collapsed { min-height:0; }
+}
+/* Labels beside icons rather than above/below prevent a two-line name from
+   making its whole shortcut row unusually tall. Full text still wraps. */
+.fjg-vcca-follow-panel .fjg-vcca-home-bar { max-height:39%; }
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button {
+  flex-direction:row;
+  justify-content:flex-start;
+  align-items:center;
+  text-align:start;
+  min-height:32px;
+  padding:3px 4px;
+  gap:4px;
+}
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button span:last-child {
+  min-width:0;
+  font-size:11px;
+  overflow-wrap:anywhere;
+}
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button svg { width:13px!important; height:13px!important; }
+@container (min-width:350px) and (max-width:399px) {
+  .fjg-vcca-follow-panel .fjg-vcca-global-shortcuts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button { min-height:44px; }
+@media(max-height:550px) { .fjg-vcca-follow-panel .fjg-vcca-home-bar { max-height:37%; } }
+
+@container (min-width:260px) {
+  .fjg-vcca-follow-panel .fjg-vcca-actions-footer:not(:has(details[open])) {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:4px;
+  }
+}
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer summary {
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+/* Keep single-word shortcut names intact and both action headings reachable
+   even when the expanded action panel needs its own scroll. */
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button[data-global-action="omni"] {
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  text-align:center;
+  gap:1px;
+  padding:2px;
+}
+.fjg-vcca-follow-panel .fjg-vcca-global-shortcuts button[data-global-action="omni"] span:last-child { white-space:nowrap; overflow-wrap:normal; }
+@container (max-width:239px) {
+  .fjg-vcca-follow-panel .fjg-vcca-global-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer:has(details[open]) {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  overflow:hidden;
+  max-height:max(156px,38%);
+}
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer:has(details[open]) details:not([open]) { flex:0 0 auto; }
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer details[open] { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.fjg-vcca-follow-panel .fjg-vcca-actions-footer details[open] summary {
+  position:sticky; top:0; z-index:1; background:var(--background-primary);
+}
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-actions-footer:has(details[open]) { max-height:max(180px,38%); }

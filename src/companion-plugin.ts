@@ -288,7 +288,7 @@ export default class CompanionPlugin extends Plugin {
     return panel;
   }
 
-  unmount(panel: ActionPanel): void { this.panels.delete(panel); }
+  unmount(panel: ActionPanel): void { panel.dispose(); this.panels.delete(panel); }
 
   private refresh(): void {
     if (this.pending) return;
@@ -524,21 +524,41 @@ class ActionPanel {
   private collapsed = false;
   private filter = "";
   private readonly root: HTMLElement;
+  private readonly header: HTMLElement;
+  private openActionGroup: "folder" | "note" | null = null;
   private browserScroll = 0;
+  private shortcutPreference: boolean | null = null;
+  private resizeObserver?: ResizeObserver;
 
   constructor(private readonly plugin: CompanionPlugin, host: HTMLElement, private readonly dismiss?: () => void) {
     host.addClass("fjg-vcca-sidebar-host");
     const frame = host.createDiv({ cls: "fjg-vcca-panel fjg-vcca-follow-panel" });
-    const header = frame.createDiv({ cls: "fjg-vcca-home-bar" });
+    const header = this.header = frame.createDiv({ cls: "fjg-vcca-home-bar" });
     if (!dismiss) header.createEl("h3", { text: "Quick Actions" });
     renderPersistentShortcuts(header, action=>{this.dismiss?.();void this.plugin.globalShortcut(action);});
     const shortcuts = header.querySelector<HTMLElement>(".fjg-vcca-global-shortcuts")!;
     const utility=header.createDiv({cls:"fjg-vcca-header-utility"});
+    // Keep the collapse control reachable even on extremely short sidebars.
+    header.insertBefore(utility, shortcuts);
     this.button(utility,"square-pen","Quick Capture",()=>this.plugin.capture(),!this.plugin.canCapture);
     const collapse = utility.createEl("button",{cls:"fjg-vcca-shortcut-toggle",text:"Collapse shortcuts",attr:{type:"button","aria-expanded":"true"}});
-    collapse.onclick=()=>{shortcuts.hidden=!shortcuts.hidden;collapse.textContent=shortcuts.hidden?"Show shortcuts":"Collapse shortcuts";collapse.setAttribute("aria-expanded",String(!shortcuts.hidden));};
+    const showShortcuts=(visible:boolean)=>{
+      shortcuts.hidden=!visible;
+      collapse.textContent=visible?"Collapse shortcuts":"Show shortcuts";
+      collapse.setAttribute("aria-expanded",String(visible));
+    };
+    collapse.onclick=()=>{this.shortcutPreference=shortcuts.hidden;showShortcuts(this.shortcutPreference);};
+    // On a short mobile/landscape sidebar, prioritize the folder list. Every
+    // shortcut remains mounted and one tap restores its full labeled grid.
+    this.resizeObserver=new ResizeObserver(()=>{
+      if(this.shortcutPreference===null && frame.clientHeight>0)showShortcuts(frame.clientHeight>=600);
+    });
+    this.resizeObserver.observe(frame);
     this.root = frame.createDiv({ cls: "fjg-vcca-panel-body" });
+    this.header.querySelector("[data-global-action=new-note] span:last-child")?.setText("New note · active");
   }
+
+  dispose():void { this.resizeObserver?.disconnect(); }
 
   private textFor(folder: TFolder): string { return folder.isRoot() ? "Vault root" : folder.path; }
   private button(host: HTMLElement, icon: string, label: string, action: () => void, disabled = false, description?: string): HTMLButtonElement {
@@ -578,13 +598,27 @@ class ActionPanel {
     const folder=this.history.current!;const entries=this.plugin.listFolder(folder);
     const state=JSON.stringify([contextKey,folder.path,entries.map(e=>e.path),this.pinned,this.collapsed,this.history.canBack,this.history.canForward,this.plugin.hasBridge,this.plugin.canCapture]);
     if(!force&&state===this.key)return;this.key=state;this.root.empty();
+    const activeTarget = selection?.folder ?? this.plugin.app.vault.getRoot();
+    const newNote = this.header.querySelector<HTMLButtonElement>("[data-global-action=new-note]");
+    if(newNote){
+      newNote.title = "Create a note in the active note or selected folder: " + this.textFor(activeTarget);
+      newNote.setAttribute("aria-label", "New note in active folder: " + this.textFor(activeTarget));
+    }
     const browser=this.root.createEl("section",{cls:"fjg-vcca-browser",attr:{"aria-label":"Current folder browser"}});
+    browser.toggleClass("is-collapsed",this.collapsed);
     const heading=browser.createDiv({cls:"fjg-vcca-browser-heading"});
     heading.createEl("strong",{text:folder.isRoot()?"Vault root":folder.name});
     const toggle=this.button(heading,this.collapsed?"panel-left-open":"panel-left-close",this.collapsed?"Show files":"Hide files",()=>{this.collapsed=!this.collapsed;this.render(true);});toggle.setAttribute("aria-expanded",String(!this.collapsed));
     const context=browser.createDiv({cls:"fjg-vcca-current-context",attr:{"aria-live":"polite"}});
-    context.createEl("small",{text:this.textFor(folder)});
-    context.createEl("small",{text:selection?.file?`Active: ${selection.file.name}${selection.folder!==folder?" · "+selection.folder.path:""}`:selection?"Selected VCC folder":"No active note · browsing folder"});
+    context.createEl("small",{text:this.textFor(folder),attr:{title:this.textFor(folder)}});
+    context.setAttribute("aria-label", "Browsing folder and active note");
+    // The active file is already highlighted in the file list. Avoid repeating
+    // its entire name above the list unless the context differs or files are hidden.
+    if(selection?.file && (this.collapsed || selection.folder!==folder)){
+      context.createEl("small",{text:`Active: ${selection.file.name}${selection.folder!==folder?" · "+selection.folder.path:""}`});
+    } else if(!selection){
+      context.createEl("small",{text:"No active note · browsing folder"});
+    }
     const modes=browser.createDiv({cls:"fjg-vcca-mode-row"});
     const follow=this.button(modes,"locate-fixed","Follow active note",()=>this.follow());follow.setAttribute("aria-pressed",String(!this.pinned));
     const pin=this.button(modes,this.pinned?"pin-off":"pin",this.pinned?"Unpin folder":"Pin folder",()=>{if(this.pinned)this.follow();else{this.pinned=true;this.render(true);}});pin.setAttribute("aria-pressed",String(this.pinned));
@@ -601,19 +635,45 @@ class ActionPanel {
           row.dataset.path=entry.path;if(entry===selection?.file)row.setAttribute("aria-current","true");if(entry instanceof TFolder)row.addClass("fjg-vcca-folder-row");
         }
         if(!matches.length)rows.createEl("small",{text:"No matching files or folders."});
-      };input.oninput=()=>{this.filter=input.value;paint();};paint();rows.scrollTop=this.browserScroll;rows.addEventListener("scroll",()=>{this.browserScroll=rows.scrollTop;});
+      };input.oninput=()=>{this.filter=input.value;this.browserScroll=0;paint();rows.scrollTop=0;};paint();
+      rows.scrollTop=this.browserScroll;
+      rows.addEventListener("scroll",()=>{this.browserScroll=rows.scrollTop;});
+      if(contextChanged && !this.pinned){
+        rows.ownerDocument.defaultView?.requestAnimationFrame(()=>{
+          if(!rows.isConnected)return;
+          const active=rows.querySelector<HTMLElement>("[aria-current=true]");
+          if(!active)return;
+          const visible=rows.getBoundingClientRect(), bounds=active.getBoundingClientRect();
+          if(bounds.top<visible.top)rows.scrollTop+=bounds.top-visible.top;
+          else if(bounds.bottom>visible.bottom)rows.scrollTop+=bounds.bottom-visible.bottom;
+        });
+      }
     }
-    const details=this.root.createEl("details",{cls:"fjg-vcca-folder-actions"});details.createEl("summary",{text:"Folder actions"});
+    const footer=this.root.createDiv({cls:"fjg-vcca-actions-footer",attr:{"aria-label":"Other actions"}});
+    const section=(group:"folder"|"note",label:string,cls:string)=>{
+      const details=footer.createEl("details",{cls});
+      details.open=this.openActionGroup===group;
+      const summary=details.createEl("summary",{text:label});
+      summary.addEventListener("click",event=>{
+        event.preventDefault();
+        this.openActionGroup=details.open?null:group;
+        // An accordion keeps the other action group compact; no re-render of the list.
+        for(const sibling of Array.from(footer.querySelectorAll("details")))sibling.open=sibling===details&&this.openActionGroup!==null;
+      });
+      return details;
+    };
+    const details=section("folder","Folder actions","fjg-vcca-folder-actions");
+    details.title = "Actions for the browsed folder: " + this.textFor(folder);
     const actions=details.createDiv({cls:"fjg-vcca-grid"});
     this.button(actions,"folder-search","Browse This Folder",()=>{this.follow();});
     this.button(actions,"folder-open","Open folder overview",()=>void this.plugin.browserFolderAction(folder,"overview"),!this.plugin.hasBridge);
-    this.button(actions,"file-plus","New note",()=>void this.plugin.browserFolderAction(folder,"new-note"),!this.plugin.hasBridge);
+    const newHere=this.button(actions,"file-plus","New note here",()=>void this.plugin.browserFolderAction(folder,"new-note"),!this.plugin.hasBridge,"Create a note in the browsed folder: "+this.textFor(folder));
+    newHere.setAttribute("aria-label","New note here: "+this.textFor(folder));
     this.button(actions,"messages-square","Talk to Folder",()=>void this.plugin.browserFolderAction(folder,"talk-folder"),folder.isRoot()||!this.plugin.hasBridge);
     this.button(actions,"list-tree","Copy Markdown index",()=>void this.plugin.browserFolderAction(folder,"copy-index"),folder.isRoot()||!this.plugin.hasBridge);
     if(selection){
       const item=selection.file??selection.folder;
-      const target=this.root.createEl("details",{cls:"fjg-vcca-target-actions"});
-      target.createEl("summary",{text:selection.file?"Current note actions":"Selected folder actions"});
+      const target=section("note",selection.file?"Current note actions":"Selected folder actions","fjg-vcca-target-actions");
       const grid=target.createDiv({cls:"fjg-vcca-grid"});
       this.button(grid,"folder-open","Browse folder",()=>{if(this.currentItem(selection))this.follow();});
       this.button(grid,"locate-fixed","Reveal in Vault Center",()=>{if(this.currentItem(selection))void this.plugin.browserFolderAction(selection.folder,"reveal");},!this.plugin.hasBridge);
