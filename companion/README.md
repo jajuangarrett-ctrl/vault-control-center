@@ -1,4 +1,7 @@
-## Reading-first sidebar (0.1.14)
+## Reading-first sidebar (0.1.15)
+
+Mobile shortcuts, folder actions, and current-note actions use matching compact icon cards with a two-row viewport and scroll snapping. Expanded sections retain their full page rather than competing for a clipped footer.
+
 
 Mobile file rows now grow with wrapped filenames, even under fixed-height native button styles. Short single-line rows retain compact 44px touch targets.
 
