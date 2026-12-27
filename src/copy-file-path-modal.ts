@@ -1,6 +1,11 @@
 import { App, FuzzySuggestModal, Notice, TFile, TFolder, type TAbstractFile } from "obsidian";
 import { pathIsWithin } from "./data";
 
+/** Exclude Objective Manager companion notes from this copy-only picker.
+ * Keep real Markdown documents and all other file types available. */
+const isCopyableDocument = (name:string):boolean =>
+  name !== "_folder-home-summary.json" && !/\s[-–—]\s*(?:objective|updates)\.md$/i.test(name);
+
 /** Offer only actual files belonging to the folder captured when the button
  * was clicked. Display the full vault-relative name to disambiguate duplicates. */
 export class CopyFilePathModal extends FuzzySuggestModal<TFile> {
@@ -19,7 +24,7 @@ export class CopyFilePathModal extends FuzzySuggestModal<TFile> {
   private inFolder(file: TFile): boolean {
     return this.live(this.folder) && this.folder.path === this.folderPath &&
       this.live(file) && (this.folder.isRoot() || pathIsWithin(file.path,this.folderPath)) &&
-      file.name !== "_folder-home-summary.json";
+      isCopyableDocument(file.name);
   }
   getItems(): TFile[] {
     return [...this.originalPaths.keys()].filter(file=>file.path===this.originalPaths.get(file)&&this.inFolder(file))
