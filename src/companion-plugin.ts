@@ -138,8 +138,8 @@ export default class CompanionPlugin extends Plugin {
   onload(): void {
     this.enabled = true;
     this.registerView(COMPANION_VIEW, (leaf) => new CompanionView(leaf, this));
-    this.addRibbonIcon("panel-left", "Open Vault Center Companion", () => void this.openActions());
-    this.addCommand({ id: "open-actions", name: "Open quick actions", callback: () => void this.openActions() });
+    this.addRibbonIcon("panel-left", "Toggle Vault Center Quick Actions", () => void this.toggleActions());
+    this.addCommand({ id: "open-actions", name: "Toggle Quick Actions", callback: () => void this.toggleActions() });
     this.addCommand({ id: "open-quick-actions-menu", name: "Open Vault Quick Actions menu", callback: () => this.openQuickActions() });
     this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
       this.trackReadingLeaf(leaf);
@@ -232,7 +232,7 @@ export default class CompanionPlugin extends Plugin {
 
   async openFolderSidebar(origin?: WorkspaceLeaf): Promise<void> {
     if (origin) this.trackReadingLeaf(origin);
-    await this.openActions();
+    await this.toggleActions();
     this.refresh();
   }
 
@@ -300,6 +300,29 @@ export default class CompanionPlugin extends Plugin {
       this.pending = false;
       for (const panel of this.panels) panel.render();
     });
+  }
+
+  /** Toggle only a currently visible Quick Actions dock. If another native
+   *  tab is selected, reveal Quick Actions instead of hiding that tab. Keep
+   *  the sidebar leaf mounted so browser history, filters and pins survive. */
+  async toggleActions(): Promise<void> {
+    if (!this.enabled || this.opening) return;
+    const workspace = this.app.workspace;
+    const leaves = workspace.getLeavesOfType(COMPANION_VIEW);
+    for (const leaf of leaves) {
+      const root = leaf.getRoot();
+      const dock = root === workspace.leftSplit || leaf.parent === workspace.leftSplit ? workspace.leftSplit
+        : root === workspace.rightSplit || leaf.parent === workspace.rightSplit ? workspace.rightSplit : null;
+      // A collapsed mobile drawer can retain a laid-out offscreen element.
+      // A hidden sibling tab has no layout rectangle on desktop or mobile.
+      const rect = leaf.view.containerEl.getBoundingClientRect();
+      if (dock && !dock.collapsed && rect.width > 0 && rect.height > 0 &&
+          leaf.view.containerEl.checkVisibility?.() !== false) {
+        dock.collapse();
+        return;
+      }
+    }
+    await this.openActions();
   }
 
   async openActions(reveal = true): Promise<void> {
