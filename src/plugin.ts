@@ -202,7 +202,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     });
     this.addCommand({
       id: "copy-current-folder-path",
-      name: "Copy current dashboard folder path",
+      name: "Copy current dashboard folder relative path",
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(VaultControlCenterView);
         if (!view?.canCopyCurrentFolderPath()) return false;

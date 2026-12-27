@@ -19,7 +19,7 @@ export class CopyFilePathModal extends FuzzySuggestModal<TFile> {
       if (this.inFolder(file)) this.originalPaths.set(file,file.path);
     }
     this.setPlaceholder("Choose a file to copy its full system path");
-    this.setInstructions([{command:"↑↓",purpose:"Choose file"},{command:"↵",purpose:"Copy full file path"},{command:"esc",purpose:"Cancel"}]);
+    this.setInstructions([{command:"↑↓",purpose:"Choose file"},{command:"↵",purpose:"Copy File System Path"},{command:"esc",purpose:"Cancel"}]);
   }
   private inFolder(file: TFile): boolean {
     return this.live(this.folder) && this.folder.path === this.folderPath &&
@@ -33,7 +33,7 @@ export class CopyFilePathModal extends FuzzySuggestModal<TFile> {
   getItemText(file:TFile):string { return file.path; }
   onChooseItem(file:TFile):void {
     if (!(file instanceof TFile) || file.path !== this.originalPaths.get(file) || !this.inFolder(file)) {
-      new Notice("That file or folder changed. Open Copy file path again.");
+      new Notice("That file or folder changed. Open Copy File System Path again.");
       return;
     }
     void this.copy(file);

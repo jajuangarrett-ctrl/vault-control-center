@@ -23,7 +23,7 @@
     assert(!button(sheet()),"Mobile sheet exposes Finder");
     return "PASS mobile Finder omission in sidebar and sheet";
   }
-  const b=button(panel());assert(b&&!b.disabled&&b.previousElementSibling?.textContent.trim()==="Copy Path","Folder Finder button not beside Copy Path");b.click();await delay();
+  const b=button(panel());assert(b&&!b.disabled&&b.previousElementSibling?.textContent.trim()==="Copy Relative Path","Folder Finder button not beside Copy Relative Path");b.click();await delay();
   assert(captured.pop()===dir,"Folder action sent wrong object");
   await view.companionPreview(file);await delay();
   assert(button(panel()),"File action missing");button(panel()).click();await delay();

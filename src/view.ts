@@ -1090,16 +1090,17 @@ export class VaultControlCenterView extends ItemView {
       return false;
     }
     if (fullPath) {
-      const adapter = this.app.vault.adapter;
-      if (adapter && "getFullPath" in adapter && typeof adapter.getFullPath === "function") {
-        const resolvedPath: unknown = adapter.getFullPath(normalizedPath);
-        if (typeof resolvedPath === "string" && resolvedPath && resolvedPath !== normalizedPath) {
-          return copyText(resolvedPath, "Copied full folder path.");
+      try {
+        const adapter = this.app.vault.adapter;
+        if (adapter && "getFullPath" in adapter && typeof adapter.getFullPath === "function") {
+          const resolvedPath: unknown = adapter.getFullPath(normalizedPath);
+          if (isSystemAbsolutePath(resolvedPath)) return copyText(resolvedPath, "Copied folder system path.");
         }
-      }
-      return copyText(normalizedPath, "Full folder path unavailable. Copied vault-relative path instead.");
+      } catch { /* This device may not expose an absolute path. */ }
+      new Notice("System path unavailable. Nothing copied. Use Copy Relative Path instead.");
+      return false;
     }
-    return copyText(normalizedPath, `Copied folder path: ${normalizedPath}`);
+    return copyText(normalizedPath, `Copied relative folder path: ${normalizedPath}`);
   }
 
   private async copyFullBrowserFolderPath(path: string): Promise<void> {
@@ -1120,7 +1121,7 @@ export class VaultControlCenterView extends ItemView {
       const full = "getFullPath" in adapter && typeof adapter.getFullPath === "function"
         ? adapter.getFullPath(entry instanceof TFolder && entry.isRoot() ? "" : entry.path) : null;
       if (isSystemAbsolutePath(full)) {
-        await copyText(full, entry instanceof TFolder ? "Copied full folder path." : "Copied full file path.");
+        await copyText(full, entry instanceof TFolder ? "Copied folder system path." : "Copied file system path.");
         return;
       }
     } catch { /* There is no stable device path for this item. */ }
@@ -1129,11 +1130,11 @@ export class VaultControlCenterView extends ItemView {
 
   private renderOverviewPathButtons(parent: HTMLElement, path: string): void {
     createButton(parent, {
-      label:"Copy folder path", icon:"folder", className:"fjg-vcc-copy-overview-folder",
+      label:"Copy Folder System Path", icon:"folder", className:"fjg-vcc-copy-overview-folder",
       title:"Copy this folder's full system path to the clipboard", onClick:()=>void this.copyFullBrowserFolderPath(path),
     });
     createButton(parent, {
-      label:"Copy file path", icon:"file-text", className:"fjg-vcc-copy-overview-file",
+      label:"Copy File System Path", icon:"file-text", className:"fjg-vcc-copy-overview-file",
       title:"Choose a file within this folder to copy its full system path", onClick:()=>{
         const folder = path ? this.app.vault.getFolderByPath(path) : this.app.vault.getRoot();
         if (!folder || !this.companionEntryIsLive(folder)) { new Notice("That folder is no longer available."); return; }

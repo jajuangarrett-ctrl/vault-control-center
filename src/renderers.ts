@@ -820,15 +820,15 @@ function renderFolderCollection(
   });
   renderNewNoteButton(copyActions, folderView.path, context.newNote);
   createButton(copyActions, {
-    label: "Copy folder path",
+    label: "Copy Folder System Path",
     icon: "folder-closed",
     className: "fjg-vcc-folder-copy-path",
-    ariaLabel: `Copy full folder path for ${folderView.name}`,
-    title: "Copy the current folder's full path on this device",
+    ariaLabel: `Copy folder system path for ${folderView.name}`,
+    title: "Copy the current folder's absolute system path on this device",
     onClick: () => context.copyFolderPath(folderView.path, true),
   });
   createButton(copyActions, {
-    label: "Copy path",
+    label: "Copy Relative Path",
     icon: "copy",
     className: "fjg-vcc-folder-copy-path",
     ariaLabel: `Copy vault-relative path for ${folderView.name}`,

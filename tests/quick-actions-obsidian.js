@@ -57,13 +57,13 @@ try {
   let copied;
   try {
     Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:async path=>{copied=path}});
-    reading.click(); await wait(); press('Copy Path'); await wait();
-    must(copied===other,'Copy Path did not copy the exact vault-relative path');
+    reading.click(); await wait(); press('Copy Relative Path'); await wait();
+    must(copied===other,'Copy Relative Path did not copy the exact vault-relative path');
   } finally {
     if(write) Object.defineProperty(navigator.clipboard,'writeText',write);
     else delete navigator.clipboard.writeText;
   }
-  report.push('exact Copy Path');
+  report.push('exact Copy Relative Path');
   await w.revealLeaf(leaf);
   const orig = app.plugins.getPlugin;
   try {
