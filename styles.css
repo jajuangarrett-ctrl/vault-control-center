@@ -5516,3 +5516,7 @@ body[data-fjg-vcc-dark-palette="vault-duo"] .fjg-vcca-panel button[aria-current=
 .fjg-vcc-global-history-empty{color:var(--vcc-text-muted);padding:12px 10px;border-top:1px solid var(--vcc-border);}
 body.is-mobile .fjg-vcc .fjg-vcc-global-history-button{min-width:36px;width:36px;min-height:40px;height:40px;}
 body.is-mobile .fjg-vcc .fjg-vcc-global-list .fjg-vcc-global-history-row{min-height:44px;}
+
+/* Preserve compact wrapping and full touch targets for explicit path actions. */
+.fjg-vcc .fjg-vcc-copy-overview-folder,.fjg-vcc .fjg-vcc-copy-overview-file{max-width:100%;white-space:normal;}
+body.is-mobile .fjg-vcc .fjg-vcc-copy-overview-folder,body.is-mobile .fjg-vcc .fjg-vcc-copy-overview-file{min-height:44px;height:auto;}
