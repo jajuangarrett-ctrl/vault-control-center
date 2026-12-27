@@ -1,4 +1,7 @@
-## Reading-first sidebar (0.1.13)
+## Reading-first sidebar (0.1.14)
+
+Mobile file rows now grow with wrapped filenames, even under fixed-height native button styles. Short single-line rows retain compact 44px touch targets.
+
 
 Expanded action sections stay grouped without large blank gaps. Section visibility survives switching shortcuts and remounting the sidebar during the session; current-note actions remain in place even without a selection, with a clear empty state. Removed container-level hover bubbles without removing accessible control labels.
 

@@ -436,3 +436,35 @@
   border:1px solid var(--background-modifier-border); border-radius:8px; padding:5px;
 }
 .is-mobile .fjg-vcca-follow-panel .fjg-vcca-browser-controls .fjg-vcca-desktop-parent { display:none; }
+
+/* File rows must size to their wrapped filename. Some mobile host styles
+   impose a fixed native button height, which otherwise makes long labels
+   spill into adjacent rows. Keep short rows compact and long rows readable. */
+.fjg-vcca-follow-panel .fjg-vcca-rows {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+}
+.fjg-vcca-follow-panel .fjg-vcca-rows > button[data-path] {
+  box-sizing:border-box;
+  flex:0 0 auto;
+  height:auto;
+  max-height:none;
+  align-items:center;
+  overflow:hidden;
+}
+.fjg-vcca-follow-panel .fjg-vcca-rows > button[data-path] > span:last-child {
+  display:block;
+  flex:1 1 auto;
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  line-height:1.25;
+}
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-rows > button[data-path] {
+  height:auto!important;
+  max-height:none!important;
+  min-height:44px;
+  padding-block:6px;
+}
