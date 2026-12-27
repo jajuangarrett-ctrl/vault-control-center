@@ -5497,3 +5497,23 @@ body[data-fjg-vcc-dark-palette="vault-duo"] .fjg-vcca-panel button[aria-current=
   background: var(--vcc-palette-hover);
   color: var(--vcc-palette-accent);
 }
+
+/* Local, per-vault search history: one compact clock button and rows in the
+   existing results overlay, keeping both search fields independently scoped. */
+.fjg-vcc .fjg-vcc-global-history-button {
+  display:grid;place-items:center;flex:0 0 auto;min-width:28px;width:28px;min-height:28px;height:28px;
+  padding:3px;border:0;background:transparent;color:var(--vcc-text-muted);box-shadow:none;border-radius:6px;
+}
+.fjg-vcc .fjg-vcc-global-history-button:hover,.fjg-vcc .fjg-vcc-global-history-button:focus-visible{color:var(--vcc-text);background:var(--vcc-surface-hover);}
+.fjg-vcc-global-result-actions{display:flex;gap:5px;align-items:center;flex:0 0 auto;}
+.fjg-vcc-global-result-actions button[hidden]{display:none;}
+.fjg-vcc .fjg-vcc-global-list .fjg-vcc-global-history-row{
+  width:100%;min-height:42px;height:auto;display:flex;justify-content:flex-start;align-items:center;
+  gap:8px;padding:8px 10px;border-top:1px solid var(--vcc-border);border-radius:0;text-align:left;
+  background:transparent;color:var(--vcc-text);box-shadow:none;
+}
+.fjg-vcc .fjg-vcc-global-history-row:hover,.fjg-vcc .fjg-vcc-global-history-row:focus-visible{background:var(--vcc-surface-hover);}
+.fjg-vcc-global-history-query{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.3;}
+.fjg-vcc-global-history-empty{color:var(--vcc-text-muted);padding:12px 10px;border-top:1px solid var(--vcc-border);}
+body.is-mobile .fjg-vcc .fjg-vcc-global-history-button{min-width:36px;width:36px;min-height:40px;height:40px;}
+body.is-mobile .fjg-vcc .fjg-vcc-global-list .fjg-vcc-global-history-row{min-height:44px;}

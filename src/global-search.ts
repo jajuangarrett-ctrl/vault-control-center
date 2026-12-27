@@ -1,5 +1,6 @@
 import { App, TFile, TFolder, type TAbstractFile } from "obsidian";
 import { createControlButton, createIcon } from "./dom";
+import { readRecentSearches, rememberSearch, recentSearchKey, type SearchMode } from "./recent-search";
 
 export type NameSearchEntry = { name: string; path: string };
 export function rankNamePaths<T extends NameSearchEntry>(entries: T[], raw: string): T[] {
@@ -19,7 +20,7 @@ export function rankNamePaths<T extends NameSearchEntry>(entries: T[], raw: stri
     a.entry.path.localeCompare(b.entry.path)).map(m=>m.entry);
 }
 
-type Mode = "names" | "omni";
+type Mode = SearchMode;
 type OmniApi = { search(query:string): Promise<{path:string}[]> };
 type Host = { plugins?: {getPlugin(id:string): {api?:OmniApi} | null} };
 export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:TAbstractFile)=>boolean,
@@ -33,21 +34,41 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
   result.hidden=true;
   const head=result.createDiv({cls:"fjg-vcc-global-result-head"});
   const status=head.createEl("span",{attr:{role:"status"}});
-  const close=createControlButton(head,{text:"Close",attr:{type:"button","aria-label":"Close search results"}});
+  const headActions=head.createDiv({cls:"fjg-vcc-global-result-actions"});
+  const erase=createControlButton(headActions,{text:"Clear history",attr:{type:"button","aria-label":"Clear recent searches"}});
+  erase.hidden=true;
+  const close=createControlButton(headActions,{text:"Close",attr:{type:"button","aria-label":"Close search results"}});
   const list=result.createDiv({cls:"fjg-vcc-global-list"});
   let mode:Mode|null=null, timer:number|null=null, generation=0, disposed=false, opening=false;
   let rows:(TFile|TFolder)[]=[];
   let limit=0;
-  const clear=()=>{
+  let showingHistory=false, settled:{mode:Mode;query:string}|null=null;
+  // Obsidian's vault-scoped local storage deliberately keeps private queries
+  // on this device; it does not put them into synced plugin settings.
+  const recent=(key:Mode):string[]=>{
+    try{return readRecentSearches(app.loadLocalStorage(recentSearchKey(key)));}catch{return [];}
+  };
+  const remember=(key:Mode,query:string)=>{
+    try{app.saveLocalStorage(recentSearchKey(key),rememberSearch(recent(key),query));}catch{/* Search still works if persistence is unavailable. */}
+  };
+  const commitSettled=()=>{
+    if(settled){remember(settled.mode,settled.query);settled=null;}
+  };
+  const clearDisplay=()=>{
     generation++;
     if(timer!==null)win.clearTimeout(timer);
     timer=null; result.hidden=true; mode=null; list.empty(); rows=[]; limit=0;
+    erase.hidden=true; showingHistory=false;
   };
+  const clear=()=>{commitSettled();clearDisplay();};
   const choose=async(entry:TFile|TFolder)=>{
     if(opening||disposed)return;
     opening=true;
+    // Record the actual query before opening a result can remount the view.
+    if(mode)remember(mode,inputs[mode].value);
+    settled=null;
     try{
-      if(visible(entry) && await open(entry,mode)){clear(); for(const input of Object.values(inputs))input.value="";}
+      if(visible(entry) && await open(entry,mode)){clearDisplay(); for(const input of Object.values(inputs))input.value="";}
       else status.setText("That item is no longer available in Vault Control Center.");
     }catch{status.setText("Could not open that result.");}
     finally{opening=false;}
@@ -72,12 +93,39 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
       more.addEventListener("click",renderRows);
     }
   };
+  const history=(next:Mode)=>{
+    if(disposed)return;
+    commitSettled();clearDisplay();
+    mode=next;showingHistory=true;result.hidden=false;
+    status.setText("Recently searched");
+    const queries=recent(next);
+    erase.hidden=queries.length===0;
+    if(!queries.length){
+      list.createDiv({cls:"fjg-vcc-global-history-empty",text:"Your last five searches will appear here."});
+      return;
+    }
+    for(const query of queries){
+      const row=createControlButton(list,{cls:"fjg-vcc-global-history-row",attr:{type:"button","aria-label":`Search again: ${query}`}});
+      createIcon(row,"history");
+      row.createSpan({text:query,cls:"fjg-vcc-global-history-query"});
+      row.addEventListener("click",()=>{
+        remember(next,query);
+        inputs[next].value=query;
+        inputs[next].focus();
+        run(next);
+      });
+    }
+  };
   const run=(next:Mode)=>{
     if(disposed)return;
+    const query=inputs[next].value.trim();
+    if(!query){history(next);return;}
+    if(mode!==next)commitSettled();
+    else settled=null; // Do not record intermediate keystrokes.
     if(timer!==null)win.clearTimeout(timer);
-    mode=next; const id=++generation; const query=inputs[next].value.trim();
+    mode=next; showingHistory=false;erase.hidden=true;
+    const id=++generation;
     rows=[];limit=0;list.empty();
-    if(!query){clear();return;}
     result.hidden=false;status.setText("Searching…");
     timer=win.setTimeout(async()=>{
       try{
@@ -99,6 +147,7 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
         }
         if(disposed||id!==generation||!rail.isConnected)return;
         rows=matches;
+        settled={mode:next,query};
         status.setText(`${matches.length} ${next==="names"?"file/folder":"content"} result${matches.length===1?"":"s"}`);
         renderRows();
       }catch{
@@ -111,16 +160,33 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
     createIcon(field,icon);
     const input=field.createEl("input",{attr:{type:"search",placeholder,"aria-label":label,title:label}});
     inputs[key]=input;
+    const recentButton=createControlButton(field,{cls:"fjg-vcc-global-history-button",attr:{type:"button","aria-label":`Recently searched · ${placeholder}`,title:`Recently searched · ${placeholder}`}});
+    createIcon(recentButton,"history");
+    recentButton.addEventListener("click",()=>history(key));
     input.addEventListener("input",e=>{if(!(e as InputEvent).isComposing) run(key);});
     input.addEventListener("compositionend",()=>run(key));
-    input.addEventListener("focus",()=>{if(input.value.trim())run(key);else clear();});
+    input.addEventListener("focus",()=>{if(input.value.trim())run(key);else history(key);});
+    input.addEventListener("click",()=>{if(result.hidden||mode!==key){if(input.value.trim())run(key);else history(key);}});
     input.addEventListener("keydown",e=>{
       if(e.key==="Escape"){e.preventDefault();clear();input.blur();}
-      if(e.key==="Enter"){e.preventDefault();list.querySelector<HTMLButtonElement>(".fjg-vcc-global-row")?.click();}
-      if(e.key==="ArrowDown"){const first=list.querySelector<HTMLButtonElement>(".fjg-vcc-global-row");if(first){e.preventDefault();first.focus();}}
+      if(e.key==="Enter"&&!e.isComposing){e.preventDefault();if(showingHistory)list.querySelector<HTMLButtonElement>(".fjg-vcc-global-history-row")?.click();else{remember(key,input.value);settled=null;list.querySelector<HTMLButtonElement>(".fjg-vcc-global-row")?.click();}}
+      if(e.key==="ArrowDown"){const first=list.querySelector<HTMLButtonElement>(".fjg-vcc-global-row,.fjg-vcc-global-history-row");if(first){e.preventDefault();first.focus();}}
     });
   }
-  result.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();const input=mode?inputs[mode]:undefined;clear();input?.blur();}});
+  result.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){e.preventDefault();const input=mode?inputs[mode]:undefined;clear();input?.blur();}
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      const choices=Array.from(list.querySelectorAll<HTMLButtonElement>(".fjg-vcc-global-row,.fjg-vcc-global-history-row"));
+      const index=choices.indexOf(doc.activeElement as HTMLButtonElement);
+      if(index!==-1){e.preventDefault();const next=index+(e.key==="ArrowDown"?1:-1);if(next<0&&mode)inputs[mode].focus();else choices[Math.min(next,choices.length-1)]?.focus();}
+    }
+  });
+  erase.addEventListener("click",()=>{
+    if(!mode||!showingHistory)return;
+    const key=mode;
+    try{app.saveLocalStorage(recentSearchKey(key),[]);}catch{/* No external state to clear. */}
+    history(key);
+  });
   close.addEventListener("click",clear);
   const onOutside=(event:PointerEvent)=>{if(!rail.contains(event.target as Node)) clear();};
   doc.addEventListener("pointerdown",onOutside,true);
