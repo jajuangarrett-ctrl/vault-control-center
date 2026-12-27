@@ -3,6 +3,7 @@ import { mountGlobalSearch } from "./global-search";
 import { bindEditorKeyboardSwipe, hideEmbeddedEditorKeyboard } from "./mobile-editor-keyboard";
 import { buildFolderMarkdownIndex, renderLiveFolderOverview, type FolderFocusSession } from "./live-folder-overview";
 import { isSystemAbsolutePath } from "./folder-path-copy";
+import { CopyFilePathModal } from "./copy-file-path-modal";
 import { NewNoteModal } from "./new-note-modal";
 import { NewFolderModal } from "./new-folder-modal";
 import { newFolderName } from "./new-folder-name";
@@ -1112,16 +1113,38 @@ export class VaultControlCenterView extends ItemView {
       new Notice("That folder is no longer available.");
       return;
     }
+    await this.copyFullBrowserEntryPath(entry);
+  }
+
+  private async copyFullBrowserEntryPath(entry: TFile | TFolder): Promise<void> {
+    if (!this.companionEntryIsLive(entry)) { new Notice("That item is no longer available."); return; }
     try {
-      const adapter = vault.adapter;
+      const adapter = this.app.vault.adapter;
       const full = "getFullPath" in adapter && typeof adapter.getFullPath === "function"
-        ? adapter.getFullPath(entry.isRoot() ? "" : entry.path) : null;
+        ? adapter.getFullPath(entry instanceof TFolder && entry.isRoot() ? "" : entry.path) : null;
       if (isSystemAbsolutePath(full)) {
-        await copyText(full, "Copied full folder path.");
+        await copyText(full, entry instanceof TFolder ? "Copied full folder path." : "Copied full file path.");
         return;
       }
-    } catch { /* There is no stable device path for this folder. */ }
+    } catch { /* There is no stable device path for this item. */ }
     new Notice("Full system paths are not available here. Nothing copied.");
+  }
+
+  private renderOverviewPathButtons(parent: HTMLElement, path: string): void {
+    createButton(parent, {
+      label:"Copy folder path", icon:"folder", className:"fjg-vcc-copy-overview-folder",
+      title:"Copy this folder's full system path to the clipboard", onClick:()=>void this.copyFullBrowserFolderPath(path),
+    });
+    createButton(parent, {
+      label:"Copy file path", icon:"file-text", className:"fjg-vcc-copy-overview-file",
+      title:"Choose a file within this folder to copy its full system path", onClick:()=>{
+        const folder = path ? this.app.vault.getFolderByPath(path) : this.app.vault.getRoot();
+        if (!folder || !this.companionEntryIsLive(folder)) { new Notice("That folder is no longer available."); return; }
+        const modal = new CopyFilePathModal(this.app,folder,entry=>this.companionEntryIsLive(entry),file=>this.copyFullBrowserEntryPath(file));
+        if (!modal.getItems().length) { new Notice("No available files in this folder."); return; }
+        modal.open();
+      },
+    });
   }
 
   private folderHomeKey(path: string): string { return this.route + ":" + path; }
@@ -1197,6 +1220,7 @@ export class VaultControlCenterView extends ItemView {
       title: "Copy the complete nested file list as Markdown without creating a note",
       onClick: () => void copyText(buildFolderMarkdownIndex(title, path, listFolder), "Copied the folder index as Markdown."),
     });
+    this.renderOverviewPathButtons(actions, path);
     const context = this.renderContext();
     renderLiveFolderOverview(home, {
       path, openSections: state, listFolder,
@@ -1218,6 +1242,7 @@ export class VaultControlCenterView extends ItemView {
       openSavedHomepage: folder => this.plugin.homepages.openDefault(folder, this.leaf),
       folderAction: (parent, folder) => {
         this.renderTalkToFolderButton(parent, folder);
+        if (this.folderFocusByOverview.get(key)?.path === folder) this.renderOverviewPathButtons(parent,folder);
         void this.plugin.homepages.mount(parent, folder, () => {}, this.leaf, true);
       },
     });
@@ -1256,6 +1281,7 @@ export class VaultControlCenterView extends ItemView {
     renderNewNoteButton(actions, path, folder => this.newNoteInFolder(folder));
     renderNewFolderButton(actions, path, folder => this.newFolderInFolder(folder));
     this.renderTalkToFolderButton(actions, path);
+    this.renderOverviewPathButtons(actions,path);
     const body = home.createDiv();
     void this.app.vault.cachedRead(note).then(raw => {
       if (!home.isConnected || !this.companionEntryIsLive(note)) return;

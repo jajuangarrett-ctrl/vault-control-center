@@ -31,6 +31,7 @@ Additional features:
 - Native ribbon icon and command-palette actions
 - **Recently searched** in Search All Folders and Omnisearch: shows up to five distinct recent queries when focused empty or via the clock button, newest first. Tap a query to repeat it or clear that search mode’s device-local history.
 - **Talk to Vault** is available on Home and above a file preview. With FJG File Focus Duo enabled, one tap launches or restores its existing chat beside the dashboard when space allows, without switching to another note. On a compact screen, it uses Duo’s compact view. If Duo is unavailable, the shortcut can open Objective Manager’s standard Talk to Dashboard command. Vault Control Center does not manage additional credentials, capture audio, or start a separate session.
+- Folder Overview provides **Copy folder path** (absolute system path) and **Copy file path** (choose a file in the displayed folder or its descendants, without opening it). The existing vault-relative actions remain available.
 - A visible **Copy path** action in the Areas and Programs folder browser that follows drill-down, **Up**, and breadcrumb navigation and copies the current vault-relative folder path for Obsidian Clipper
 - Searchable active HTML home-page cards with title, description, category, folder, modified time, and a reusable native-tab opening flow
 - Explicit **Update previews** regeneration for HTML thumbnails through macOS Quick Look; generated PNGs use stable names in a configurable vault-relative runtime folder

@@ -3,6 +3,7 @@ import { DASHBOARD_VIEW_TYPE } from "./types";
 import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, type CompanionSelection, type CompanionShortcut, type CompanionFolderAction, type VaultCompanionBridge } from "./companion-contract";
 import { exactNoteLink, FolderHistory } from "./companion-navigation";
 import { isExcludedPath, isSensitivePath } from "./data";
+import { isSystemAbsolutePath } from "./folder-path-copy";
 
 const HOME_LABEL = "Vault Control Center Home";
 const OBJECTIVES = "fjg-task-manager:open-dashboard";
@@ -589,6 +590,18 @@ class ActionPanel {
     setIcon(button.createSpan({attr:{"aria-hidden":"true"}}),icon);button.createSpan({text:label});button.addEventListener("click",action);return button;
   }
   private valid(item: TAbstractFile): boolean { return this.plugin.liveEntry(item); }
+  private async copySystemPath(item:TFile|TFolder):Promise<void>{
+    if(!this.valid(item)){new Notice("That item is no longer available.");return;}
+    try{
+      const adapter=this.plugin.app.vault.adapter;
+      const full="getFullPath" in adapter&&typeof adapter.getFullPath==="function"
+        ? adapter.getFullPath(item instanceof TFolder&&item.isRoot()?"":item.path):null;
+      if(isSystemAbsolutePath(full)){
+        await this.copy(full,item instanceof TFolder?"full folder path":"full file path");return;
+      }
+    }catch{/* No stable device path. */}
+    new Notice("Full system paths are not available here. Nothing copied.");
+  }
   private currentItem(selection: CompanionSelection): boolean {
     const now=this.plugin.sidebarSelection;
     if(now?.file===selection.file&&now?.folder===selection.folder&&this.valid(selection.file??selection.folder))return true;
@@ -713,6 +726,10 @@ class ActionPanel {
     newHere.setAttribute("aria-label","New note here: "+this.textFor(folder));
     this.button(actions,"messages-square","Talk to Folder",()=>void this.plugin.browserFolderAction(folder,"talk-folder"),folder.isRoot()||!this.plugin.hasBridge);
     this.button(actions,"list-tree","Copy Markdown index",()=>void this.plugin.browserFolderAction(folder,"copy-index"),folder.isRoot()||!this.plugin.hasBridge);
+    const adapter=this.plugin.app.vault.adapter;
+    if(Platform.isDesktopApp&&"getFullPath" in adapter&&typeof adapter.getFullPath==="function"){
+      this.button(actions,"hard-drive","Copy full folder path",()=>{if(this.valid(folder))void this.copySystemPath(folder);},false,"Copy the browsed folder’s absolute system path");
+    }
     // Keep the section in the same place even when a shortcut has no note.
     // Never retain stale file-specific actions or make the section disappear.
     const target=section("note",selection && !selection.file?"Selected folder actions":"Current note actions","fjg-vcca-target-actions");
@@ -725,8 +742,8 @@ class ActionPanel {
       this.button(grid,"copy","Copy Path",()=>{if(this.currentItem(selection))void this.plugin.copyPath(item.path||"/",this.root.ownerDocument);});
       if(this.plugin.canRevealInFinder)this.button(grid,"folder-open",this.plugin.finderLabel,()=>{if(this.currentItem(selection))void this.plugin.revealInFinder(item,this.root.ownerDocument);});
       this.button(grid,"folder","Copy parent folder",()=>{const parent=selection.file?selection.folder:item.parent;if(this.currentItem(selection)&&parent&&this.valid(parent))void this.copy(parent.isRoot()?"/":parent.path,"parent folder path");},!item.parent);
-      const adapter=this.plugin.app.vault.adapter;if(Platform.isDesktopApp&&"getFullPath" in adapter&&typeof adapter.getFullPath==="function"){
-        const getFullPath=adapter.getFullPath.bind(adapter);this.button(grid,"hard-drive","Copy full path",()=>{if(this.currentItem(selection))void this.copy(String(getFullPath(item.path)),"full path");});
+      if(Platform.isDesktopApp&&"getFullPath" in adapter&&typeof adapter.getFullPath==="function"){
+        this.button(grid,"hard-drive",selection.file?"Copy full file path":"Copy full folder path",()=>{if(this.currentItem(selection))void this.copySystemPath(item);});
       }
     } else {
       target.createEl("small",{cls:"fjg-vcca-empty-actions",text:"Open a note or select a folder to use these actions."});

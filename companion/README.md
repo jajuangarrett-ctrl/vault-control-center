@@ -1,4 +1,6 @@
-## Reading-first sidebar (0.1.16)
+## Reading-first sidebar (0.1.17)
+
+Desktop Folder actions now offers **Copy full folder path** for the browsed folder. Current note actions labels its system-path action **Copy full file path** or **Copy full folder path** according to the selection; relative path actions remain unchanged.
 
 The Vault Control Center header and reading-view Quick Actions button, ribbon, and existing Quick Actions command now toggle the native sidebar. If another sidebar tab is selected, the first press reveals Quick Actions; the next press collapses the dock without detaching the view or clearing its state.
 
