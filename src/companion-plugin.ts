@@ -442,7 +442,7 @@ class CompanionModal extends Modal {
     if (source && picked && path !== null) button("folder-search", "Browse This Folder", () =>
       requireSelection(() => this.run(() => this.plugin.launchNavigator(source, picked.folder))),
       this.plugin.canNavigate ? undefined : "Enable or update Note Navigator Toolbar");
-    if (picked && path !== null) button("copy", "Copy Path", () => requireSelection(() => {
+    if (picked && path !== null) button("copy", "Copy Relative Path", () => requireSelection(() => {
       void this.plugin.copyPath(path, this.contentEl.ownerDocument);
       this.close();
     }));
@@ -597,7 +597,7 @@ class ActionPanel {
       const full="getFullPath" in adapter&&typeof adapter.getFullPath==="function"
         ? adapter.getFullPath(item instanceof TFolder&&item.isRoot()?"":item.path):null;
       if(isSystemAbsolutePath(full)){
-        await this.copy(full,item instanceof TFolder?"full folder path":"full file path");return;
+        await this.copy(full,item instanceof TFolder?"folder system path":"file system path");return;
       }
     }catch{/* No stable device path. */}
     new Notice("Full system paths are not available here. Nothing copied.");
@@ -728,7 +728,7 @@ class ActionPanel {
     this.button(actions,"list-tree","Copy Markdown index",()=>void this.plugin.browserFolderAction(folder,"copy-index"),folder.isRoot()||!this.plugin.hasBridge);
     const adapter=this.plugin.app.vault.adapter;
     if(Platform.isDesktopApp&&"getFullPath" in adapter&&typeof adapter.getFullPath==="function"){
-      this.button(actions,"hard-drive","Copy full folder path",()=>{if(this.valid(folder))void this.copySystemPath(folder);},false,"Copy the browsed folder’s absolute system path");
+      this.button(actions,"hard-drive","Folder System Path",()=>{if(this.valid(folder))void this.copySystemPath(folder);},false,"Copy Folder System Path").setAttribute("aria-label","Copy Folder System Path");
     }
     // Keep the section in the same place even when a shortcut has no note.
     // Never retain stale file-specific actions or make the section disappear.
@@ -739,11 +739,12 @@ class ActionPanel {
       this.button(grid,"folder-open","Browse folder",()=>{if(this.currentItem(selection))this.follow();});
       this.button(grid,"locate-fixed","Reveal in Vault Center",()=>{if(this.currentItem(selection))void this.plugin.browserFolderAction(selection.folder,"reveal");},!this.plugin.hasBridge);
       if(selection.file)this.button(grid,"link","Copy link",()=>{if(this.currentItem(selection)&&selection.file)void this.copy(exactNoteLink(selection.file.path),"note link");});
-      this.button(grid,"copy","Copy Path",()=>{if(this.currentItem(selection))void this.plugin.copyPath(item.path||"/",this.root.ownerDocument);});
+      this.button(grid,"copy","Copy Relative Path",()=>{if(this.currentItem(selection))void this.plugin.copyPath(item.path||"/",this.root.ownerDocument);});
       if(this.plugin.canRevealInFinder)this.button(grid,"folder-open",this.plugin.finderLabel,()=>{if(this.currentItem(selection))void this.plugin.revealInFinder(item,this.root.ownerDocument);});
-      this.button(grid,"folder","Copy parent folder",()=>{const parent=selection.file?selection.folder:item.parent;if(this.currentItem(selection)&&parent&&this.valid(parent))void this.copy(parent.isRoot()?"/":parent.path,"parent folder path");},!item.parent);
+      this.button(grid,"folder","Parent Relative Path",()=>{const parent=selection.file?selection.folder:item.parent;if(this.currentItem(selection)&&parent&&this.valid(parent))void this.copy(parent.isRoot()?"/":parent.path,"parent folder relative path");},!item.parent,"Copy Parent Relative Path").setAttribute("aria-label","Copy Parent Relative Path");
       if(Platform.isDesktopApp&&"getFullPath" in adapter&&typeof adapter.getFullPath==="function"){
-        this.button(grid,"hard-drive",selection.file?"Copy full file path":"Copy full folder path",()=>{if(this.currentItem(selection))void this.copySystemPath(item);});
+        const label=selection.file?"File System Path":"Folder System Path";
+        this.button(grid,"hard-drive",label,()=>{if(this.currentItem(selection))void this.copySystemPath(item);},false,"Copy "+label).setAttribute("aria-label","Copy "+label);
       }
     } else {
       target.createEl("small",{cls:"fjg-vcca-empty-actions",text:"Open a note or select a folder to use these actions."});

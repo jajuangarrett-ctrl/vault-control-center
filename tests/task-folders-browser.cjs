@@ -471,7 +471,7 @@ async function main() {
         assert.equal(attrs.length,2,"distinct folders do not collapse into one");
         await activate(teaching.filter({hasText:"Teaching"}).and(page.locator('[aria-label^="Open folder Teaching ,"]')));
         await activate(page.getByRole("button",{name:/^Open folder Winter,/}));
-        await activate(page.getByRole("button",{name:"Copy full folder path for Winter",exact:true}));
+        await activate(page.getByRole("button",{name:"Copy folder system path for Winter",exact:true}));
         await activate(page.getByRole("button",{name:"Copy vault-relative path for Winter",exact:true}));
         assert.deepEqual(await page.evaluate(()=>window.copiedPaths),["/Fixture Vault/"+current,current]);
         await activate(page.getByRole("button",{name:/^Preview Exact path/}));
@@ -486,7 +486,7 @@ async function main() {
         await activate(tabs.getByRole("tab",{name:"Areas",exact:true}));
         await activate(page.getByRole("button",{name:/^Open folder Operations,/}));
         await activate(page.getByRole("button",{name:/^Open folder Operations Tasks,/}));
-        const fullCopy=page.getByRole("button",{name:"Copy full folder path for Operations Tasks",exact:true});
+        const fullCopy=page.getByRole("button",{name:"Copy folder system path for Operations Tasks",exact:true});
         const relativeCopy=page.getByRole("button",{name:"Copy vault-relative path for Operations Tasks",exact:true});
         assert.equal(await fullCopy.evaluate(el=>el.nextElementSibling?.getAttribute("aria-label")),
           "Copy vault-relative path for Operations Tasks");

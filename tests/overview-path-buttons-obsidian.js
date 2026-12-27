@@ -21,8 +21,9 @@
   await until(()=>root().querySelector(".fjg-vcc-copy-overview-folder"),"Folder overview toolbar missing");
   const folderButton=()=>root().querySelector(".fjg-vcc-overview-controls .fjg-vcc-copy-overview-folder");
   const fileButton=()=>root().querySelector(".fjg-vcc-overview-controls .fjg-vcc-copy-overview-file");
-  click(folderButton(),"Copy folder path");check(captured.at(-1)===vault.adapter.getFullPath(folder)&&captured.length===1,"Wrong absolute folder path");
-  click(fileButton(),"Copy file path");const prompt=()=>[...document.querySelectorAll(".prompt")].find(e=>e.querySelector('input[placeholder="Choose a file to copy its full system path"]'));
+  check(folderButton()?.textContent.trim()==="Copy Folder System Path","Folder system label missing");check(fileButton()?.textContent.trim()==="Copy File System Path","File system label missing");
+  click(folderButton(),"Copy Folder System Path");check(captured.at(-1)===vault.adapter.getFullPath(folder)&&captured.length===1,"Wrong absolute folder path");
+  click(fileButton(),"Copy File System Path");const prompt=()=>[...document.querySelectorAll(".prompt")].find(e=>e.querySelector('input[placeholder="Choose a file to copy its full system path"]'));
   await until(prompt,"File chooser did not open");
   const option=()=>[...prompt().querySelectorAll(".suggestion-item")].find(x=>x.textContent.includes(file));
   await until(option,"Nested file not available");
@@ -38,11 +39,12 @@
   const openSection=(name)=>{const e=[...panel().querySelectorAll("summary")].find(x=>x.textContent===name);check(e,name+" missing");if(!e.parentElement.open)e.click();return e.parentElement};
   const btn=(section,text)=>[...section.querySelectorAll("button")].find(b=>b.textContent.trim()===text);
   let folders=openSection("Folder actions"),notes=openSection("Current note actions");
-  click(btn(folders,"Copy full folder path"),"Full folder");await until(()=>captured.length===4,"Companion did not copy folder");
+  click(btn(folders,"Folder System Path"),"Full folder");await until(()=>captured.length===4,"Companion did not copy folder");
   check(captured.at(-1)===vault.adapter.getFullPath(child),"Companion copied wrong folder");
-  click(btn(notes,"Copy full file path"),"Full file");await until(()=>captured.length===5,"Companion did not copy file");
+  click(btn(notes,"File System Path"),"Full file");await until(()=>captured.length===5,"Companion did not copy file");
   check(captured.at(-1)===vault.adapter.getFullPath(file),"Companion copied wrong file");
-  click(btn(notes,"Copy parent folder"),"Relative parent folder");await until(()=>captured.length===6,"Relative parent copy lost");check(captured.at(-1)===child,"Relative copy changed");
+  click(btn(notes,"Parent Relative Path"),"Relative parent folder");await until(()=>captured.length===6,"Relative parent copy lost");check(captured.at(-1)===child,"Relative copy changed");
+  click(btn(notes,"Copy Relative Path"),"Relative note path");await until(()=>captured.length===7,"Relative note copy lost");check(captured.at(-1)===file,"Relative note path changed");
   // Pinned/browsed folder stays independent of active note.
   await view.closePreview({restoreFocus:false});view.renderContext().selectVaultFolder(folder);await until(()=>root().querySelector(".fjg-vcc-copy-overview-folder"),"Return to overview");
   root().querySelector(".fjg-vcc-exit-folder-focus")?.click();await wait();

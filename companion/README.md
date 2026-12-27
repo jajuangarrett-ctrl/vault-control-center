@@ -1,6 +1,6 @@
-## Reading-first sidebar (0.1.17)
+## Reading-first sidebar (0.1.18)
 
-Desktop Folder actions now offers **Copy full folder path** for the browsed folder. Current note actions labels its system-path action **Copy full file path** or **Copy full folder path** according to the selection; relative path actions remain unchanged.
+Desktop Folder actions now offers **Folder System Path** for the browsed folder. Current note actions labels its system-path action **File System Path** or **Folder System Path** according to the selection; relative path actions remain unchanged.
 
 The Vault Control Center header and reading-view Quick Actions button, ribbon, and existing Quick Actions command now toggle the native sidebar. If another sidebar tab is selected, the first press reveals Quick Actions; the next press collapses the dock without detaching the view or clearing its state.
 
@@ -20,12 +20,12 @@ Optional Obsidian community plugin. Requires **Vault Control Center 0.3.58 or ne
 
 - **Vault Control Center Home** stays at the top of the sidebar and is available in the Quick Actions menu and companion Omnisearch. It returns to the dashboard Home instead of restoring the last view.
 - Desktop and mobile: choose **Vault Center Quick Actions** in Obsidian’s left sidebar view selector (alongside Files and File Focus Duo). The ribbon icon and **FJG Vault Center Companion: Toggle Quick Actions** command toggle this same persistent view. It remains registered when you open notes or switch tabs.
-- Mac and mobile: choose **Quick Actions** in the dashboard header or the compact reading controls. The menu has Browse This Folder, Omnisearch, Agenda Center, Copy Path, and Quick Capture. This optional sheet is separate from the persistent sidebar view.
+- Mac and mobile: choose **Quick Actions** in the dashboard header or the compact reading controls. The menu has Browse This Folder, Omnisearch, Agenda Center, Copy Relative Path, and Quick Capture. This optional sheet is separate from the persistent sidebar view.
 - Anywhere: use **FJG Vault Center Companion: Open Vault Quick Actions menu**. The persistent shortcut toolbar works from any tab. Vault Control Center 0.3.74 or later is required for global shortcut routing. Search and Omnisearch use the dashboard; New note uses the last dashboard folder or vault root, never an unrelated editor. Recent and Bookmarks open the dashboard views. Folder Navigator opens at vault root and routes file picks to Vault Control Center. With Vault Control Center 0.3.76+, the left pane follows the selected file’s exact containing folder, expands its top-level file list, and highlights the selected file.
-- The menu shows the exact file or folder selected in the invoking Vault Control Center tab; the Mac sidebar continues to follow the last-focused dashboard. Neither uses an unrelated editor tab. **Copy Path** copies the selected vault-relative file or folder path, not a link.
+- The menu shows the exact file or folder selected in the invoking Vault Control Center tab; the Mac sidebar continues to follow the last-focused dashboard. Neither uses an unrelated editor tab. **Copy Relative Path** copies the selected vault-relative file or folder path, not a link.
 - **Browse folder** shows siblings; folders also navigate Vault Control Center’s Documents view. **Up**, **Back**, and **Forward** work within the companion’s open folder list. Clicking a file opens it inside the same Vault Control Center preview.
 - **Reveal in Vault Center** selects the enclosing folder in Vault Control Center’s Documents view and leaves the preview mounted. On a narrow screen the preview may still cover the Documents view; use Browse folder to see the files without closing it.
-- **Reveal in Finder** (Mac) opens the selected local folder in Finder, or shows the selected file in its enclosing Finder folder. It sits beside Copy Path in the sidebar and in the desktop Quick Actions sheet. On other desktop systems the label is Reveal in File Manager. The button is omitted on mobile, where Finder is not available.
+- **Reveal in Finder** (Mac) opens the selected local folder in Finder, or shows the selected file in its enclosing Finder folder. It sits beside Copy Relative Path in the sidebar and in the desktop Quick Actions sheet. On other desktop systems the label is Reveal in File Manager. The button is omitted on mobile, where Finder is not available.
 - **Copy link** copies a vault-relative link to the exact file; folders copy their path. **More paths** has item, parent, and (on desktop) full path actions.
 - **Quick Capture** opens Objective Manager’s existing capture form. Choose the destination in that form; the companion does not pre-link the selection, create a task, or share any data.
 

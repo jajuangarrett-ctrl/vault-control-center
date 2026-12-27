@@ -356,6 +356,20 @@ describe("copy current folder path", () => {
     expect(getFullPath.mock.calls).toEqual([[child]]);
   });
 
+  it("never copies a relative value when the system-path action is unavailable", async () => {
+    const root="03 Areas/Career", area=folderRoot("Career",root,[]);
+    const data=dashboardData({areas:[area]});
+    const getFullPath=vi.fn(()=>root);
+    const view=makeView(folderPaths(data),{getFullPath});
+    const internals=view as unknown as FolderRailViewInternals;
+    internals.data=data;internals.route="areas";
+    internals.renderState.selectedAreaPath=root;internals.renderState.selectedAreaFolderPath=root;
+    expect(await internals.copyCurrentFolderPath(root,true)).toBe(false);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(await internals.copyCurrentFolderPath(root)).toBe(true);
+    expect(writeText).toHaveBeenCalledWith(root);
+  });
+
   it("rejects copying outside Areas or Programs and never writes an absolute path", async () => {
     const program = folderRoot(
       "Rising Scholar Program",
