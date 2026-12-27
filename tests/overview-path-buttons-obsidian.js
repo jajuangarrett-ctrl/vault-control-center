@@ -13,6 +13,8 @@
  try{
   Object.defineProperty(clipboard,"writeText",{configurable:true,value:async s=>{captured.push(s)}});
   await vault.createFolder(child);await vault.createFolder(other);await vault.createFolder(secret);
+  await vault.create(folder+"/Current folder - Objective.md","# Objective bookkeeping");
+  await vault.create(folder+"/Current folder - Updates.md","# Updates bookkeeping");
   await vault.create(file,"# Synthetic");await vault.create(unrelated,"# Unrelated");await vault.create(secret+"/Hidden.md","# Excluded");
   await view.closePreview({restoreFocus:false});await view.refresh();
   view.renderContext().openAllFiles();view.renderContext().selectVaultFolder(folder);
@@ -25,6 +27,7 @@
   const option=()=>[...prompt().querySelectorAll(".suggestion-item")].find(x=>x.textContent.includes(file));
   await until(option,"Nested file not available");
   check(!prompt().textContent.includes(unrelated)&&!prompt().textContent.includes(secret),"File chooser included out-of-scope or sensitive entries");
+  check(prompt().querySelectorAll(".suggestion-item").length===1&&!prompt().textContent.includes("Current folder - Objective.md")&&!prompt().textContent.includes("Current folder - Updates.md"),"Objective/Updates bookkeeping notes appeared in picker");
   click(option(),"Nested file option");await until(()=>captured.length===2,"File not copied");
   check(captured.at(-1)===vault.adapter.getFullPath(file)&&!view.activePreviewFile&&view.allFilesFolderPath===folder,"File path wrong or opened a file");
   // Focus mode should copy the focused subfolder instead of its parent.

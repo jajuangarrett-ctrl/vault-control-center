@@ -18,6 +18,16 @@ describe("overview copy file path picker",()=>{
  it("offers live descendants, including nested files, without prefix siblings or excluded artifacts",()=>{
   const m=make();expect(m.getItems()).toEqual([child]);expect(m.getItemText(child)).toBe(child.path);m.onChooseItem(child);expect(copy).toHaveBeenCalledOnce();
  });
+ it("excludes generated Objective and Updates Markdown while retaining actual documents",()=>{
+  const objective=file("Projects/Alpha/Alpha - Objective.md");
+  const updates=file("Projects/Alpha/Alpha - Updates.md");
+  const nested=file("Projects/Alpha/Sub/Sub - UPDATES.MD");
+  const regular=file("Projects/Alpha/Sub/Program Updates.md");
+  const pdf=file("Projects/Alpha/Sub/Status - Updates.pdf");
+  for(const f of [objective,updates,nested,regular,pdf]){files.push(f);available.add(f);}
+  const m=make();expect(m.getItems()).toContain(child);expect(m.getItems()).toContain(regular);expect(m.getItems()).toContain(pdf);expect(m.getItems()).not.toContain(objective);expect(m.getItems()).not.toContain(updates);expect(m.getItems()).not.toContain(nested);
+  m.onChooseItem(objective);m.onChooseItem(updates);expect(copy).not.toHaveBeenCalled();
+ });
  it("does not copy a file moved, removed, or renamed after selecting",()=>{
   const m=make();child.path="Projects/Alpha/Sub/Renamed.docx";m.onChooseItem(child);expect(copy).not.toHaveBeenCalled();expect(m.getItems()).toEqual([]);
  });
