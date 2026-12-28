@@ -2,10 +2,7 @@ import { type HomepagePreviewSource, HomepageController, SavedHomepageView, SAVE
 import { COMPANION_CONTEXT_EVENT, COMPANION_PLUGIN_ID, type CompanionQuickActions, type VaultCompanionBridge } from "./companion-contract";
 import { Notice, Platform, Plugin, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { isExcludedPath, isSensitivePath, normalizeVaultPath } from "./data";
-import {
-  ReusableFileLeafController,
-  type ReusableFileLeafOpenResult,
-} from "./reusable-file-leaf";
+import { ReusableFileLeafController } from "./reusable-file-leaf";
 import { launchTalkToVault, type TalkToVaultSelection } from "./talk-to-vault";
 import { VaultControlCenterSettingTab } from "./settings";
 import { applyDashboardTheme, clearDashboardTheme, normalizeDarkPalette } from "./theme";
@@ -17,7 +14,7 @@ import { makeRemoteMailVaultStore } from "./mail-cache-remote-vault";
 
 const MOBILE_MAIL_HOST_KEY = "vault-control-center:mobile-mail-host:v1";
 
-import { FileReviewStore, affectsFileReview, getLiveReviewFile, type ReviewRow } from "./file-review";
+import { FileReviewStore, affectsFileReview } from "./file-review";
 
 type CommandHost = {
   commands?: {
@@ -28,14 +25,6 @@ type CommandHost = {
     getPlugin?: (id: string) => Partial<CompanionQuickActions> & { openVaultVoice?: (selection: TalkToVaultSelection) => void; openVaultVoiceSidebar?: (reveal?: boolean) => Promise<boolean>; openFolderVoice?: (selection: TalkToVaultSelection) => boolean; openFolderNavigatorAtPath?: (path: string, preview: (path: string) => Promise<void>) => boolean } | null;
   };
 };
-
-type AppWithViewRegistry = {
-  viewRegistry?: {
-    getTypeByExtension?: (extension: string) => string | null | undefined;
-  };
-};
-
-export type InteractiveHtmlOpenResult = ReusableFileLeafOpenResult | "fallback";
 
 export default class VaultControlCenterPlugin extends Plugin {
   private companionView(leaf: WorkspaceLeaf): VaultControlCenterView | null {
@@ -518,20 +507,6 @@ export default class VaultControlCenterPlugin extends Plugin {
     }
   }
 
-  async openReviewFileInTab(row: ReviewRow): Promise<void> {
-    const file = getLiveReviewFile(this.app, row);
-    if (!file) {
-      new Notice("That file moved or is no longer available. Refresh File review.");
-      await this.fileReview.refresh();
-      return;
-    }
-    try {
-      await this.reusableFileLeaf().openFile(file);
-    } catch {
-      new Notice("That file could not be opened in an Obsidian tab.");
-    }
-  }
-
   async openVaultFileInTab(path: string): Promise<void> {
     const normalizedPath = normalizeVaultPath(path);
     if (
@@ -554,50 +529,11 @@ export default class VaultControlCenterPlugin extends Plugin {
     }
   }
 
-  async openHtmlFileInteractively(path: string): Promise<InteractiveHtmlOpenResult> {
-    if (!Platform.isDesktopApp) return "fallback";
-
-    const normalizedPath = normalizeVaultPath(path);
-    if (
-      !normalizedPath ||
-      isExcludedPath(normalizedPath) ||
-      isSensitivePath(normalizedPath)
-    ) {
-      return "fallback";
-    }
-    const file = this.app.vault.getAbstractFileByPath(normalizedPath);
-    if (!(file instanceof TFile) || !/^html?$/i.test(file.extension)) {
-      return "fallback";
-    }
-
-    const registeredViewType = registeredViewTypeForExtension(
-      this.app,
-      file.extension
-    );
-    if (!registeredViewType) return "fallback";
-
-    return this.reusableFileLeaf().openFile(file, {
-      expectedViewType: registeredViewType,
-    });
-  }
-
   private reusableFileLeaf(): ReusableFileLeafController {
     this.reusableFileLeafController ??= new ReusableFileLeafController(
       this.app.workspace
     );
     return this.reusableFileLeafController;
-  }
-}
-
-function registeredViewTypeForExtension(app: unknown, extension: string): string {
-  try {
-    const registry = (app as AppWithViewRegistry).viewRegistry;
-    const viewType = registry?.getTypeByExtension?.(
-      extension.trim().toLocaleLowerCase()
-    );
-    return typeof viewType === "string" ? viewType.trim() : "";
-  } catch {
-    return "";
   }
 }
 

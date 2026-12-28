@@ -86,7 +86,7 @@ await back();
 must(JSON.stringify(hp.getState().navigation.current)===JSON.stringify(start),'scroll, tree or section lost');
 const findFile=(area,name)=>[...area.querySelectorAll('[data-homepage-action=file]')].find(b=>b.textContent.includes(name));
 const mobile=document.body.classList.contains('is-mobile');
-await checkPreview(findFile(doc.getElementById('all-files'),'index.html'),'index.html',mobile?'.fjg-vcc-mobile-html-frame':'.fjg-vcc-preview-source');
+await checkPreview(findFile(doc.getElementById('all-files'),'index.html'),'index.html','.fjg-vcc-mobile-html-frame');
 await back();
 button('Home',hp.contentEl.querySelector('.fjg-vcc-homepage-navigation')).click();
 await checkPreview(doc.querySelector('#home .cards [data-homepage-action=file]'),'Root.md','.fjg-vcc-preview-markdown');

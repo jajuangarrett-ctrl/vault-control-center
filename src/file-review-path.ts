@@ -17,7 +17,7 @@ export function renderReviewPath(
   const link = parent.createEl("a", {
     cls: "fjg-vcc-review-path fjg-vcc-review-path-link",
     text: path,
-    attr: { role: "link", tabindex: "0", "aria-label": `Open ${path} in Obsidian`, title: "Open this file in an Obsidian tab" },
+    attr: { role: "link", tabindex: "0", "aria-label": `Open ${path} in Vault Control Center`, title: "Open this file in Vault Control Center" },
   });
   link.addEventListener("click", event => { event.preventDefault(); open(row); });
   link.addEventListener("keydown", event => {

@@ -101,7 +101,7 @@ function renderCard(
 ): void {
   const card = createControlButton(grid, {
     cls: "fjg-vcc-html-card",
-    attr: { type: "button", "aria-label": `Open ${item.title} in Obsidian`, "data-file-path": item.path },
+    attr: { type: "button", "aria-label": `Open ${item.title} in Vault Control Center`, "data-file-path": item.path },
   });
   const thumbnail = card.createDiv({ cls: "fjg-vcc-html-thumbnail", attr: { "aria-hidden": "true" } });
   const fallback = thumbnail.createDiv({ cls: "fjg-vcc-html-thumbnail-placeholder" });

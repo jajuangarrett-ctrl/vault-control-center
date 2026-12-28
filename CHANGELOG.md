@@ -5,6 +5,12 @@
 - Companion 0.1.8 follows the exact current VCC or native note, with optional pinning, independent folder history, filtering and compact persistent shortcuts.
 - Keep existing Talk to Vault and held New Folder work out of this release.
 
+## 0.3.88 — Keep file links inside Vault Control Center
+
+- Route File Review filenames and exact path links into the existing preview, validating live file identity.
+- Render HTML and HTM pages in the sandboxed dashboard reader on desktop and mobile, including local document links and same-vault open links.
+- Keep explicit Open in tab and external web links separate.
+
 ## 0.3.82 — Vault Duo dark palette
 
 - Adds Vault Duo (Charcoal & Cyan) as an optional dark theme, sampled from the native Duo screenshot. Charcoal background, gray cards, cyan folder/link accents, deep teal selection fills, white text and subtle striped tables.
