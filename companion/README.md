@@ -1,3 +1,7 @@
+## Finder folder browsing (0.1.21)
+
+On desktop, **Browse This Folder** opens the sidebar’s browsed or pinned folder in Finder (the system file manager on other desktops). **Browse folder** under Current note actions opens the current note’s containing folder, even when the sidebar is pinned elsewhere. **Reveal in Finder** still selects the actual current file. Mobile retains in-app browsing.
+
 ## Safe file deletion (0.1.20)
 
 **Delete file** in Current note actions and the VCC Quick Actions menu confirms the exact file before moving it to the recoverable vault `.trash` folder. Folder-only selections never offer deletion. Update VCC to 0.3.90 for its reader integration.
@@ -29,8 +33,8 @@ Optional Obsidian community plugin. Requires **Vault Control Center 0.3.58 or ne
 - Mac and mobile: choose **Quick Actions** in the dashboard header or the compact reading controls. The menu has Browse This Folder, Omnisearch, Agenda Center, Copy Relative Path, and Quick Capture. This optional sheet is separate from the persistent sidebar view.
 - Anywhere: use **FJG Vault Center Companion: Open Vault Quick Actions menu**. The persistent shortcut toolbar works from any tab. Vault Control Center 0.3.74 or later is required for global shortcut routing. Search and Omnisearch use the dashboard; New note uses the last dashboard folder or vault root, never an unrelated editor. Recent and Bookmarks open the dashboard views. Folder Navigator opens at vault root and routes file picks to Vault Control Center. With Vault Control Center 0.3.76+, the left pane follows the selected file’s exact containing folder, expands its top-level file list, and highlights the selected file.
 - The menu shows the exact file or folder selected in the invoking Vault Control Center tab; the Mac sidebar continues to follow the last-focused dashboard. Neither uses an unrelated editor tab. **Copy Relative Path** copies the selected vault-relative file or folder path, not a link.
-- **Browse folder** shows siblings; folders also navigate Vault Control Center’s Documents view. **Up**, **Back**, and **Forward** work within the companion’s open folder list. Clicking a file opens it inside the same Vault Control Center preview.
-- **Reveal in Vault Center** selects the enclosing folder in Vault Control Center’s Documents view and leaves the preview mounted. On a narrow screen the preview may still cover the Documents view; use Browse folder to see the files without closing it.
+- **Browse folder** opens the current note’s containing folder in Finder on Mac (the system file manager on other desktops); on mobile it shows siblings in Quick Actions. **Up**, **Back**, and **Forward** work within the companion’s open folder list. Clicking a file opens it inside the same Vault Control Center preview.
+- **Reveal in Vault Center** selects the enclosing folder in Vault Control Center’s Documents view and leaves the preview mounted. On a narrow screen the preview may still cover the Documents view; use the persistent Quick Actions folder list to browse without closing it.
 - **Reveal in Finder** (Mac) opens the selected local folder in Finder, or shows the selected file in its enclosing Finder folder. It sits beside Copy Relative Path in the sidebar and in the desktop Quick Actions sheet. On other desktop systems the label is Reveal in File Manager. The button is omitted on mobile, where Finder is not available.
 - **Copy link** copies a vault-relative link to the exact file; folders copy their path. **More paths** has item, parent, and (on desktop) full path actions.
 - **Quick Capture** opens Objective Manager’s existing capture form. Choose the destination in that form; the companion does not pre-link the selection, create a task, or share any data.

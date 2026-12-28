@@ -91,7 +91,8 @@ export default class CompanionPlugin extends Plugin {
       const requireFn = (doc.defaultView as WithRequire | null)?.require ?? (window as WithRequire).require;
       const shell = requireFn?.("electron")?.shell;
       if (!shell) { new Notice("System file manager is not available."); return; }
-      const fullPath = String(adapter.getFullPath(item.path));
+      const path = item instanceof TFolder && item.isRoot() ? "" : item.path;
+      const fullPath = String(adapter.getFullPath(path));
       if (item instanceof TFolder) {
         const error = await shell.openPath(fullPath);
         if (error) { new Notice("Couldn't open the folder in the system file manager."); return; }
@@ -734,7 +735,13 @@ class ActionPanel {
     };
     const details=section("folder","Folder actions","fjg-vcca-folder-actions");
     const actions=details.createDiv({cls:"fjg-vcca-grid"});
-    this.button(actions,"folder-search","Browse This Folder",()=>{this.follow();});
+    this.button(actions,"folder-search","Browse This Folder",()=>{
+      if (!this.valid(folder)) { new Notice("That folder is no longer available."); this.render(true); return; }
+      // Desktop opens the browsed/pinned folder in Finder, without changing
+      // the active note, sidebar navigation or independently pinned folder.
+      if (this.plugin.canRevealInFinder) void this.plugin.revealInFinder(folder,this.root.ownerDocument);
+      else this.follow();
+    },false,this.plugin.canRevealInFinder?`Open this folder in ${Platform.isMacOS?"Finder":"the system file manager"}: ${this.textFor(folder)}`:"Browse this folder in Quick Actions");
     this.button(actions,"folder-open","Open folder overview",()=>void this.plugin.browserFolderAction(folder,"overview"),!this.plugin.hasBridge);
     const newHere=this.button(actions,"file-plus","New note here",()=>void this.plugin.browserFolderAction(folder,"new-note"),!this.plugin.hasBridge,"Create a note in the browsed folder: "+this.textFor(folder));
     newHere.setAttribute("aria-label","New note here: "+this.textFor(folder));
@@ -750,7 +757,12 @@ class ActionPanel {
     if(selection){
       const item=selection.file??selection.folder;
       const grid=target.createDiv({cls:"fjg-vcca-grid"});
-      this.button(grid,"folder-open","Browse folder",()=>{if(this.currentItem(selection))this.follow();});
+      this.button(grid,"folder-open","Browse folder",()=>{
+        if(!this.currentItem(selection))return;
+        // The current note's parent is distinct from a pinned browser folder.
+        if(this.plugin.canRevealInFinder)void this.plugin.revealInFinder(selection.folder,this.root.ownerDocument);
+        else this.follow();
+      },false,this.plugin.canRevealInFinder?`Open the current note’s folder in ${Platform.isMacOS?"Finder":"the system file manager"}: ${this.textFor(selection.folder)}`:"Browse the current note’s folder in Quick Actions");
       this.button(grid,"locate-fixed","Reveal in Vault Center",()=>{if(this.currentItem(selection))void this.plugin.browserFolderAction(selection.folder,"reveal");},!this.plugin.hasBridge);
       if(selection.file)this.button(grid,"trash-2","Delete file",()=>{if(this.currentItem(selection)&&selection.file)this.plugin.requestCurrentFileTrash(selection.file);},false,"Move the current file to vault trash").addClass("fjg-vcca-delete-file");
       if(selection.file)this.button(grid,"link","Copy link",()=>{if(this.currentItem(selection)&&selection.file)void this.copy(exactNoteLink(selection.file.path),"note link");});
