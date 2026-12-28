@@ -33,5 +33,6 @@ export interface VaultCompanionBridge {
   /** A Folder Navigator pick also places the containing folder in the dashboard browser. */
   previewFromNavigator?(leaf: WorkspaceLeaf, file: TFile): Promise<boolean>;
   previewFromCompanion?(leaf: WorkspaceLeaf, file: TFile): Promise<boolean>;
+  trashPreview?(leaf: WorkspaceLeaf, file: TFile): boolean;
   folderAction?(leaf: WorkspaceLeaf, folder: TFolder, action: CompanionFolderAction): Promise<void>;
 }

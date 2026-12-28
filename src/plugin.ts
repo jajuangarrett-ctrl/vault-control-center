@@ -58,6 +58,7 @@ export default class VaultControlCenterPlugin extends Plugin {
     preview: async (leaf, file) => this.companionView(leaf)?.companionPreview(file) ?? false,
     previewFromNavigator: async (leaf, file) => this.companionView(leaf)?.companionPreviewFromNavigator(file) ?? false,
     previewFromCompanion: async (leaf, file) => this.companionView(leaf)?.companionPreviewFromSidebar(file) ?? false,
+    trashPreview: (leaf, file) => this.companionView(leaf)?.requestPreviewTrash(file) ?? false,
     folderAction: async (leaf, folder, action) => {
       const view = this.companionView(leaf);
       if (view) await view.companionFolderAction(folder, action);

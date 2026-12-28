@@ -24,6 +24,8 @@ The dashboard keeps eleven views in one consistent throwback navy, gold, orange,
 | Clipboard | Editable, copyable, resettable templates |
 | Settings | Theme, source health, privacy boundary, and native plugin settings |
 
+The reader toolbar includes **Delete**, between Move and Open in tab. The confirmation displays the exact file path; it moves only that file to the recoverable vault `.trash` folder. The reader returns to its previous page or dashboard.
+
 Shift-click a file row or a file link in the preview to open its containing folder in FJG Note Navigator Toolbar (0.1.38+). Choosing a file there updates the same dashboard preview. Regular clicks keep their existing behavior.
 
 Additional features:
