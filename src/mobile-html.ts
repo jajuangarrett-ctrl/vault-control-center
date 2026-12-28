@@ -39,6 +39,25 @@ export function resolveHtmlResource(reference: string, sourcePath: string): stri
   return isMobileResourcePath(path) ? path : null;
 }
 
+/** Resolve only an exact open-file URI for this vault; no arbitrary commands,
+ * external vaults, hidden resources or filesystem paths. */
+export function resolveVaultOpenUri(reference: string, vault: string): string | null {
+  try {
+    const url = new URL(reference);
+    if (url.protocol !== "obsidian:" || url.hostname !== "open" ||
+      (url.pathname !== "" && url.pathname !== "/") || url.hash ||
+      url.username || url.password || url.port) return null;
+    const params = url.searchParams;
+    if ([...params.keys()].some(key => key !== "vault" && key !== "file") ||
+      params.getAll("vault").length > 1 || params.getAll("file").length !== 1 ||
+      (params.has("vault") && params.get("vault") !== vault)) return null;
+    const path = params.get("file") || "";
+    if (path.startsWith("/") || /^[a-z]:/i.test(path) || /[\\\x00-\x1f]/.test(path) ||
+      path.split("/").some(part => !part || part === "." || part === "..")) return null;
+    return isMobileResourcePath(path) ? path : null;
+  } catch { return null; }
+}
+
 export interface MobileHtmlSource {
   text(path: string): Promise<string>;
   binary(path: string): Promise<ArrayBuffer>;
@@ -223,7 +242,7 @@ function mobileBootstrap(config: { channel: string; storage: Record<string, stri
     if (!href || href.startsWith("#") || anchor?.hasAttribute("download")) return;
     if (/^(https?:|mailto:|tel:)/i.test(href)) { anchor!.setAttribute("target", "_blank"); anchor!.setAttribute("rel", "noopener noreferrer"); return; }
     event.preventDefault();
-    if (!/^[a-z][\w+.-]*:|^\/\//i.test(href)) send("navigate", { url: href });
+    if (/^obsidian:\/\/open(?:[/?#]|$)/i.test(href) || !/^[a-z][\w+.-]*:|^\/\//i.test(href)) send("navigate", { url: href });
   }, true);
   window.addEventListener("error", () => send("page-error", {}));
   window.addEventListener("unhandledrejection", () => send("page-error", {}));
@@ -232,7 +251,7 @@ function mobileBootstrap(config: { channel: string; storage: Record<string, stri
 
 export async function renderMobileHtml(
   app: App, file: TFile, body: HTMLElement, session: Component,
-  isCurrent: () => boolean, openHtml: (path: string) => void,
+  isCurrent: () => boolean, openFile: (path: string) => void,
 ): Promise<void> {
   const find = (path: string): TFile | null => {
     if (!isMobileResourcePath(path)) return null;
@@ -244,7 +263,7 @@ export async function renderMobileHtml(
     text: async path => { const target = find(path); if (!target) throw new Error(`Missing asset: ${path}`); return app.vault.read(target); },
     binary: async path => { const target = find(path); if (!target) throw new Error(`Missing asset: ${path}`); return app.vault.readBinary(target); },
   };
-  if (file.stat.size > MOBILE_HTML_FILE_LIMIT) throw new Error("This HTML file exceeds the 8 MB mobile limit.");
+  if (file.stat.size > MOBILE_HTML_FILE_LIMIT) throw new Error("This HTML file exceeds the 8 MB embedded-viewer limit.");
   const prepared = await prepareMobileHtml(await app.vault.read(file), file.path, source, undefined, isCurrent);
   if (!isCurrent()) return;
   const ownerWindow = body.ownerDocument.defaultView!;
@@ -272,7 +291,7 @@ export async function renderMobileHtml(
   frame.dataset.sourceRevision = `${file.path}:${file.stat.mtime}:${file.stat.size}`;
   let disposed = false, requests = 0;
   const readyTimer = ownerWindow.setTimeout(() => {
-    if (!disposed && isCurrent()) showWarning("This page has not started. Reopen it after its support files finish syncing; this mobile browser may not support all of its features.");
+    if (!disposed && isCurrent()) showWarning("This page has not started. Reopen it after its support files finish syncing; the embedded viewer may not support all of its features.");
   }, 10000);
   const listener = async (event: MessageEvent) => {
     if (disposed || !isCurrent() || event.source !== frame.contentWindow || event.data?.channel !== channel) return;
@@ -285,14 +304,16 @@ export async function renderMobileHtml(
         if (Object.values(data.values).some(value => typeof value !== "string")) return;
         const json = JSON.stringify(data.values);
         if (json.length <= STORAGE_LIMIT) ownerWindow.localStorage.setItem(storageKey, json);
-        else showWarning("This page's saved data exceeds the mobile limit. Recent edits may not persist.");
+        else showWarning("This page's saved data exceeds the embedded-viewer limit. Recent edits may not persist.");
       } catch { showWarning("This page works, but this device could not save its changes."); }
     } else if (data.type === "navigate" && typeof data.url === "string") {
-      const target = resolveHtmlResource(data.url, file.path);
-      if (target && isMobileHtmlPath(target) && find(target)) openHtml(target);
-      else showWarning("That linked file is not an available HTML page in this vault.");
+      const isVaultUri = /^obsidian:\/\/open(?:[/?#]|$)/i.test(data.url);
+      const target = isVaultUri ? resolveVaultOpenUri(data.url, app.vault.getName()) : resolveHtmlResource(data.url, file.path);
+      const linked = target && (find(target) || (isVaultUri ? find(target + ".md") : null));
+      if (linked) openFile(linked.path);
+      else showWarning("That linked file is not available in this vault.");
     } else if (data.type === "page-error") {
-      showWarning("Some page features could not run on mobile. This page may need a server, online connection, or a newer mobile browser.");
+      showWarning("Some page features could not run in the embedded viewer. This page may need a server, online connection, or a newer browser.");
     } else if (data.type === "fetch" && typeof data.url === "string" && Number.isSafeInteger(data.id)) {
       const reply = (detail: Record<string, unknown>) => {
         if (!disposed && isCurrent()) frame.contentWindow?.postMessage({ channel, type: "fetch-result", id: data.id, ...detail }, "*");
@@ -301,9 +322,9 @@ export async function renderMobileHtml(
         // Limit page scripts to read-only data in the current package; never proxy network calls or writes.
         const target = resolveHtmlResource(data.url, file.path);
         const folder = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/") + 1) : "";
-        if (!target || !target.startsWith(folder) || !/\.(json|csv|txt)$/i.test(target) || ++requests > 128) throw new Error("This local data request is unavailable in mobile preview.");
+        if (!target || !target.startsWith(folder) || !/\.(json|csv|txt)$/i.test(target) || ++requests > 128) throw new Error("This local data request is unavailable in embedded preview.");
         const size = source.size(target);
-        if (size === null || size > MOBILE_HTML_FILE_LIMIT) throw new Error("Local data is missing or exceeds the mobile limit.");
+        if (size === null || size > MOBILE_HTML_FILE_LIMIT) throw new Error("Local data is missing or exceeds the embedded-viewer limit.");
         reply({ text: await source.text(target), contentType: /\.json$/i.test(target) ? "application/json" : "text/plain" });
       } catch (error) { reply({ error: (error as Error).message }); showWarning("Some local page data is unavailable. Check that the page's support files have synced."); }
     }

@@ -14,8 +14,8 @@ import { confirmsPreviewTaskBatch, previewTaskOffsets, togglePreviewTask } from 
 import { createControlButton, createPanel } from "./dom";
 import { mountCaptureToday } from "./capture-today";
 import { bindNavigationTap } from "./mobile-tab-tap";
-import { filterReviewRows, nextReviewPath } from "./file-review";
-import { isMobileHtmlPath, renderMobileHtml, usesMobileHtmlViewer, MOBILE_HTML_BUILD } from "./mobile-html";
+import { filterReviewRows, getLiveReviewFile, nextReviewPath, reviewInbox, type ReviewRow } from "./file-review";
+import { isMobileHtmlPath, renderMobileHtml, resolveVaultOpenUri, usesMobileHtmlViewer, MOBILE_HTML_BUILD } from "./mobile-html";
 import {
   Component,
   ItemView,
@@ -510,7 +510,7 @@ export class VaultControlCenterView extends ItemView {
         const activePath = this.activePreviewFile?.path || this.pendingPreviewPath;
         const mobileFrame = this.previewPaneEl?.querySelector<HTMLIFrameElement>(".fjg-vcc-mobile-html-frame");
         const file = this.activePreviewFile;
-        const keepMobilePage = usesMobileHtmlViewer(Platform) && !forceRemote && file &&
+        const keepMobilePage = !forceRemote && file &&
           this.app.vault.getAbstractFileByPath(file.path) === file &&
           mobileFrame?.dataset.sourceRevision === `${file.path}:${file.stat.mtime}:${file.stat.size}`;
         if (!this.nativeMarkdownEditor.isEditing(activePath) && !keepMobilePage &&
@@ -1394,7 +1394,7 @@ export class VaultControlCenterView extends ItemView {
       reviewFiltersChanged: () => this.updateReviewNextButton(),
       fileReviewRefreshing: this.fileReviewRefreshing,
       refreshReviewFiles: () => void this.refreshReviewFiles(),
-      openReviewFile: (row) => void this.plugin.openReviewFileInTab(row),
+      openReviewFile: (row) => void this.openReviewFile(row),
       moveReviewFile: (row) => {
         if (row.file) {
           new FileReviewFolderModal(this.app, row, this.plugin.fileReview, async () => {
@@ -1513,33 +1513,33 @@ export class VaultControlCenterView extends ItemView {
   }
 
   private async openHtml(path: string): Promise<void> {
-    const requestId = ++this.htmlOpenRequestId;
-    if (usesMobileHtmlViewer(Platform)) {
-      await this.openPreview(path, { htmlOpenRequestId: requestId });
+    // The catalog, ordinary lists, and internal links share the same reader.
+    // The explicit Open in tab button remains the opt-in native viewer.
+    await this.openPreview(path);
+  }
+
+  private async openReviewFile(row: ReviewRow): Promise<void> {
+    const file = getLiveReviewFile(this.app, row);
+    if (!file || !this.canPreviewPath(file.path)) {
+      new Notice("That file moved or is not available. Refresh File Review.");
+      await this.plugin.fileReview.refresh();
+      this.refreshFileReview();
       return;
     }
-    let shouldPreviewSource = false;
-    try {
-      const result = await this.plugin.openHtmlFileInteractively(path);
-      if (requestId !== this.htmlOpenRequestId || result === "superseded") return;
-      if (result === "opened") return;
-      shouldPreviewSource = true;
-    } catch {
-      if (requestId !== this.htmlOpenRequestId) return;
-      shouldPreviewSource = true;
-      new Notice(
-        "The interactive HTML viewer could not open this file. Showing its safe source preview instead."
-      );
-    }
+    await this.openPreview(file.path);
+  }
 
-    if (!shouldPreviewSource || requestId !== this.htmlOpenRequestId) return;
-    try {
-      await this.openPreview(path, { htmlOpenRequestId: requestId });
-    } catch {
-      if (requestId === this.htmlOpenRequestId) {
-        new Notice("The HTML source preview could not be opened.");
-      }
-    }
+  private canPreviewPath(path: string): boolean {
+    if (!path || isSensitivePath(path)) return false;
+    if (!isExcludedPath(path)) return true;
+    // Retain the existing HTML catalog/mobile eligibility and the narrow
+    // File Review inbox exception; never widen general vault search.
+    if (isMobileHtmlPath(path) && (usesMobileHtmlViewer(Platform) ||
+      (this.route === "html" && this.htmlCatalog.items.some(item => item.path === path)))) return true;
+    return this.route === "file-review" && !!reviewInbox(path) &&
+      !path.split("/").some(part => part.startsWith(".") || part === "node_modules") &&
+      this.plugin.fileReview.snapshot.rows.some(row =>
+        row.currentPath === path && getLiveReviewFile(this.app, row)?.path === path);
   }
 
   private async refreshHtmlThumbnails(): Promise<void> {
@@ -1817,9 +1817,7 @@ export class VaultControlCenterView extends ItemView {
     }
     const normalizedPath = normalizeVaultPath(path);
     if (
-      !normalizedPath ||
-      (isExcludedPath(normalizedPath) && !(usesMobileHtmlViewer(Platform) && isMobileHtmlPath(normalizedPath))) ||
-      isSensitivePath(normalizedPath)
+      !this.canPreviewPath(normalizedPath)
     ) {
       new Notice("That file is not available from the dashboard.");
       return;
@@ -1928,7 +1926,7 @@ export class VaultControlCenterView extends ItemView {
       this.activePreviewFile?.path || this.pendingPreviewPath
     );
     if (!path) return;
-    if ((isExcludedPath(path) && !(usesMobileHtmlViewer(Platform) && isMobileHtmlPath(path))) || isSensitivePath(path)) {
+    if (!this.canPreviewPath(path)) {
       await this.closePreview({ restoreFocus: false });
       return;
     }
@@ -2139,10 +2137,10 @@ export class VaultControlCenterView extends ItemView {
 
     try {
       const kind = classifyPreviewKind(file.extension);
-      if (usesMobileHtmlViewer(Platform) && isMobileHtmlPath(file.path)) {
+      if (isMobileHtmlPath(file.path)) {
         await renderMobileHtml(this.app, file, body, session,
           () => this.isCurrentPreviewRequest(requestId, file.path),
-          (path) => { void this.openHtml(path); });
+          (path) => { void this.openPreview(path, { navigation: "follow-link" }); });
       } else if (kind === "markdown" && this.markdownPaneMode === "edit") {
         body.empty();
         body.removeAttribute("tabindex");
@@ -2359,8 +2357,22 @@ export class VaultControlCenterView extends ItemView {
         body.addClass("markdown-rendered", "fjg-vcc-preview-markdown");
         session.registerDomEvent(body, "click", (event: MouseEvent) => {
           const target = event.target as HTMLElement | null;
-          const anchor = target?.closest<HTMLAnchorElement>("a.internal-link");
+          const anchor = target?.closest<HTMLAnchorElement>("a");
           if (!anchor) return;
+          const href = anchor.getAttribute("href") || "";
+          if (/^obsidian:\/\/open(?:[/?#]|$)/i.test(href)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const path = resolveVaultOpenUri(href, this.app.vault.getName());
+            const destination = path && (this.app.vault.getFileByPath(path) ??
+              this.app.vault.getFileByPath(path + ".md"));
+            if (destination && this.canPreviewPath(destination.path)) {
+              if (takeFileFolderGesture(event)) this.browseFileFolder(destination.path);
+              else void this.openPreview(destination.path, { navigation: "follow-link" });
+            } else new Notice("That linked file is not available in this vault.");
+            return;
+          }
+          if (!anchor.classList.contains("internal-link")) return;
           const linkTarget = parseInternalLinkTarget(
             anchor.getAttribute("href"),
             anchor.getAttribute("data-href")
@@ -2730,7 +2742,7 @@ export class VaultControlCenterView extends ItemView {
         return this.app.vault.getAbstractFileByPath(path) instanceof TFile;
       }
     );
-    if (!this.data) return;
+    if (!this.data || isExcludedPath(file.path) || isSensitivePath(file.path)) return;
     const item = this.findDashboardFileItem(file.path) ?? this.toDashboardFileItem(file);
     this.data.recent = [
       item,

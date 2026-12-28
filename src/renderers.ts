@@ -33,7 +33,7 @@ import { renderMobileMailCacheBridge } from "./mail-cache-remote-renderer";
 import type { createRemoteMailClient } from "./mail-cache-remote";
 import { renderMailCacheBridge } from "./mail-cache-bridge-renderer";
 import type { MailCacheBridgeTransport } from "./mail-cache-bridge";
-import { reviewPath, filterReviewRows, type FileReviewSnapshot, type ReviewRow } from "./file-review";
+import { filterReviewRows, type FileReviewSnapshot, type ReviewRow } from "./file-review";
 import { renderReviewPath } from "./file-review-path";
 import type { TaskboardSnapshot } from "./taskboard";
 import {
@@ -236,7 +236,7 @@ export function renderFileReview(parent: HTMLElement, context: DashboardRenderCo
           const entry = entries.createDiv({ cls: "fjg-vcc-review-row" });
           const main = entry.createDiv({ cls: "fjg-vcc-review-main" });
           const path = row.currentPath!;
-          const filename = createButton(main, { label: row.file!.name, className: "fjg-vcc-review-filename", onClick: () => reviewPath(path) ? context.openFile(path) : context.openReviewFile(row) });
+          const filename = createButton(main, { label: row.file!.name, className: "fjg-vcc-review-filename", onClick: () => context.openReviewFile(row) });
           bindFileFolderGesture(filename, path, context.browseFileFolder);
           const pathLink = renderReviewPath(main, row, context.openReviewFile);
           if (row.file?.path === path) bindFileFolderGesture(pathLink, path, context.browseFileFolder);
