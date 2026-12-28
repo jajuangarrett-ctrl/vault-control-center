@@ -1,4 +1,6 @@
-## Reading-first sidebar (0.1.18)
+## Reading-first sidebar (0.1.19)
+
+Desktop expanded action groups now use naturally sized rows and a single scrollable panel rather than competing for a clipped footer. Mobile retains two-row snapping.
 
 Desktop Folder actions now offers **Folder System Path** for the browsed folder. Current note actions labels its system-path action **File System Path** or **Folder System Path** according to the selection; relative path actions remain unchanged.
 
