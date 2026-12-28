@@ -5,6 +5,11 @@
 - Companion 0.1.8 follows the exact current VCC or native note, with optional pinning, independent folder history, filtering and compact persistent shortcuts.
 - Keep existing Talk to Vault and held New Folder work out of this release.
 
+## 0.3.89 — New folder in the folder toolbar
+
+- Add New folder immediately beside New note, before Talk to Folder, in live and focused folder overviews, plus ordinary folder browsing.
+- Name the new subfolder in a local dialog that shows its destination. Reject unsafe or duplicate names and preserve the current folder context.
+
 ## 0.3.88 — Keep file links inside Vault Control Center
 
 - Route File Review filenames and exact path links into the existing preview, validating live file identity.

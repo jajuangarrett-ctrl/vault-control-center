@@ -4902,7 +4902,8 @@ body.is-mobile .fjg-vcc .fjg-vcc-quick-actions { min-width: 44px; min-height: 44
 }
 
 /* In-folder note creation keeps the folder toolbar compact and keyboard accessible. */
-.fjg-vcc .fjg-vcc-folder-new-note {
+.fjg-vcc .fjg-vcc-folder-new-note,
+.fjg-vcc .fjg-vcc-folder-new-folder {
   color: var(--vcc-text);
   white-space: nowrap;
 }
@@ -4994,7 +4995,7 @@ body.is-mobile .fjg-vcc .fjg-vcc-exit-folder-focus { min-height: 44px; }
 .fjg-vcc-live-chevron svg { width: 14px; height: 14px; }
 .fjg-vcc-live-folder-content { padding: 0 4px 4px; }
 .fjg-vcc-live-folder-content > .fjg-vcc-live-section { margin: 4px 0 0 4px; }
-.fjg-vcc-live-folder-tools { padding: 4px; }
+.fjg-vcc-live-folder-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px; }
 .fjg-vcc-live-empty { color: var(--vcc-text-muted); padding-inline: 8px; }
 .fjg-vcc-live-overview .fjg-vcc-row-path { display: none; }
 body.is-mobile .fjg-vcc .fjg-vcc-live-overview :is(button.fjg-vcc-live-folder-toggle, .fjg-vcc-row, .fjg-vcc-live-folder-tools button) {

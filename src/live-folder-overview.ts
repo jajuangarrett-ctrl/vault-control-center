@@ -16,6 +16,7 @@ interface LiveFolderOverviewOptions {
   listFolder: (path: string) => VaultFolderListing | null;
   renderFiles: (parent: HTMLElement, files: DashboardFileItem[]) => void;
   newNote: (path: string) => void;
+  newFolder: (path: string) => void;
   folderAction?: (parent: HTMLElement, path: string) => void;
   openSavedHomepage?: (path: string) => Promise<boolean>;
   copyFullFolderPath: (path: string) => void;
@@ -54,6 +55,7 @@ export function renderLiveFolderOverview(parent: HTMLElement, options: LiveFolde
   const contents = (body: HTMLElement, folder: VaultFolderListing, topLevelFiles: boolean) => {
     const tools = body.createDiv({ cls: "fjg-vcc-live-folder-tools" });
     createButton(tools, { label: "New note", icon: "file-plus", onClick: () => options.newNote(folder.path) });
+    createButton(tools, { label: "New folder", icon: "folder-plus", title: "Create a subfolder in this folder", onClick: () => options.newFolder(folder.path) });
     if (!topLevelFiles) options.folderAction?.(tools, folder.path);
     if (folder.files.length) options.renderFiles(body, folder.files);
     if (!topLevelFiles) {
