@@ -6,6 +6,7 @@ import { isSystemAbsolutePath } from "./folder-path-copy";
 import { CopyFilePathModal } from "./copy-file-path-modal";
 import { NewNoteModal } from "./new-note-modal";
 import { NewFolderModal } from "./new-folder-modal";
+import { FileTrashModal } from "./file-trash-modal";
 import { newFolderName } from "./new-folder-name";
 import { newMarkdownFilename } from "./new-note-name";
 import { folderHomeNotePath, parseFolderHome } from "./folder-home";
@@ -2038,6 +2039,30 @@ export class VaultControlCenterView extends ItemView {
     }
   }
 
+  requestPreviewTrash(file: TFile): boolean {
+    const path = file.path;
+    const selected = () => this.activePreviewFile === file &&
+      !!this.previewPaneEl && !this.previewMoveFile && this.canPreviewPath(path) &&
+      this.app.vault.getAbstractFileByPath(path) === file;
+    if (!selected()) {
+      new Notice("That file is no longer available. Select it again.");
+      return false;
+    }
+    new FileTrashModal(this.app, file, selected, async () => {
+      await this.previewTaskWrites.get(path);
+      // Finish the embedded editor before touching the file, then the modal
+      // rechecks identity and active selection after the asynchronous flush.
+      if (selected() && this.markdownPaneMode === "edit") await this.setMarkdownPaneMode(file, "preview");
+    }, async deletedPath => {
+      this.previewHistory = this.previewHistory.filter(p => p !== deletedPath);
+      this.previewBackStack = this.previewBackStack.filter(step => step.file !== file);
+      if (this.activePreviewFile === file) await this.goBackInPreview();
+      await this.refreshWhenVisible();
+      this.plugin.notifyCompanion(this.leaf);
+    }).open();
+    return true;
+  }
+
   private async renderPreview(file: TFile, focus: boolean): Promise<void> {
     const pane = this.previewPaneEl;
     if (!pane) return;
@@ -2137,6 +2162,15 @@ export class VaultControlCenterView extends ItemView {
       title: "Move this file",
       disabled: this.previewMoveFile === file,
       onClick: () => this.movePreviewFile(file, movePath, moveCtime),
+    });
+    createButton(actions, {
+      label: "Delete",
+      icon: "trash-2",
+      className: "fjg-vcc-button fjg-vcc-preview-delete",
+      ariaLabel: `Delete ${file.name}`,
+      title: "Delete file (move to vault trash)",
+      disabled: this.previewMoveFile === file,
+      onClick: () => this.requestPreviewTrash(file),
     });
     createButton(actions, {
       label: "Open in tab",

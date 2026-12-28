@@ -546,6 +546,7 @@ body.fjg-vcc-theme-light .fjg-vcc .fjg-vcc-route-tabs,
 .fjg-vcc-preview-back,
 .fjg-vcc-preview-next,
 .fjg-vcc-preview-move,
+.fjg-vcc-preview-delete,
 .fjg-vcc-preview-mode-toggle,
 .fjg-vcc-preview-open-tab,
 .fjg-vcc-preview-browser-toggle {
@@ -568,6 +569,7 @@ body.fjg-vcc-theme-light .fjg-vcc .fjg-vcc-route-tabs,
 .fjg-vcc-preview-back:hover,
 .fjg-vcc-preview-next:hover,
 .fjg-vcc-preview-move:hover,
+.fjg-vcc-preview-delete:hover,
 .fjg-vcc-preview-mode-toggle:hover,
 .fjg-vcc-preview-open-tab:hover,
 .fjg-vcc-preview-browser-toggle:hover {
@@ -2733,6 +2735,7 @@ a.fjg-vcc-row {
   .fjg-vcc-preview-back,
   .fjg-vcc-preview-next,
   .fjg-vcc-preview-move,
+  .fjg-vcc-preview-delete,
   .fjg-vcc-preview-mode-toggle,
   .fjg-vcc-preview-open-tab,
   .fjg-vcc-preview-browser-toggle {
@@ -2745,6 +2748,7 @@ a.fjg-vcc-row {
   .fjg-vcc-preview-back > span:last-child,
   .fjg-vcc-preview-next > span:last-child,
   .fjg-vcc-preview-move > span:last-child,
+  .fjg-vcc-preview-delete > span:last-child,
   .fjg-vcc-preview-mode-toggle > span:last-child,
   .fjg-vcc-preview-open-tab > span:last-child,
   .fjg-vcc-preview-browser-toggle > span:last-child {
@@ -2880,6 +2884,7 @@ a.fjg-vcc-row {
   .fjg-vcc-preview-back,
   .fjg-vcc-preview-next,
   .fjg-vcc-preview-move,
+  .fjg-vcc-preview-delete,
   .fjg-vcc-preview-mode-toggle,
   .fjg-vcc-preview-open-tab {
     width: 42px;
@@ -2891,6 +2896,7 @@ a.fjg-vcc-row {
   .fjg-vcc-preview-back > span:last-child,
   .fjg-vcc-preview-next > span:last-child,
   .fjg-vcc-preview-move > span:last-child,
+  .fjg-vcc-preview-delete > span:last-child,
   .fjg-vcc-preview-mode-toggle > span:last-child,
   .fjg-vcc-preview-open-tab > span:last-child {
     display: none;
@@ -3066,6 +3072,7 @@ a.fjg-vcc-row {
   .fjg-vcc-preview-back,
   .fjg-vcc-preview-next,
   .fjg-vcc-preview-move,
+  .fjg-vcc-preview-delete,
   .fjg-vcc-preview-mode-toggle,
   .fjg-vcc-preview-open-tab {
     width: 42px;
@@ -3077,6 +3084,7 @@ a.fjg-vcc-row {
   .fjg-vcc-preview-back > span:last-child,
   .fjg-vcc-preview-next > span:last-child,
   .fjg-vcc-preview-move > span:last-child,
+  .fjg-vcc-preview-delete > span:last-child,
   .fjg-vcc-preview-mode-toggle > span:last-child,
   .fjg-vcc-preview-open-tab > span:last-child {
     display: none;
@@ -3085,6 +3093,7 @@ a.fjg-vcc-row {
   .fjg-vcc-preview-back .fjg-vcc-icon,
   .fjg-vcc-preview-next .fjg-vcc-icon,
   .fjg-vcc-preview-move .fjg-vcc-icon,
+  .fjg-vcc-preview-delete .fjg-vcc-icon,
   .fjg-vcc-preview-mode-toggle .fjg-vcc-icon,
   .fjg-vcc-preview-open-tab .fjg-vcc-icon {
     font-size: 16px;
@@ -3722,6 +3731,7 @@ a.fjg-vcc-row {
     .fjg-vcc-preview-back,
     .fjg-vcc-preview-next,
     .fjg-vcc-preview-move,
+    .fjg-vcc-preview-delete,
     .fjg-vcc-preview-mode-toggle,
     .fjg-vcc-preview-open-tab,
     .fjg-vcc-preview-browser-toggle,
@@ -5521,3 +5531,18 @@ body.is-mobile .fjg-vcc .fjg-vcc-global-list .fjg-vcc-global-history-row{min-hei
 /* Preserve compact wrapping and full touch targets for explicit path actions. */
 .fjg-vcc .fjg-vcc-copy-overview-folder,.fjg-vcc .fjg-vcc-copy-overview-file{max-width:100%;white-space:normal;}
 body.is-mobile .fjg-vcc .fjg-vcc-copy-overview-folder,body.is-mobile .fjg-vcc .fjg-vcc-copy-overview-file{min-height:44px;height:auto;}
+
+/* The reader keeps the extra action adjacent to Move, with a full touch
+   target. On a very narrow mobile reader, use a second row rather than
+   squeezing the current-file title to zero width. */
+.fjg-vcc .fjg-vcc-preview-delete { min-width: 44px; min-height: 44px; }
+@container fjg-vcc-preview (max-width: 420px) {
+  body.is-mobile .fjg-vcc .fjg-vcc-preview-header {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  body.is-mobile .fjg-vcc .fjg-vcc-preview-actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}

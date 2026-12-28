@@ -1,3 +1,7 @@
+## Safe file deletion (0.1.20)
+
+**Delete file** in Current note actions and the VCC Quick Actions menu confirms the exact file before moving it to the recoverable vault `.trash` folder. Folder-only selections never offer deletion. Update VCC to 0.3.90 for its reader integration.
+
 ## Reading-first sidebar (0.1.19)
 
 Desktop expanded action groups now use naturally sized rows and a single scrollable panel rather than competing for a clipped footer. Mobile retains two-row snapping.

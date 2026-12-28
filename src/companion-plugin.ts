@@ -4,6 +4,7 @@ import { COMPANION_AVAILABILITY_EVENT, COMPANION_CONTEXT_EVENT, COMPANION_VIEW, 
 import { exactNoteLink, FolderHistory } from "./companion-navigation";
 import { isExcludedPath, isSensitivePath } from "./data";
 import { isSystemAbsolutePath } from "./folder-path-copy";
+import { FileTrashModal } from "./file-trash-modal";
 
 const HOME_LABEL = "Vault Control Center Home";
 const OBJECTIVES = "fjg-task-manager:open-dashboard";
@@ -207,6 +208,16 @@ export default class CompanionPlugin extends Plugin {
     if (leaf.view.getViewType() === DASHBOARD_VIEW_TYPE) return this.bridge?.context(leaf) ?? null;
     const file = leaf.view instanceof FileView ? leaf.view.file : null;
     return file && file.parent && this.liveEntry(file) && this.liveEntry(file.parent) ? {file, folder:file.parent} : null;
+  }
+
+  requestCurrentFileTrash(file: TFile): void {
+    const leaf = this.readingLeaf;
+    const selected = () => this.readingLeaf === leaf && this.sidebarSelection?.file === file && this.liveEntry(file);
+    if (!leaf || !selected()) { new Notice("Active note changed. Choose the item again."); return; }
+    if (leaf.view.getViewType() === DASHBOARD_VIEW_TYPE) {
+      if (!this.bridge?.trashPreview) { new Notice("Update Vault Control Center to delete from its reader."); return; }
+      this.bridge.trashPreview(leaf, file);
+    } else new FileTrashModal(this.app, file, selected, undefined, () => this.refresh()).open();
   }
 
   listFolder(folder: TFolder): TAbstractFile[] {
@@ -448,6 +459,9 @@ class CompanionModal extends Modal {
     }));
     if (picked && path !== null && this.plugin.canRevealInFinder) button("folder-open", this.plugin.finderLabel, () =>
       requireSelection(() => this.run(() => { void this.plugin.revealInFinder(picked.file ?? picked.folder, this.contentEl.ownerDocument); })));
+    if (source && picked?.file) button("trash-2", "Delete file", () =>
+      requireSelection(() => { const file = picked.file!; this.close(); source.bridge.trashPreview?.(source.leaf, file); }),
+      source.bridge.trashPreview ? undefined : "Update Vault Control Center");
     button("square-pen", "Quick Capture", () => this.run(() => this.plugin.capture()),
       this.plugin.canCapture ? undefined : "Enable FJG Objective Manager");
   }
@@ -738,6 +752,7 @@ class ActionPanel {
       const grid=target.createDiv({cls:"fjg-vcca-grid"});
       this.button(grid,"folder-open","Browse folder",()=>{if(this.currentItem(selection))this.follow();});
       this.button(grid,"locate-fixed","Reveal in Vault Center",()=>{if(this.currentItem(selection))void this.plugin.browserFolderAction(selection.folder,"reveal");},!this.plugin.hasBridge);
+      if(selection.file)this.button(grid,"trash-2","Delete file",()=>{if(this.currentItem(selection)&&selection.file)this.plugin.requestCurrentFileTrash(selection.file);},false,"Move the current file to vault trash").addClass("fjg-vcca-delete-file");
       if(selection.file)this.button(grid,"link","Copy link",()=>{if(this.currentItem(selection)&&selection.file)void this.copy(exactNoteLink(selection.file.path),"note link");});
       this.button(grid,"copy","Copy Relative Path",()=>{if(this.currentItem(selection))void this.plugin.copyPath(item.path||"/",this.root.ownerDocument);});
       if(this.plugin.canRevealInFinder)this.button(grid,"folder-open",this.plugin.finderLabel,()=>{if(this.currentItem(selection))void this.plugin.revealInFinder(item,this.root.ownerDocument);});
