@@ -181,6 +181,14 @@ export default class VaultControlCenterPlugin extends Plugin {
       callback: () => void this.openDashboard(),
     });
     this.addCommand({
+      id: "open-daily-note-in-vcc",
+      name: "Open today’s daily note in VCC",
+      callback: () => void (async () => {
+        const leaf = await this.openCompanionDashboard(this.app.workspace.activeLeaf ?? undefined);
+        if (leaf) await this.companionView(leaf)?.openDailyNote();
+      })(),
+    });
+    this.addCommand({
       id: "talk-to-vault-right-sidebar",
       name: "Talk to Vault (right sidebar)",
       callback: () => void this.openTalkToVaultSidebar(),

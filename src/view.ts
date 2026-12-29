@@ -583,6 +583,13 @@ export class VaultControlCenterView extends ItemView {
     });
 
     createButton(actions, {
+      label: "Today", icon: "calendar-days",
+      ariaLabel: "Open today’s daily note", title: "Open today’s daily note in Vault Control Center",
+      className: "fjg-vcc-button fjg-vcc-daily-note-button",
+      onClick: () => void this.openDailyNote(),
+    });
+
+    createButton(actions, {
       label: "Refresh",
       icon: "refresh-cw",
       className: "fjg-vcc-button fjg-vcc-refresh-button",
@@ -985,6 +992,41 @@ export class VaultControlCenterView extends ItemView {
     if (this.activePreviewFile !== file || this.previewHomepage !== source || file.parent !== folder ||
         !this.companionEntryIsLive(file) || !this.companionEntryIsLive(folder)) return false;
     return true;
+  }
+
+  private dailyNoteOpening = false;
+
+  async openDailyNote(): Promise<void> {
+    if (this.dailyNoteOpening) return;
+    this.dailyNoteOpening = true;
+    try {
+      // The core Daily Notes plugin owns date formatting, folder selection, templates,
+      // and existing-note lookup. Do not create a parallel daily note convention.
+      const host = this.app as unknown as {
+        internalPlugins?: { plugins?: Record<string, {
+          enabled?: boolean; instance?: { getDailyNote?: () => Promise<unknown> };
+        }> };
+      };
+      const core = host.internalPlugins?.plugins?.["daily-notes"];
+      if (!core?.enabled || typeof core.instance?.getDailyNote !== "function") {
+        new Notice("Enable Obsidian’s core Daily notes plugin to open today’s note.");
+        return;
+      }
+      const file = await core.instance.getDailyNote();
+      if (!(file instanceof TFile) || file.extension !== "md" || !this.companionEntryIsLive(file)) {
+        new Notice("Today’s daily note could not be opened. Check Daily notes settings.");
+        return;
+      }
+      if (this.leaf.view !== this) return;
+      await this.openPreview(file.path, {
+        markdownMode: "edit",
+        navigation: this.activePreviewFile ? "follow-link" : undefined,
+      });
+    } catch {
+      new Notice("Could not open today’s daily note. Check Daily notes settings.");
+    } finally {
+      this.dailyNoteOpening = false;
+    }
   }
 
   async companionPreviewFromNavigator(file: TFile): Promise<boolean> {
@@ -1446,6 +1488,7 @@ export class VaultControlCenterView extends ItemView {
       openExternal: (url) => this.openExternal(url),
       capture: (commandId, label) => this.plugin.executeCapture(commandId, label),
       openTalkToVault: () => void this.plugin.openTalkToVault(this.leaf),
+      openDailyNote: () => void this.openDailyNote(),
       selectArea: (path) => {
         const area = [this.data?.areasRoot, ...(this.data?.areas ?? [])].find(
           (candidate) => candidate?.path === path

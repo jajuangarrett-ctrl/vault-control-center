@@ -103,6 +103,7 @@ export interface DashboardRenderContext {
   openExternal: (url: string) => void;
   capture: (commandId: string, label: string) => void;
   openTalkToVault: () => void;
+  openDailyNote: () => void;
   selectArea: (path: string) => void;
   selectAreaFolder: (path: string) => void;
   selectProgram: (path: string) => void;
@@ -321,6 +322,7 @@ function renderTalkToVault(parent: HTMLElement, context: DashboardRenderContext)
 
 function renderCaptureActions(parent: HTMLElement, context: DashboardRenderContext): void {
   const actions = [
+    { label: "Daily note", icon: "calendar-days", command: null, dailyNote: true },
     { label: "Thought", icon: "square-pen", command: "thought-capture:capture" },
     { label: "Email", icon: "mail", command: "email-capture:capture" },
     { label: "Agenda item", icon: "list", command: "agenda-capture:capture" },
@@ -331,13 +333,14 @@ function renderCaptureActions(parent: HTMLElement, context: DashboardRenderConte
   for (const action of actions) {
     const button = createControlButton(grid, {
       cls: "fjg-vcc-capture-action",
-      attr: { type: "button", "aria-label": action.command ? `Capture ${action.label}` : action.label },
+      attr: { type: "button", "aria-label": action.dailyNote ? "Open today’s daily note" : action.command ? `Capture ${action.label}` : action.label },
     });
     createIcon(button, action.icon);
     button.createSpan({ cls: "fjg-vcc-capture-label", text: action.label });
     button.createSpan({ cls: "fjg-vcc-capture-open", text: "Open" });
     button.addEventListener("click", () => {
-      if (action.command) context.capture(action.command, action.label);
+      if (action.dailyNote) context.openDailyNote();
+      else if (action.command) context.capture(action.command, action.label);
       else context.openAllFiles();
     });
   }
