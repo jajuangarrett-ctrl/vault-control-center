@@ -5546,3 +5546,41 @@ body.is-mobile .fjg-vcc .fjg-vcc-copy-overview-folder,body.is-mobile .fjg-vcc .f
     justify-content: flex-end;
   }
 }
+
+
+/* Obsidian PDF.js viewer, rather than a desktop-only PDF iframe. The inner
+   scroller belongs to PDF.js; do not nest it inside the VCC reader scroller. */
+.fjg-vcc .fjg-vcc-preview-body.fjg-vcc-preview-native-pdf {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+.fjg-vcc .fjg-vcc-pdf-status { flex: 0 0 auto; padding: 10px 12px; color: var(--vcc-text); font-size: 13px; }
+.fjg-vcc .fjg-vcc-pdf-embed.pdf-embed {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: auto !important;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+}
+.fjg-vcc .fjg-vcc-pdf-embed > .pdf-toolbar { flex: 0 0 auto; min-width: 0; }
+.fjg-vcc .fjg-vcc-pdf-embed > .pdf-container { flex: 1 1 auto; min-height: 0; height: auto; }
+/* Native embeds impose a 350px floor; that clips the page in split iPhone
+   layouts. Let the native PDF.js viewer fit the available reading width. */
+.fjg-vcc .fjg-vcc-pdf-embed.pdf-embed :is(.pdf-container, .pdf-content-container) {
+  min-width: 0 !important;
+  width: 100%;
+  max-width: 100%;
+}
+.fjg-vcc .fjg-vcc-pdf-embed.pdf-embed > .pdf-toolbar {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}

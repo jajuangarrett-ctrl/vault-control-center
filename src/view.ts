@@ -2517,17 +2517,69 @@ export class VaultControlCenterView extends ItemView {
         return;
       }
       case "pdf": {
+        // The raw PDF iframe depends on Chromium's PDF plugin, which is absent
+        // in Obsidian's iOS WebView. Use Obsidian's local PDF.js embed on both
+        // platforms; preserve the VCC leaf and the original document.
+        type PdfEmbed = Component & { loadFile(): Promise<void> };
+        type EmbedCreator = (info: {
+          app: import("obsidian").App;
+          containerEl: HTMLElement;
+          sourcePath: string;
+          linktext: string;
+        }, file: TFile, subpath: string) => PdfEmbed;
+        const host = this.app as unknown as {
+          embedRegistry?: { getEmbedCreator(file: TFile): EmbedCreator | null };
+        };
         body.empty();
-        body.addClass("fjg-vcc-preview-pdf");
-        const frame = body.createEl("iframe", {
-          cls: "fjg-vcc-preview-pdf-frame",
-          attr: {
-            src: this.app.vault.getResourcePath(file),
-            title: `PDF preview of ${normalizeFileTitle(file.name) || file.name}`,
-            loading: "eager",
-          },
+        body.addClass("fjg-vcc-preview-pdf", "fjg-vcc-preview-native-pdf");
+        const creator = host.embedRegistry?.getEmbedCreator(file);
+        if (!creator) {
+          this.renderPreviewFallback(body, "PDF renderer unavailable",
+            "Obsidian's built-in PDF reader is unavailable. Use Open in tab to try the native reader.", true);
+          return;
+        }
+        const status = body.createDiv({ cls: "fjg-vcc-pdf-status", attr: { role: "status" } });
+        status.setText("Loading PDF…");
+        const container = body.createDiv({
+          cls: "fjg-vcc-pdf-embed internal-embed",
+          attr: { "aria-label": `PDF preview of ${file.name}` },
         });
-        session.register(() => frame.setAttribute("src", "about:blank"));
+        // A numeric embed height enables continuous multi-page scrolling.
+        // CSS binds the embed to the real reader height after mobile rotations.
+        const height = Math.max(240, Math.floor(body.clientHeight || 480) - 40);
+        const embed = creator({ app: this.app, containerEl: container,
+          sourcePath: file.path, linktext: file.path }, file, `#height=${height}`);
+        session.addChild(embed);
+        const ownerWindow = body.ownerDocument.defaultView ?? window;
+        let settled = false;
+        const isCurrent = () => this.isCurrentPreviewRequest(requestId, file.path);
+        const ready = () => {
+          if (settled || !isCurrent()) return;
+          if (!container.querySelector('.page[data-loaded="true"] canvas, .page .textLayer span')) return;
+          settled = true;
+          status.detach();
+          observer.disconnect();
+          ownerWindow.clearTimeout(timeout);
+        };
+        const observer = new MutationObserver(ready);
+        observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-loaded"] });
+        const timeout = ownerWindow.setTimeout(() => {
+          if (settled || !isCurrent()) return;
+          status.setText("PDF preview is taking longer than expected. If the file is downloaded, use Open in tab to check it in Obsidian.");
+        }, 15000);
+        session.register(() => {
+          settled = true;
+          observer.disconnect();
+          ownerWindow.clearTimeout(timeout);
+        });
+        // PDF.js loads asynchronously and may fail without rejecting the embed
+        // promise. Do not block the rest of VCC while it initializes.
+        void embed.loadFile().then(ready, () => {
+          if (!settled && isCurrent()) status.setText(
+            "PDF preview could not be loaded. Check that the file is available locally, or use Open in tab."
+          );
+        });
+        ready();
         return;
       }
       case "docx": {
