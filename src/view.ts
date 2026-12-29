@@ -1134,11 +1134,15 @@ export class VaultControlCenterView extends ItemView {
     new Notice("Full system paths are not available here. Nothing copied.");
   }
 
-  private renderOverviewPathButtons(parent: HTMLElement, path: string): void {
+  private renderFolderSystemPathButton(parent: HTMLElement, path: string): void {
     createButton(parent, {
       label:"Copy Folder System Path", icon:"folder", className:"fjg-vcc-copy-overview-folder",
       title:"Copy this folder's full system path to the clipboard", onClick:()=>void this.copyFullBrowserFolderPath(path),
     });
+  }
+
+  private renderOverviewPathButtons(parent: HTMLElement, path: string): void {
+    this.renderFolderSystemPathButton(parent, path);
     createButton(parent, {
       label:"Copy File System Path", icon:"file-text", className:"fjg-vcc-copy-overview-file",
       title:"Choose a file within this folder to copy its full system path", onClick:()=>{
@@ -1247,6 +1251,7 @@ export class VaultControlCenterView extends ItemView {
       folderAction: (parent, folder) => {
         this.renderTalkToFolderButton(parent, folder);
         if (this.folderFocusByOverview.get(key)?.path === folder) this.renderOverviewPathButtons(parent,folder);
+        else this.renderFolderSystemPathButton(parent, folder);
         void this.plugin.homepages.mount(parent, folder, () => {}, this.leaf, true);
       },
     });
