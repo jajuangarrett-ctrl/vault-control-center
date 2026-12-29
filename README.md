@@ -31,6 +31,7 @@ Shift-click a file row or a file link in the preview to open its containing fold
 Additional features:
 
 - Native ribbon icon and command-palette actions
+- **Folders only** in Search All Folders: toggle to show matching folders without files; toggle off to restore mixed name/path search. This device-local setting does not affect Omnisearch.
 - **Recently searched** in Search All Folders and Omnisearch: shows up to five distinct recent queries when focused empty or via the clock button, newest first. Tap a query to repeat it or clear that search mode’s device-local history.
 - **Talk to Vault** is available on Home and above a file preview. With FJG File Focus Duo enabled, one tap launches or restores its existing chat beside the dashboard when space allows, without switching to another note. On a compact screen, it uses Duo’s compact view. If Duo is unavailable, the shortcut can open Objective Manager’s standard Talk to Dashboard command. Vault Control Center does not manage additional credentials, capture audio, or start a separate session.
 - Folder Overview provides **Copy Folder System Path** (absolute system path) and **Copy File System Path** (choose a file in the displayed folder or its descendants, without opening it). The existing vault-relative actions remain available.

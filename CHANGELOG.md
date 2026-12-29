@@ -1,3 +1,7 @@
+## 0.3.92 — Folders-only global search
+
+- Add a compact Folders only toggle to the file/folder name and path field. Filter results immediately with the same query, remember the device-local choice, and keep Omnisearch and recent histories independent.
+
 ## 0.3.83 — Reading-first navigation
 
 - Start in full-width preview when Quick Actions is available; Show files brings back the familiar split view. The main dashboard and saved folder homepages are unchanged.

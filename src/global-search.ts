@@ -20,6 +20,15 @@ export function rankNamePaths<T extends NameSearchEntry>(entries: T[], raw: stri
     a.entry.path.localeCompare(b.entry.path)).map(m=>m.entry);
 }
 
+// Keep the filter private and device-local like search history, independent of Omnisearch.
+export const FOLDERS_ONLY_KEY = "fjg-vcc:folders-only-search:v1";
+export function searchNameEntries(
+  entries: TAbstractFile[], root: TFolder, visible: (entry:TAbstractFile)=>boolean,
+  query: string, foldersOnly = false,
+): (TFile|TFolder)[] {
+  return rankNamePaths(entries.filter((e):e is TFile|TFolder =>
+    (e instanceof TFolder || (!foldersOnly && e instanceof TFile)) && e!==root && visible(e)), query);
+}
 type Mode = SearchMode;
 type OmniApi = { search(query:string): Promise<{path:string}[]> };
 type Host = { plugins?: {getPlugin(id:string): {api?:OmniApi} | null} };
@@ -29,6 +38,9 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
   const rail=root.createDiv({cls:"fjg-vcc-global-search",attr:{"aria-label":"Vault-wide searches"}});
   const fields=rail.createDiv({cls:"fjg-vcc-global-fields"});
   const inputs={} as Record<Mode,HTMLInputElement>;
+  let foldersOnly=false;
+  try { foldersOnly=app.loadLocalStorage(FOLDERS_ONLY_KEY)===true; } catch {/* default to mixed search */}
+
   const definitions=[["names","folder-search","Search All Folders","Search all file and folder names and paths"],["omni","search","Omnisearch","Search indexed file contents with Omnisearch"]] as const;
   const result=rail.createDiv({cls:"fjg-vcc-global-results"});
   result.hidden=true;
@@ -131,8 +143,7 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
       try{
         let matches:(TFile|TFolder)[];
         if(next==="names"){
-          matches=rankNamePaths(app.vault.getAllLoadedFiles().filter((e):e is TFile|TFolder=>
-            (e instanceof TFile||e instanceof TFolder)&&e!==app.vault.getRoot()&&visible(e)),query);
+          matches=searchNameEntries(app.vault.getAllLoadedFiles(),app.vault.getRoot(),visible,query,foldersOnly);
         }else{
           const api=(app as unknown as Host).plugins?.getPlugin("omnisearch")?.api;
           if(!api?.search){if(id===generation)status.setText("Enable Omnisearch in Community plugins to search file contents.");return;}
@@ -148,7 +159,7 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
         if(disposed||id!==generation||!rail.isConnected)return;
         rows=matches;
         settled={mode:next,query};
-        status.setText(`${matches.length} ${next==="names"?"file/folder":"content"} result${matches.length===1?"":"s"}`);
+        status.setText(`${matches.length} ${next==="names"?(foldersOnly?"folder":"file/folder"):"content"} result${matches.length===1?"":"s"}`);
         renderRows();
       }catch{
         if(!disposed&&id===generation)status.setText(next==="omni"?"Omnisearch could not finish. Try again.":"Search could not finish. Try again.");
@@ -156,10 +167,32 @@ export function mountGlobalSearch(root: HTMLElement, app: App, visible: (entry:T
     },next==="names"?110:220);
   };
   for(const [key,icon,placeholder,label] of definitions){
-    const field=fields.createDiv({cls:"fjg-vcc-global-field"});
+    const field=fields.createDiv({cls:"fjg-vcc-global-field",attr:{"data-search-mode":key}});
     createIcon(field,icon);
     const input=field.createEl("input",{attr:{type:"search",placeholder,"aria-label":label,title:label}});
     inputs[key]=input;
+    if(key==="names"){
+      const toggle=createControlButton(field,{cls:"fjg-vcc-global-folders-toggle",attr:{type:"button","aria-label":"Folders only","aria-pressed":String(foldersOnly)}});
+      createIcon(toggle,"folder");
+      toggle.createSpan({text:"Folders only",cls:"fjg-vcc-folders-toggle-label"});
+      const syncToggle=()=>{
+        toggle.setAttribute("aria-pressed",String(foldersOnly));
+        toggle.title=foldersOnly?"Folders only · on (click to include files)":"Folders only · off (click to exclude files)";
+        input.placeholder=foldersOnly?"Search folders only":placeholder;
+        input.setAttribute("aria-label",foldersOnly?"Search folder names and paths":label);
+        input.title=foldersOnly?"Search folder names and paths":label;
+      };
+      syncToggle();
+      toggle.addEventListener("click",()=>{
+        foldersOnly=!foldersOnly;
+        try { app.saveLocalStorage(FOLDERS_ONLY_KEY,foldersOnly); } catch {/* keep the in-memory toggle */}
+        syncToggle();
+        // Rerun immediately using the same query; the generation guard keeps
+        // stale mixed results from appearing when the scope changes.
+        if(input.value.trim())run("names");
+        else if(mode==="names" && !showingHistory)history("names");
+      });
+    }
     const recentButton=createControlButton(field,{cls:"fjg-vcc-global-history-button",attr:{type:"button","aria-label":`Recently searched · ${placeholder}`,title:`Recently searched · ${placeholder}`}});
     createIcon(recentButton,"history");
     recentButton.addEventListener("click",()=>history(key));

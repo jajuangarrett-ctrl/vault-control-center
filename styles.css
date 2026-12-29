@@ -5584,3 +5584,36 @@ body.is-mobile .fjg-vcc .fjg-vcc-copy-overview-folder,body.is-mobile .fjg-vcc .f
   overflow-x: auto;
   scrollbar-width: thin;
 }
+
+/* Folder-only scope for name/path search, not Omnisearch. Keep its on/off
+   state visible with a compact icon on narrow and mobile layouts. */
+.fjg-vcc .fjg-vcc-global-folders-toggle {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;
+  min-width:28px;min-height:28px;height:28px;padding:2px 6px;
+  border:1px solid var(--vcc-border);border-radius:6px;box-shadow:none;
+  background:transparent;color:var(--vcc-text-muted);font-size:12px;white-space:nowrap;
+}
+.fjg-vcc .fjg-vcc-global-folders-toggle:hover,.fjg-vcc .fjg-vcc-global-folders-toggle:focus-visible {
+  background:var(--vcc-surface-hover);color:var(--vcc-text);
+}
+.fjg-vcc .fjg-vcc-global-folders-toggle[aria-pressed="true"] {
+  background:var(--vcc-surface-raised);color:var(--vcc-blue);border-color:var(--vcc-blue);
+  font-weight:700;
+}
+.fjg-vcc-global-field[data-search-mode="names"] {container-type:inline-size;}
+@container (max-width: 245px) {
+  .fjg-vcc .fjg-vcc-folders-toggle-label {display:none;}
+  .fjg-vcc .fjg-vcc-global-folders-toggle {width:28px;padding:3px;}
+}
+body.is-mobile .fjg-vcc .fjg-vcc-global-folders-toggle {
+  min-width:36px;min-height:40px;height:40px;
+}
+body.is-mobile .fjg-vcc .fjg-vcc-folders-toggle-label {display:none;}
+body.is-mobile .fjg-vcc .fjg-vcc-global-field[data-search-mode="names"] {gap:3px;padding-inline:4px;}
+/* Reuse the existing decorative folder icon's slot when space is tight. */
+@container (max-width: 245px) {
+  .fjg-vcc-global-field[data-search-mode="names"] > .fjg-vcc-icon {display:none;}
+  .fjg-vcc-global-field[data-search-mode="names"] .fjg-vcc-global-folders-toggle {order:-1;}
+}
+body.is-mobile .fjg-vcc .fjg-vcc-global-field[data-search-mode="names"] > .fjg-vcc-icon {display:none;}
+body.is-mobile .fjg-vcc .fjg-vcc-global-field[data-search-mode="names"] .fjg-vcc-global-folders-toggle {order:-1;}
