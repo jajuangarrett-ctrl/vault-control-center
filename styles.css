@@ -5617,3 +5617,13 @@ body.is-mobile .fjg-vcc .fjg-vcc-global-field[data-search-mode="names"] {gap:3px
 }
 body.is-mobile .fjg-vcc .fjg-vcc-global-field[data-search-mode="names"] > .fjg-vcc-icon {display:none;}
 body.is-mobile .fjg-vcc .fjg-vcc-global-field[data-search-mode="names"] .fjg-vcc-global-folders-toggle {order:-1;}
+
+/* Optional Tana-style connected object panel: no permanent extra sidebar. */
+.fjg-vcc .fjg-vcc-preview-body[hidden]{display:none!important;}
+.fjg-vcc .fjg-vcc-preview-connections{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 8px;white-space:nowrap;}
+.fjg-vcc .fjg-vcc-preview-connections[aria-pressed="true"]{border-color:var(--vcc-blue);background:var(--vcc-surface-hover);}
+.fjg-vcc .fjg-vcc-preview-connections:hover{border-color:var(--vcc-blue);}
+.fjg-vcc .fjg-vcc-connected-object{padding:10px;min-width:0;overflow:auto;}
+.fjg-vcc .fjg-vcc-connected-anchor{outline:2px solid var(--vcc-blue);outline-offset:2px;}
+body.is-mobile .fjg-vcc .fjg-vcc-preview-connections{min-width:40px;min-height:44px;padding:0 8px;}
+body.is-mobile .fjg-vcc .fjg-vcc-preview-connections>span:last-child{display:none;}

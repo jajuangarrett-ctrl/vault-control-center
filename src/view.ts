@@ -16,6 +16,7 @@ import { COMPANION_AVAILABILITY_EVENT, type CompanionSelection, type CompanionSh
 import { confirmsPreviewTaskBatch, previewTaskOffsets, togglePreviewTask } from "./preview-checkbox";
 import { createControlButton, createPanel } from "./dom";
 import { mountCaptureToday } from "./capture-today";
+import { captureObjectBridge, mountCaptureObject, type CaptureObjectOptions } from "./capture-object";
 import { bindNavigationTap } from "./mobile-tab-tap";
 import { filterReviewRows, getLiveReviewFile, nextReviewPath, reviewInbox, type ReviewRow } from "./file-review";
 import { isMobileHtmlPath, renderMobileHtml, resolveVaultOpenUri, usesMobileHtmlViewer, MOBILE_HTML_BUILD } from "./mobile-html";
@@ -861,6 +862,7 @@ export class VaultControlCenterView extends ItemView {
       // Optional bridge consumes the capture plugin's existing in-memory index.
       // Vault Control Center never scans, classifies, or writes capture notes.
       disposeCapture = mountCaptureToday(capture, createHost, this.captureContext, this.leaf);
+
     }
     this.disposeRoute = () => { disposeCapture?.(); disposeRoute?.(); };
     this.syncPreviewSelection();
@@ -2144,6 +2146,40 @@ export class VaultControlCenterView extends ItemView {
         ),
       });
     }
+    // Connected object tabs are opt-in: keep the normal full-width note reader
+    // (and a mounted native editor) intact while the related view is visible.
+    const registry=(this.app as typeof this.app & {plugins?:{getPlugin?:(id:string)=>unknown}}).plugins;
+    const captureProvider=registry?.getPlugin?.("fjg-capture-relate");
+    const connectionBridge=file.extension.toLowerCase()==="md" ? captureObjectBridge(captureProvider) : null;
+    let connectedOpen=false, connectedMount:HTMLElement|undefined, connectedDispose:(()=>void)|undefined;
+    const openConnectedSource=async(path:string, anchor?:string)=>{
+      const target=this.app.vault.getFileByPath(path);
+      if(!target||!this.canPreviewPath(path)){new Notice("The linked file is no longer available.");return;}
+      await this.openPreview(target.path,{navigation:"follow-link"});
+      if(anchor?.startsWith("^")&&this.activePreviewFile===target){
+        const id=anchor.slice(1);
+        if(!/^[A-Za-z0-9-]+$/.test(id))return;
+        const currentBody=this.previewPaneEl?.querySelector(".fjg-vcc-preview-body");
+        const match=Array.from(currentBody?.querySelectorAll<HTMLElement>("[data-fjg-cr-block-id]")??[])
+          .find(el=>el.dataset.fjgCrBlockId===id);
+        if(match){match.scrollIntoView({block:"center"});match.classList.add("fjg-vcc-connected-anchor");}
+      }
+    };
+    const connectionOptions:CaptureObjectOptions={openSource:openConnectedSource,openConnections:()=>showConnections(true),showNote:()=>showConnections(false)};
+    const showConnections=(show:boolean)=>{
+      if(!connectionBridge||!connectedMount||!this.isCurrentPreviewRequest(requestId,file.path))return;
+      connectedOpen=show;
+      body.hidden=show;connectedMount.hidden=!show;
+      connectButton?.setAttribute("aria-pressed",String(show));
+      connectButton?.setAttribute("aria-label",show?"Show note":"Show connected object views");
+      if(show&&!connectedDispose)connectedDispose=mountCaptureObject(captureProvider,connectedMount,file.path,this.leaf,connectionOptions);
+    };
+    const connectButton=connectionBridge?createButton(actions,{
+      label:"Connections",icon:"git-branch",className:"fjg-vcc-button fjg-vcc-preview-connections",
+      ariaLabel:"Show connected object views",title:"Toggle connected object tabs (Note / Connections)",
+      onClick:()=>showConnections(!connectedOpen),
+    }):undefined;
+    connectButton?.setAttribute("aria-pressed","false");
     if (this.route === "file-review") {
       createButton(actions, {
         label: "Next", icon: "arrow-right", className: "fjg-vcc-button fjg-vcc-preview-next",
@@ -2193,6 +2229,10 @@ export class VaultControlCenterView extends ItemView {
       cls: "fjg-vcc-preview-body",
       attr: { tabindex: "0" },
     });
+    if(connectionBridge){
+      connectedMount=pane.createDiv({cls:"fjg-vcc-preview-body fjg-vcc-connected-object",attr:{"aria-label":"Connected object views"}});
+      connectedMount.hidden=true;
+    }
     const loading = body.createDiv({
       cls: "fjg-vcc-preview-loading",
       attr: { role: "status" },
@@ -2203,6 +2243,7 @@ export class VaultControlCenterView extends ItemView {
     this.updatePreviewLayoutMode();
     const session = this.addChild(new Component());
     this.previewComponent = session;
+    session.register(()=>{connectedDispose?.();connectedDispose=undefined;});
 
     try {
       const kind = classifyPreviewKind(file.extension);
@@ -2228,6 +2269,9 @@ export class VaultControlCenterView extends ItemView {
         );
       } else {
         await this.renderPreviewContent(kind, file, body, session, requestId);
+        if(kind==="markdown"&&this.isCurrentPreviewRequest(requestId,file.path)){
+          connectionBridge?.mountReadingCardsV1?.(body,file.path,connectionOptions);
+        }
       }
     } catch (error) {
       if (!this.isCurrentPreviewRequest(requestId, file.path)) return;

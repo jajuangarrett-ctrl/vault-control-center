@@ -1,3 +1,7 @@
+## 0.3.93 — Connected object tabs in note reader
+
+- Optional Capture & Relate reader toggle exposes linked captures and Objective Manager action views within the same preview. Preserve note reader/editor and existing navigation.
+
 ## 0.3.92 — Folders-only global search
 
 - Add a compact Folders only toggle to the file/folder name and path field. Filter results immediately with the same query, remember the device-local choice, and keep Omnisearch and recent histories independent.
