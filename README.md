@@ -48,7 +48,7 @@ Additional features:
 - In **All Files**, the compact location row shows the current folder. Use the up arrow for one level or tap the folder name to jump to an ancestor.
 - In narrow **Programs**, **Areas**, and **Tasks** panes, selecting a folder replaces the picker. **Files** opens first when both files and subfolders exist; choose **Subfolders** to drill deeper or **Back** to return.
 - Full-pane Markdown layout plus responsive title/path controls so note text uses the available preview width without clipping at larger display scales
-- Markdown, text/CSV/HTML source, JSON, image, audio, video, PDF, and Canvas-summary previews; Markdown **Edit** embeds Obsidian's real `MarkdownView` and CodeMirror editor, while **Open in tab** preserves the dashboard and reuses one separate editor tab
+- Markdown, text/CSV/HTML source, JSON, image, audio, video, PDF (native Obsidian PDF.js, continuous pages on desktop and mobile), and Canvas-summary previews; Markdown **Edit** embeds Obsidian's real `MarkdownView` and CodeMirror editor, while **Open in tab** preserves the dashboard and reuses one separate editor tab
 - Coordinated light mode and selectable dark palettes (Original navy, Slate Blue, Eucalyptus, Dusty Plum, Mineral Gray, Vault Duo (Charcoal & Cyan)). Choose **Settings → Appearance → Dark theme palette**; the wider desktop header also includes a picker. Light mode remembers your dark palette. Optional shell coordination remains independent.
 - Optional Obsidian shell theming that is removed cleanly when disabled or unloaded
 - Responsive layouts for desktop, split panes, tablets, and phones

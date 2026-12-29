@@ -93,7 +93,7 @@ await checkPreview(doc.querySelector('#home .cards [data-homepage-action=file]')
 await back();
 [...doc.querySelectorAll('#home button')].find(e=>e.querySelector('strong')?.textContent==='Forms').click();
 const samples=[['Guide.md','.fjg-vcc-preview-markdown']];
-if(binaries['Form.pdf'])samples.push(['Form.pdf','.fjg-vcc-preview-pdf-frame']);
+if(binaries['Form.pdf'])samples.push(['Form.pdf','.fjg-vcc-pdf-embed.pdf-embed']);
 if(binaries['Letter.docx'])samples.push(['Letter.docx','.fjg-vcc-preview-docx .docx-wrapper section.docx']);
 for(const [filename,selector] of samples){
  await checkPreview(findFile(doc.getElementById('folder-Forms'),filename),'Forms/'+filename,selector);
