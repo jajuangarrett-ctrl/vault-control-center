@@ -1,5 +1,9 @@
 ## 0.3.98 — Saved homepage file Shift-click
 
+## 0.4.0
+
+- Add Codex plan review as the Mac default (GPT-6 Astra High) using signed-in local CLI with no API key and restricted ephemeral review. Keep GPT-6.3 Astra High API as explicit alternative and mobile default. Local PDF and Office text extraction; source-linked consolidation and incremental refresh preserved.
+
 ## 0.3.99
 
 - Review every eligible nested file in one manually approved workflow with automatic bounded batches and consolidated sources; refresh only new or changed files, with progress, cancellation, coverage and safe failure handling.

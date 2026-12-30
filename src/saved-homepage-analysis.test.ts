@@ -4,8 +4,9 @@ const mock=vi.hoisted(()=>({post:vi.fn(),TFile:class{constructor(public path:str
 vi.mock('obsidian',()=>({TFile:mock.TFile,TFolder:class{},Modal:class{},Notice:class{},requestUrl:mock.post,setIcon:vi.fn(),Platform:{}}));
 import {fixture} from '../tests/saved-homepage-fixture';
 import {renderHomepage,parseHomepage,type HomeEntry,type SavedHomepage} from './saved-homepage';
-import {analysisRequest,parseAnalysisResponse,type AnalysisInput} from './saved-homepage-analysis';
+import {analysisRequest,parseAnalysisResponse,CODEX_ANALYSIS_MODEL,type FolderAnalysis,type AnalysisInput} from './saved-homepage-analysis';
 import {analysisEligible,runHomepageAnalysis,reviewCandidates,requestAnalysis} from './saved-homepage-analysis-ui';
+import {codexArgs,codexPayload,type ReviewEngine} from './saved-homepage-codex';
 import type {HomepageController} from './saved-homepage-ui';
 import type {LoadedHomepage} from './saved-homepage-store';
 const folder='Programs/Example';
@@ -27,7 +28,7 @@ function harness(){
   const key=vi.fn(async()=>'fake-key-for-unit-test');
   const store={inventory:vi.fn(inventory),invalidate:vi.fn(),find:vi.fn(async()=>loaded),save:vi.fn(async(next:SavedHomepage,expected:LoadedHomepage,stamp:string)=>{expect(expected.raw).toBe(loaded.raw);expect(stamp).toBe(JSON.stringify(inventory()));m=next;loaded={...loaded,manifest:next,raw:renderHomepage(next)};return {loaded};})};
   const controller={plugin:{app:{vault:{getAbstractFileByPath:(p:string)=>files.get(p),read,readBinary},plugins:{getPlugin:()=>({resolveOpenAiApiKey:key})}}},store,changed:vi.fn()} as unknown as HomepageController;
-  return{first,second,third,pdf,files,read,readBinary,key,store,get loaded(){return loaded;},run:(select:InstanceType<typeof mock.TFile>[],force=false)=>runHomepageAnalysis(controller,loaded,select.map(entry),inventory(),force,mock.post)};
+  return{first,second,third,pdf,files,read,readBinary,key,store,get loaded(){return loaded;},run:(select:InstanceType<typeof mock.TFile>[],force=false,engine?:ReviewEngine)=>runHomepageAnalysis(controller,loaded,select.map(entry),inventory(),force,mock.post,undefined,()=>false,engine)};
 }
 beforeEach(()=>{mock.post.mockReset();});
 describe('critical folder review',()=>{
@@ -109,6 +110,24 @@ describe('critical folder review',()=>{
    const f=harness();mock.post.mockResolvedValueOnce(response(['source-1']));await f.run([f.first]);
    f.files.delete(f.first.path);
    expect(await f.run([])).toEqual({reviewed:0,used:0,api:false});expect(f.loaded.manifest.analysis).toBeUndefined();expect(mock.post).toHaveBeenCalledTimes(1);
+ });
+
+ it('uses the explicit Codex engine with no API key, records its model, and preserves the old homepage on failure',async()=>{
+   const f=harness();
+   const engine:ReviewEngine={request:vi.fn(async (sources:AnalysisInput[]):Promise<FolderAnalysis>=>({...parseAnalysisResponse(response(sources.filter(s=>s.evidence===undefined).map(s=>s.id),[sources[0].id]).json,sources),model:CODEX_ANALYSIS_MODEL,provider:'codex' as const}))};
+   expect(await f.run([f.first],false,engine)).toEqual({reviewed:1,used:1,api:true});
+   expect(f.key).not.toHaveBeenCalled();expect(mock.post).not.toHaveBeenCalled();
+   expect(f.loaded.manifest.analysis?.provider).toBe('codex');expect(f.loaded.raw).toContain('GPT-6 Astra · Codex plan');expect(parseHomepage(f.loaded.raw)?.analysis?.model).toBe(CODEX_ANALYSIS_MODEL);
+   const before=f.loaded.raw;await expect(f.run([f.third],false,{request:async()=>{throw Error('Codex quota reached');}})).rejects.toThrow('Codex quota');
+   expect(f.loaded.raw).toBe(before);expect(mock.post).not.toHaveBeenCalled();
+ });
+ it('constructs a scoped no-shell subscription invocation and converts only approved attachments to local text',async()=>{
+   const args=codexArgs('/tmp/safe','/tmp/safe/schema','/tmp/safe/result');
+   expect(args).toContain('gpt-6-astra');expect(args).toContain('forced_login_method="chatgpt"');expect(args).toContain('--ignore-user-config');expect(args).toContain('--ephemeral');expect(args).toContain('shell_tool');expect(args).toContain('view_image');expect(args).not.toContain('--dangerously-bypass-approvals-and-sandbox');
+   const attachment:AnalysisInput={id:'source-2',path:folder+'/Approved.pdf',revision:'10:20',digest:hash,file:{filename:'source-2.pdf',data:'data:application/pdf;base64,SECRETBYTES',pdf:true}};
+   const extract=vi.fn(async()=> 'Extracted fictional PDF');
+   const prompt=await codexPayload([a,attachment],analysisRequest([a,attachment],'Fictional'),extract);
+   expect(prompt).toContain('Extracted fictional PDF');expect(prompt).toContain('Local text extraction only');expect(prompt).not.toContain('SECRETBYTES');expect(prompt).toContain(a.text);expect(extract).toHaveBeenCalledTimes(1);
  });
 
 });

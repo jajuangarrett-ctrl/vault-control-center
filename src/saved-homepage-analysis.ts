@@ -1,6 +1,7 @@
 /** Portable, source-linked analytical snapshot. Never contains credential material or raw document bodies. */
 export const ANALYSIS_MODEL = 'gpt-6.3-astra';
 export const ANALYSIS_EFFORT = 'high';
+export const CODEX_ANALYSIS_MODEL = 'gpt-6-astra';
 export const ANALYSIS_MAX_NEW = 12;
 // Maximum sources in a single model request, not the whole folder.
 export const ANALYSIS_MAX_SOURCES = 120;
@@ -13,7 +14,7 @@ export const ANALYSIS_KINDS = ['overview','theme','decision','development','ques
 export type AnalysisKind = typeof ANALYSIS_KINDS[number];
 export type AnalysisEvidence = {path:string; revision:string; digest:string; evidence:string; reviewed:string};
 export type AnalysisFinding = {kind:AnalysisKind; title:string; detail:string; confidence:'documented'|'interpretation'|'recommendation'; sources:string[]};
-export type FolderAnalysis = {format:'vcc-folder-analysis/1'; model:typeof ANALYSIS_MODEL; effort:typeof ANALYSIS_EFFORT; reviewed:string; evidence:AnalysisEvidence[]; findings:AnalysisFinding[]; coverage?:{eligible:number;excluded:number}};
+export type FolderAnalysis = {format:'vcc-folder-analysis/1'; model:typeof ANALYSIS_MODEL|typeof CODEX_ANALYSIS_MODEL; provider?:'codex'; effort:typeof ANALYSIS_EFFORT; reviewed:string; evidence:AnalysisEvidence[]; findings:AnalysisFinding[]; coverage?:{eligible:number;excluded:number}};
 export type AnalysisInput = {id:string; path:string; revision:string; digest:string; text?:string; file?:{filename:string; data:string; pdf:boolean}; evidence?:string; reviewed?:string};
 const bounded=(value:unknown,max:number):value is string=>typeof value==='string'&&value.trim().length>0&&value.length<=max;
 const date=(value:unknown)=>typeof value==='string'&&value.length<=40&&Number.isFinite(Date.parse(value));
@@ -21,7 +22,7 @@ const confidence=['documented','interpretation','recommendation'] as const;
 export function validateAnalysis(raw:unknown,pathAllowed:(path:string)=>boolean):FolderAnalysis {
   const bad=()=>{throw Error('The saved folder review has invalid settings. Nothing was changed.');};
   const a=raw as FolderAnalysis;
-  if(!a||a.format!=='vcc-folder-analysis/1'||a.model!==ANALYSIS_MODEL||a.effort!==ANALYSIS_EFFORT||!date(a.reviewed)||!Array.isArray(a.evidence)||!a.evidence.length||a.evidence.length>ANALYSIS_MAX_FOLDER_SOURCES||!Array.isArray(a.findings)||!a.findings.length||a.findings.length>22)bad();
+  if(!a||a.format!=='vcc-folder-analysis/1'||!(a.model===ANALYSIS_MODEL&&a.provider===undefined||a.model===CODEX_ANALYSIS_MODEL&&a.provider==='codex')||a.effort!==ANALYSIS_EFFORT||!date(a.reviewed)||!Array.isArray(a.evidence)||!a.evidence.length||a.evidence.length>ANALYSIS_MAX_FOLDER_SOURCES||!Array.isArray(a.findings)||!a.findings.length||a.findings.length>22)bad();
   if(a.coverage!==undefined&&(!a.coverage||!Number.isSafeInteger(a.coverage.eligible)||a.coverage.eligible<a.evidence.length||!Number.isSafeInteger(a.coverage.excluded)||a.coverage.excluded<0||a.coverage.eligible+a.coverage.excluded>6000))bad();
   const paths=new Set<string>();
   for(const e of a.evidence){if(!e||!bounded(e.path,2000)||!pathAllowed(e.path)||paths.has(e.path)||!/^\d+:\d+$/.test(e.revision)||!/^([0-9a-f]{64})$/.test(e.digest)||!bounded(e.evidence,2600)||!date(e.reviewed))bad();paths.add(e.path);}
