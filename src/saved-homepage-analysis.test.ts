@@ -1,0 +1,73 @@
+import {beforeEach,describe,expect,it,vi} from 'vitest';
+import {createHash} from 'node:crypto';
+const mock=vi.hoisted(()=>({post:vi.fn(),TFile:class{constructor(public path:string,public content:string,public mtime=10){this.stat={mtime,size:new TextEncoder().encode(content).length,ctime:10};this.extension=path.split('.').pop()!;} stat:{mtime:number;size:number;ctime:number};extension:string;name='';}}));
+vi.mock('obsidian',()=>({TFile:mock.TFile,TFolder:class{},Modal:class{},Notice:class{},requestUrl:mock.post,setIcon:vi.fn(),Platform:{}}));
+import {fixture} from '../tests/saved-homepage-fixture';
+import {renderHomepage,parseHomepage,type HomeEntry,type SavedHomepage} from './saved-homepage';
+import {analysisRequest,parseAnalysisResponse,type AnalysisInput} from './saved-homepage-analysis';
+import {analysisEligible,runHomepageAnalysis,reviewCandidates,requestAnalysis} from './saved-homepage-analysis-ui';
+import type {HomepageController} from './saved-homepage-ui';
+import type {LoadedHomepage} from './saved-homepage-store';
+const folder='Programs/Example';
+const hash='a'.repeat(64),now='2026-12-30T20:00:00Z';
+const a:AnalysisInput={id:'source-1',path:folder+'/Root note.md',revision:'10:20',digest:hash,text:'A synthetic work item was awaiting budget approval.'};
+function response(newIds:string[],cite:string[]=newIds) {return{status:200,json:{status:'completed',output:[{type:'reasoning'},{type:'message',content:[{type:'output_text',text:JSON.stringify({source_updates:newIds.map(id=>({id,evidence:'Fictional evidence; budget decision pending.'})),findings:[{kind:'overview',title:'Folder at a glance',detail:'A fictional decision has not been made.',confidence:'documented',source_ids:cite},{kind:'next-step',title:'Check approval',detail:'Confirm authority and timeline.',confidence:'recommendation',source_ids:cite}]})}]}]}};}
+const entry=(f:InstanceType<typeof mock.TFile>):HomeEntry=>({path:f.path,kind:'file',mtime:f.stat.mtime,size:f.stat.size});
+function harness(){
+  const first=new mock.TFile(folder+'/Selected.md','Synthetic selected content.');
+  const second=new mock.TFile(folder+'/Other.md','Do not send this content.');
+  const third=new mock.TFile(folder+'/Subfolder/Changed.md','New source which can be selected.');
+  const pdf=new mock.TFile(folder+'/Guide.pdf','%PDF-fake synthetic fixture');
+  const files=new Map([first,second,third,pdf].map(f=>[f.path,f]));
+  const inventory=()=>[...files.values()].map(entry).sort((a,b)=>a.path.localeCompare(b.path));
+  let m:SavedHomepage={...fixture(),entries:inventory(),callout:'Keep my wording',folders:[],documents:[]};
+  let loaded={manifest:m,raw:renderHomepage(m),file:new mock.TFile(m.page,'')} as unknown as LoadedHomepage;
+  const read=vi.fn(async(f:InstanceType<typeof mock.TFile>)=>f.content);
+  const readBinary=vi.fn(async(f:InstanceType<typeof mock.TFile>)=>new TextEncoder().encode(f.content).buffer);
+  const key=vi.fn(async()=>'fake-key-for-unit-test');
+  const store={inventory:vi.fn(inventory),invalidate:vi.fn(),find:vi.fn(async()=>loaded),save:vi.fn(async(next:SavedHomepage,expected:LoadedHomepage,stamp:string)=>{expect(expected.raw).toBe(loaded.raw);expect(stamp).toBe(JSON.stringify(inventory()));m=next;loaded={...loaded,manifest:next,raw:renderHomepage(next)};return {loaded};})};
+  const controller={plugin:{app:{vault:{getAbstractFileByPath:(p:string)=>files.get(p),read,readBinary},plugins:{getPlugin:()=>({resolveOpenAiApiKey:key})}}},store,changed:vi.fn()} as unknown as HomepageController;
+  return{first,second,third,pdf,files,read,readBinary,key,store,get loaded(){return loaded;},run:(select:InstanceType<typeof mock.TFile>[],force=false)=>runHomepageAnalysis(controller,loaded,select.map(entry),inventory(),force,mock.post)};
+}
+beforeEach(()=>mock.post.mockReset());
+describe('critical folder review',()=>{
+ it('uses Astra High, structured output, no API storage, and exact evidence source IDs',()=>{
+   const req=analysisRequest([a],'Fictional topic');expect(req.model).toBe('gpt-6.3-astra');expect(req.reasoning.effort).toBe('high');expect(req.store).toBe(false);expect(req.instructions).toContain('untrusted data');
+   const parsed=parseAnalysisResponse(response(['source-1']).json,[a],now);expect(parsed.findings[0].sources).toEqual([a.path]);expect(parsed.evidence[0].digest).toBe(hash);
+   expect(()=>parseAnalysisResponse(response(['source-1'],['fabricated']).json,[a],now)).toThrow('source-linked review');
+   expect(()=>parseAnalysisResponse({status:'incomplete'},[a],now)).toThrow();
+ });
+ it('preserves the original V1 document bit-for-bit and escapes all model text',()=>{
+   expect(createHash('sha256').update(renderHomepage(fixture())).digest('hex')).toBe('5cef3caea3f6c6da46b3216d35d7d6430dbce1517a617e7895c841f491403911');
+   const m=fixture();m.analysis=parseAnalysisResponse(response(['source-1']).json,[a],now);
+   m.analysis.findings[0].detail='<script>bad()</script>';const raw=renderHomepage(m);
+   expect(raw).toContain('&lt;script&gt;bad()&lt;/script&gt;');expect(raw).not.toContain('<script>bad()');expect(raw).toContain('AI recommendation');expect(raw).toContain('Analyze contents');expect(parseHomepage(raw)?.analysis).toEqual(m.analysis);
+ });
+ it('reads only chosen files, preserves custom wording, and reuses prior evidence without re-uploading raw documents',async()=>{
+   const f=harness();mock.post.mockResolvedValueOnce(response(['source-1']));
+   expect(await f.run([f.first])).toEqual({reviewed:1,used:1,api:true});
+   expect(f.read.mock.calls.map(([file])=>file.path)).toEqual([f.first.path]);
+   let payload=JSON.parse(mock.post.mock.calls[0][0].body);expect(JSON.stringify(payload)).toContain(f.first.content);expect(JSON.stringify(payload)).not.toContain(f.second.content);expect(f.loaded.manifest.callout).toBe('Keep my wording');
+   expect(await f.run([f.first])).toEqual({reviewed:0,used:1,api:false});expect(mock.post).toHaveBeenCalledTimes(1);
+   f.first.stat.mtime++;expect(await f.run([f.first])).toEqual({reviewed:0,used:1,api:false});expect(mock.post).toHaveBeenCalledTimes(1);
+   mock.post.mockResolvedValueOnce(response(['source-2'],['source-1','source-2']));expect(await f.run([f.third])).toEqual({reviewed:1,used:2,api:true});
+   payload=JSON.parse(mock.post.mock.calls[1][0].body);expect(JSON.stringify(payload)).not.toContain(f.first.content);expect(JSON.stringify(payload)).toContain('Fictional evidence');expect(JSON.stringify(payload)).toContain(f.third.content);expect(f.loaded.manifest.analysis?.evidence.length).toBe(2);
+ });
+ it('accepts explicitly selected bounded PDF as an inline file, without permanent file upload',async()=>{
+   const f=harness();mock.post.mockResolvedValueOnce(response(['source-1']));await f.run([f.pdf]);
+   const p=JSON.parse(mock.post.mock.calls[0][0].body);const attachment=p.input[0].content.find((x:any)=>x.type==='input_file');
+   expect(attachment.file_data).toMatch(/^data:application\/pdf;base64,/);expect(attachment.detail).toBe('low');expect(f.readBinary).toHaveBeenCalledTimes(1);
+ });
+ it('blocks sensitive or outside paths and keeps review on malformed result, rate limit, or source change',async()=>{
+   const f=harness();const confidential=new mock.TFile(folder+'/Personnel/Secret.md','Do not read');const outside=new mock.TFile('Other/Note.md','Outside');
+   expect(analysisEligible(entry(confidential),folder)).toBe(false);await expect(f.run([confidential])).rejects.toThrow();await expect(f.run([outside])).rejects.toThrow();expect(f.key).not.toHaveBeenCalled();
+   mock.post.mockResolvedValueOnce(response(['source-1']));await f.run([f.first]);const prior=f.loaded.raw;
+   mock.post.mockResolvedValueOnce({status:429,json:{}});await expect(f.run([f.third])).rejects.toThrow('quota');expect(f.loaded.raw).toBe(prior);
+   mock.post.mockResolvedValueOnce(response(['source-2'],['not-a-source']));await expect(f.run([f.third])).rejects.toThrow('source-linked');expect(f.loaded.raw).toBe(prior);
+   mock.post.mockImplementationOnce(async()=>{f.third.stat.mtime++;return response(['source-2'],['source-1','source-2']);});await expect(f.run([f.third])).rejects.toThrow('changed');expect(f.loaded.raw).toBe(prior);
+ });
+ it('does not treat an edited-but-unselected file as reviewed evidence for a fresh synthesis',async()=>{
+   const f=harness();mock.post.mockResolvedValueOnce(response(['source-1']));await f.run([f.first]);f.first.stat.mtime++;
+   mock.post.mockResolvedValueOnce(response(['source-1']));await f.run([f.third]);expect(f.loaded.manifest.analysis?.evidence.map(x=>x.path)).toEqual([f.third.path]);
+ });
+});

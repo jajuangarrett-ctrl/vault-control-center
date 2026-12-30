@@ -1,3 +1,9 @@
+## 0.3.97 — Content-aware saved folder homepages
+
+- Add optional Astra High (GPT-6.3, high reasoning) source-linked folder analysis with explicit document selection, incremental review, coverage and stale indicators. Preserve older homepage bytes and custom layout.
+- Add a separate live canonical Objective Manager objectives/actions section with native task detail links, status, people, When/Due and Refresh objectives. No Markdown fallback or AI task writes.
+- Guard against malformed model responses, refused requests, unsupported sources, stale concurrent changes and scope/credential leakage. Synthetic API tests use no paid calls.
+
 ## 0.3.96 — Hide Office temporary lock files
 
 - Hide Microsoft Office owner files (reserved `~$` prefix with an Office extension) from VCC, Quick Actions, search, path picker and new/refresh folder homepage inventories. Retain original documents and all temporary files on disk. Companion 0.1.22 applies the same rule independently.

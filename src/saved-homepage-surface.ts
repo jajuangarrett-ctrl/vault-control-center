@@ -8,6 +8,7 @@ export interface HomepageSurfaceOptions {
   onAction:(action:Exclude<HomepageAction,{kind:'section'}>,state:HomepageNavigationState)=>Promise<void>;
   onReload:()=>Promise<void>;
   onState:(state:HomepageNavigationState)=>void;
+  onMountObjectives?:(host:HTMLElement)=>void;
 }
 export interface HomepageSurface {
   element:HTMLElement;
@@ -47,6 +48,13 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
     .nav .hp-link{width:100%}.rows .hp-link{width:100%}.skip:not(:focus){display:none}
     .nav-close,.nav-open{user-select:none;-webkit-user-select:none}
     @container vcc-homepage (max-width:760px){.nav{height:auto}.hero h1{font-size:30px}}
+    .fjg-homepage-objectives{border:1px solid var(--line);border-radius:13px;background:var(--paper);padding:16px;margin:18px 0;color:var(--ink)}
+    .fjg-homepage-objectives h2{margin:0 0 5px}.fjg-homepage-objectives p{font-size:13px;color:var(--muted);margin:7px 0}
+    .fjg-homepage-objectives ul{list-style:none;padding:0;margin:7px 0}.fjg-homepage-objectives li{border-bottom:1px solid var(--line);padding:7px 0}
+    .fjg-homepage-objectives details ul{padding-left:12px}.fjg-homepage-objectives li>div{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+    .fjg-homepage-objectives button{min-height:44px;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:var(--calm);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}
+    .fjg-homepage-objectives button:disabled{opacity:.55;cursor:not-allowed}.fjg-homepage-objectives summary{cursor:pointer;padding:8px 0;font-weight:600}
+
     `;
   shadow.append(style);
   const doc=owner.createElement('div');doc.className='homepage-document';
@@ -104,6 +112,7 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   button('Home',()=>activate({kind:'section',section:'home'}));
   const crumbs=toolbar.appendChild(owner.createElement('nav'));crumbs.className='fjg-vcc-folder-breadcrumbs';crumbs.setAttribute('aria-label','Homepage folder path');
   button('Reload page',()=>void run(options.onReload),'fjg-vcc-homepage-reload');
+  button('Analyze contents',()=>void run(state=>options.onAction({kind:'analyze'},state)),'fjg-vcc-homepage-analysis');
   button('Live overview',()=>void run(state=>options.onAction({kind:'overview'},state)));
   function show(){
     if(disposed)return;
@@ -132,6 +141,19 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   doc.addEventListener('click',e=>{if((e.target as Element).closest?.('a'))e.preventDefault();},true);
   doc.addEventListener('submit',e=>e.preventDefault(),true);
   parent.append(element);
+  if(options.onMountObjectives){
+    const home=doc.querySelector<HTMLElement>('.home-page'),host=owner.createElement('div');
+    host.dataset.ignoreSwipe='true';const anchor=home?.querySelector('.hp-analysis')??home?.querySelector('.start');
+    if(anchor)anchor.insertAdjacentElement('afterend',host);else home?.append(host);
+    if(host.isConnected){
+      options.onMountObjectives(host);
+      if(host.querySelector('[aria-label^="Open objective in Objective Manager"]')){
+        const jump=owner.createElement('button');jump.className='hp-link button';jump.type='button';jump.textContent='Objectives & actions';jump.dataset.ignoreSwipe='true';
+        bind(jump,()=>host.scrollIntoView({block:'start',behavior:'auto'}));
+        home?.querySelector('.start .actions')?.append(jump);
+      }
+    }
+  }
   const resize=new view.ResizeObserver(()=>{host.style.setProperty('--hp-height',host.clientHeight+'px');});resize.observe(host);
   host.style.setProperty('--hp-height',host.clientHeight+'px');show();
   const select=(path:string)=>{

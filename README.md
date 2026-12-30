@@ -208,4 +208,4 @@ In Documents (All Files) and Programs, opening that folder displays its home. On
 
 ## Optional saved folder homepages
 
-Version 0.3.79 adds opt-in HTML homepages, highlighted folders/documents, per-folder defaults and guarded manual refresh. See [Saved folder homepages](docs/saved-folder-homepages.md) for use, sync, safety and viewer compatibility.
+Version 0.3.79 adds opt-in HTML homepages, highlighted folders/documents, per-folder defaults and guarded manual refresh. Version 0.3.97 adds on-demand Astra High content analysis with source links, cached unchanged evidence, and a separate live Objective Manager objectives/actions section with native task links. See [Saved folder homepages](docs/saved-folder-homepages.md) for use, sync, safety and viewer compatibility.

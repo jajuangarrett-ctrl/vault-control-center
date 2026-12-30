@@ -1,6 +1,6 @@
 import { fileUri, homeName, homeParent, homepageUri, type SavedHomepage } from './saved-homepage';
 
-export type HomepageAction = {kind:'section';section:string} | {kind:'file';path:string} | {kind:'refresh'|'customize'|'overview'};
+export type HomepageAction = {kind:'section';section:string} | {kind:'file';path:string} | {kind:'refresh'|'customize'|'overview'|'analyze'};
 export type HomepagePosition = {section:string;top:number;expanded:string[];nav:boolean};
 export type HomepageNavigationState = {current:HomepagePosition;past:HomepagePosition[]};
 export const folderSection=(m:SavedHomepage,path:string)=>'folder-'+encodeURIComponent(path.slice(m.folder.length+1));
@@ -12,7 +12,7 @@ export function validSection(m:SavedHomepage,section:string):boolean {
 }
 export function homepageAction(m:SavedHomepage,href:string):HomepageAction|null {
   if(href.startsWith('#'))return validSection(m,href.slice(1))?{kind:'section',section:href.slice(1)}:null;
-  for(const kind of ['refresh','customize','overview'] as const)if(href===homepageUri(m,kind))return {kind};
+  for(const kind of ['refresh','customize','overview','analyze'] as const)if(href===homepageUri(m,kind))return {kind};
   // Equality to a freshly encoded inventory URI rules out extra parameters,
   // duplicate keys, other vaults, outside paths and executable URI schemes.
   const file=m.entries.find(e=>e.kind==='file'&&fileUri(m.vault,e.path)===href);

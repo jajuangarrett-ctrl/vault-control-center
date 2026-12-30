@@ -6,7 +6,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  const out=process.env.HOMEPAGE_EVIDENCE;fs.mkdirSync(out,{recursive:true});
  // Only the host API is stubbed. The saved page, inventory checks and return callback are production code.
  const stub=path.resolve(out,'obsidian.js');
- fs.writeFileSync(stub,`export class TFile{};export class TFolder{};export class Modal{};export class SuggestModal{};export class ItemView{};export class Notice{constructor(message){throw Error(message)}};export const Platform={get isMobile(){return window.mobile}};export function setIcon(){}`);
+ fs.writeFileSync(stub,`export class TFile{};export class TFolder{};export class Modal{};export class SuggestModal{};export class ItemView{};export class Notice{constructor(message){throw Error(message)}};export const Platform={get isMobile(){return window.mobile}};export function setIcon(){};export function requestUrl(){throw Error("Network prohibited in synthetic surface test")}`);
  buildSync({stdin:{contents:`
    import {mountHomepageSurface} from './src/saved-homepage-surface';
    import {HomepageController,SavedHomepageView} from './src/saved-homepage-ui';

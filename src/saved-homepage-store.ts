@@ -80,7 +80,7 @@ export class HomepageStore {
     };
     return {...m,documents:m.documents.map(p=>({...p,path:remap(p.path)})),folders:m.folders.map(p=>({...p,path:remap(p.path)}))};
   }
-  async save(draft:SavedHomepage, expected:LoadedHomepage|null):Promise<{loaded:LoadedHomepage; unchanged:boolean; changes:ReturnType<typeof changedEntries>}> {
+  async save(draft:SavedHomepage, expected:LoadedHomepage|null, expectedInventory?:string):Promise<{loaded:LoadedHomepage; unchanged:boolean; changes:ReturnType<typeof changedEntries>}> {
     const folder=this.folder(draft.folder);
     if(this.locks.has(draft.folder)) throw Error('This homepage is already being updated. Wait for it to finish.');
     this.locks.add(draft.folder);
@@ -91,6 +91,7 @@ export class HomepageStore {
       if(expected ? !actual || actual.raw!==expected.raw || actual.file!==expected.file || draft.id!==expected.manifest.id || draft.page!==expected.manifest.page : actual!==null) throw Error('The saved homepage changed or already exists. Close Customize and reopen it before saving.');
       if(!expected && this.app.vault.getAbstractFileByPath(draft.page)) throw Error('That filename already exists. Choose a different filename; existing files are never replaced.');
       const entries=this.inventory(draft.folder,draft.page), inventoryStamp=JSON.stringify(entries);
+      if(expectedInventory!==undefined && inventoryStamp!==expectedInventory) throw Error("The folder changed during analysis. Nothing was overwritten.");
       const changes=changedEntries(expected?.manifest.entries??[],entries);
       const next=this.reconcile({...draft,entries,vault:this.app.vault.getName()});
       if(expected && JSON.stringify({...next,generated:'',revision:0})===JSON.stringify({...expected.manifest,generated:'',revision:0})) return {loaded:expected,unchanged:true,changes};

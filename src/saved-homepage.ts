@@ -1,3 +1,4 @@
+import {validateAnalysis,type FolderAnalysis} from './saved-homepage-analysis';
 /** Portable, script-free homepages. The embedded manifest is the single sync unit. */
 export const HOME_MARKER = '<!-- VCC_FOLDER_HOMEPAGE_V1\n';
 export const HOME_LIMIT = 6_000_000;
@@ -8,7 +9,7 @@ export interface SavedHomepage {
   format: 'vcc-folder-homepage/1'; id: string; folder: string; page: string; vault: string;
   title: string; intro: string; callout: string; defaultView: 'live' | 'saved';
   documents: HomePin[]; folders: HomePin[]; sections: HomeSection[];
-  entries: HomeEntry[]; generated: string; revision: number;
+  entries: HomeEntry[]; generated: string; revision: number; analysis?: FolderAnalysis;
 }
 export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export function safeHomePath(path: unknown): path is string {
@@ -18,7 +19,7 @@ export function safeHomePath(path: unknown): path is string {
 export const homeChild = (path: string, folder: string) => safeHomePath(path) && path.startsWith(folder + '/');
 export const homeName = (path: string) => path.split('/').pop()!;
 export const homeParent = (path: string) => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
-export function homepageUri(m: SavedHomepage, action: 'open' | 'refresh' | 'customize' | 'overview'): string {
+export function homepageUri(m: SavedHomepage, action: 'open' | 'refresh' | 'customize' | 'overview' | 'analyze'): string {
   return 'obsidian://vcc-homepage?vault=' + encodeURIComponent(m.vault) + '&page=' + encodeURIComponent(m.page) + '&id=' + encodeURIComponent(m.id) + '&do=' + action;
 }
 export function fileUri(vault: string, path: string): string {
@@ -51,6 +52,7 @@ export function validateHomepage(value: unknown): SavedHomepage {
     if (!Array.isArray(pins) || pins.length > 60 || pins.some(p => !p || !homeChild(p.path,m.folder) || p.path === m.page ||
       !text(p.label,200) || !text(p.description,500)) || new Set(pins.map(p=>p.path)).size !== pins.length) bad();
   }
+  if(m.analysis!==undefined) validateAnalysis(m.analysis,p=>homeChild(p,m.folder)&&p!==m.page);
   return m;
 }
 export function parseHomepage(raw: string): SavedHomepage | null {
@@ -82,7 +84,7 @@ export function renderHomepage(m: SavedHomepage): string {
   const byPath = new Map(m.entries.map(e=>[e.path,e]));
   const folderId = (p:string) => 'folder-' + encodeURIComponent(rel(p));
   const link = (href:string,body:string,cls='') => `<a href="${esc(href)}"${cls?` class="${cls}"`:''}>${body}</a>`;
-  const action = (a:'open'|'refresh'|'customize'|'overview', label:string,cls='button') => link(homepageUri(m,a),esc(label),cls);
+  const action = (a:'open'|'refresh'|'customize'|'overview'|'analyze', label:string,cls='button') => link(homepageUri(m,a),esc(label),cls);
   const folderLink = (p:string, label=homeName(p),cls='') => link('#'+folderId(p),folderIcon+esc(label),cls);
   const row = (e:HomeEntry) => `<li>${link(fileUri(m.vault,e.path),fileIcon+`<span class="row-copy"><strong>${esc(homeName(e.path))}</strong><small>${esc(homeParent(e.path)===m.folder?'Top level':rel(homeParent(e.path)))}</small></span><span class="date">${new Date(e.mtime).toISOString().slice(0,10)}</span>`)}</li>`;
   const rows = (items:HomeEntry[]) => items.length?`<ul class="rows">${items.map(row).join('')}</ul>`:'<p class="empty">No files in this folder yet.</p>';
@@ -99,12 +101,23 @@ export function renderHomepage(m: SavedHomepage): string {
   const children = (p:string) => folders.filter(e=>homeParent(e.path)===p);
   const direct = (p:string) => files.filter(e=>homeParent(e.path)===p);
   const tree = (p:string):string => `<details class="tree"><summary>${esc(homeName(p))}</summary><div class="tree-body">${folderLink(p,'Open folder section','button')}${rows(direct(p))}${children(p).map(e=>tree(e.path)).join('')}</div></details>`;
+  const review=m.analysis;
+  const analysisCss=review?`.hero{padding:16px 20px;gap:12px;margin-bottom:12px}.hero-icon{width:40px;height:40px}.hero h1{font-size:clamp(24px,3vw,34px)}.hero p{margin-top:5px}.topbar{margin-bottom:12px}.start{margin-bottom:12px}.start p{margin-top:3px}.hp-analysis{border:1px solid var(--line);border-radius:13px;background:var(--paper);padding:18px;margin:18px 0}.hp-analysis h2{margin-bottom:5px}.hp-analysis .analysis-meta{font-size:12px;color:var(--muted);margin-bottom:12px}.analysis-finding{border-bottom:1px solid var(--line);padding:12px 0}.analysis-finding:last-child{border:0}.analysis-finding h3{font-size:16px;margin-bottom:5px}.analysis-finding p{font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.analysis-kind{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700;color:var(--accent)}.analysis-sources{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.analysis-sources a{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;overflow-wrap:anywhere}.analysis-stale{color:#865517;font-size:13px;margin:8px 0}.analysis-group>.section-heading{margin:14px 0 0}.analysis-group h3{font-weight:750}.analysis-group>summary{cursor:pointer;padding:10px 0;font-weight:700}.analysis-sources small{font-size:12px}`:'';
+  const analysisSection=review?(()=>{
+    const labels={overview:'Folder at a glance',theme:'Key themes',development:'Recent developments',decision:'Decisions',question:'Open questions',risk:'Risks and gaps','next-step':'Recommended next steps'};
+    const sourceMap=new Map(review.evidence.map(e=>[e.path,e]));
+    const current=(path:string)=>{const e=byPath.get(path),r=sourceMap.get(path);return e?.kind==='file'&&r&&e.mtime+':'+e.size===r.revision;};
+    const stale=review.evidence.filter(e=>!current(e.path)).length;
+    const finding=(f:typeof review.findings[number])=>`<div class="analysis-finding"><div class="analysis-kind">${esc(f.confidence==='documented'?'Documented':f.confidence==='interpretation'?'AI interpretation':'AI recommendation')}</div><h3>${esc(f.title)}</h3><p>${esc(f.detail)}</p><div class="analysis-sources">${f.sources.map(p=>byPath.get(p)?.kind==='file'?link(fileUri(m.vault,p),esc(homeName(p))+(current(p)?'':' · changed'),'source'):`<small>${esc(homeName(p))} · unavailable</small>`).join('')}</div></div>`;
+    const kinds=['overview','development','decision','question','risk','next-step','theme'] as const;
+    return `<section class="hp-analysis" aria-label="AI folder review"><div class="section-heading"><h2>AI folder review</h2>${action('analyze','Analyze contents')}</div><p class="analysis-meta">GPT-6.3 Astra · High reasoning · ${review.evidence.length} reviewed sources of ${files.length} visible files · ${esc(review.reviewed.replace('T',' ').slice(0,16))} UTC · selected documents only</p>${stale?`<p class="analysis-stale">${stale} reviewed source(s) changed or are unavailable at the last file refresh. Refresh the analysis before relying on them.</p>`:''}${kinds.map(k=>{const items=review.findings.filter(f=>f.kind===k);return items.length?`<details class="analysis-group"${k==='overview'?' open':''}><summary>${labels[k]} · ${items.length}</summary>${items.map(finding).join('')}</details>`:'';}).join('')}<p class="analysis-meta">AI observations are not verified task statuses; use the live Objective Manager section for actual objectives and actions.</p></section>`;
+  })():'';
   const json=JSON.stringify(m).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
   return HOME_MARKER+json+'\n-->\n'+`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="fjg-navigation" content="page-sections"><title>${esc(m.title)}</title><style>${css}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="fjg-navigation" content="page-sections"><title>${esc(m.title)}</title><style>${css}${analysisCss}</style></head>
 <body><a href="#home" class="skip">Skip to homepage</a><input type="checkbox" id="nav-toggle" class="nav-state" aria-label="Show or hide sections"><div class="layout"><aside class="nav" aria-label="Sections"><div class="eyebrow">${esc(m.vault)}</div><h2>${esc(m.title)}</h2><nav>${link('#home','Home','active')}${link('#all-files','All files')}${link('#recent','Recently updated')}${action('customize','Customize homepage','')}${action('overview','Live folder overview','')}<div class="eyebrow folder-heading">Highlighted folders</div>${m.folders.filter(p=>byPath.get(p.path)?.kind==='folder').map(p=>folderLink(p.path,p.label||homeName(p.path))).join('')}${link('#all-files','More folders ›')}</nav><label class="nav-close" for="nav-toggle">Hide sections</label></aside>
 <main id="main"><header class="topbar"><label class="nav-open" for="nav-toggle" data-fjg-section-toggle>☰ Sections</label><span class="crumb">${esc(m.title)} / Home</span><div class="actions">${action('refresh','↻ Refresh','button primary')}${action('customize','Customize','button')}</div></header><div class="pages">
-<section class="page home-page" id="home"><div class="hero"><div class="hero-icon">${folderIcon}</div><div><h1>${esc(m.title)}</h1><p>${esc(m.intro)}</p></div></div><div class="start"><div><div class="eyebrow">Start here</div><p>${esc(m.callout)}</p></div><div class="actions">${link('#all-files','All files','button')}${action('overview','Live overview')}</div></div>${m.sections.map(s=>sections[s]).join('')}</section>
+<section class="page home-page" id="home"><div class="hero"><div class="hero-icon">${folderIcon}</div><div><h1>${esc(m.title)}</h1><p>${esc(m.intro)}</p></div></div><div class="start"><div><div class="eyebrow">Start here</div><p>${esc(m.callout)}</p></div><div class="actions">${link('#all-files','All files','button')}${action('overview','Live overview')}</div></div>${analysisSection}${m.sections.map(s=>sections[s]).join('')}</section>
 <section class="page" id="all-files"><h1>All files</h1><p class="section-intro">Every visible file, organized by its real folder. Open a folder to see its files.</p><h2 class="section-heading">Files at the top level</h2>${rows(direct(m.folder))}${children(m.folder).map(e=>tree(e.path)).join('')}</section>
 <section class="page" id="recent"><h1>Recently updated</h1><p class="section-intro">The 30 most recently modified files at the last refresh.</p>${rows(recent)}</section>
 ${folders.map(e=>`<section class="page" id="${esc(folderId(e.path))}"><div class="folder-back">${link(homeParent(e.path)===m.folder?'#all-files':'#'+folderId(homeParent(e.path)),'‹ Back to parent folder','button')}</div><h1>${esc(homeName(e.path))}</h1><p class="section-intro">${esc(rel(e.path))}</p><div class="plain-links">${children(e.path).map(f=>folderLink(f.path)).join('')}</div>${rows(direct(e.path))}</section>`).join('')}</div>

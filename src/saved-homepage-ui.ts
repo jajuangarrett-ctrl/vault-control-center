@@ -1,3 +1,5 @@
+import {openHomepageAnalysis} from './saved-homepage-analysis-ui';
+import {mountSavedHomepageObjectives} from './saved-homepage-objectives';
 import { mountHomepageSurface, type HomepageSurface } from './saved-homepage-surface';
 import { homepageAction, type HomepageNavigationState } from './saved-homepage-navigation';
 import { ItemView, Modal, Notice, Platform, SuggestModal, TFile, type App, type WorkspaceLeaf } from 'obsidian';
@@ -81,13 +83,16 @@ export class CustomizeHomepage extends Modal {
     el.createEl('p',{text:'All files always includes the full visible folder tree, even when a homepage section is hidden. Missing pins are kept for you to reassign. A moved homepage or conflict copy pauses updates.'});
     const status=el.createEl('p',{attr:{role:'status','aria-live':'polite'}}), footer=el.createDiv({cls:'fjg-vcc-hp-dialog-actions'});
     createButton(footer,{label:'Cancel',onClick:()=>this.close()});
-    createButton(footer,{label:this.expected?'Save changes':'Create homepage',className:'mod-cta',onClick:async()=>{
+    const save=async(analyze=false)=>{
       if(this.busy)return; this.busy=true;
       el.querySelectorAll<HTMLInputElement>('button,input,textarea,select').forEach(e=>e.disabled=true);
-      try { const result=await this.controller.store.save(this.draft,this.expected); this.controller.forceLive.delete(this.draft.folder); this.close(); await this.controller.changed(result.loaded); this.done(); new Notice(this.expected?'Homepage saved.':'Homepage created.'); }
+      try { const result=await this.controller.store.save(this.draft,this.expected); this.controller.forceLive.delete(this.draft.folder); this.close(); await this.controller.changed(result.loaded); this.done(); new Notice(this.expected?'Homepage saved.':'Homepage created.');
+        if(analyze)openHomepageAnalysis(this.controller,result.loaded); }
       catch(e) { status.setText(message(e)); }
       finally {this.busy=false;el.querySelectorAll<HTMLInputElement>('button,input,textarea,select').forEach(e=>e.disabled=false);}
-    }});
+    };
+    createButton(footer,{label:this.expected?'Save changes':'Create homepage',className:'mod-cta',onClick:()=>void save()});
+    if(!this.expected)createButton(footer,{label:'Create and analyze',icon:'sparkles',onClick:()=>void save(true)});
   }
 }
 
@@ -151,7 +156,7 @@ export class HomepageController {
   }
   async protocol(params:Record<string,string>):Promise<void> {
     try {
-      if(params.vault!==this.plugin.app.vault.getName() || Object.keys(params).some(k=>!['action','vault','page','id','do'].includes(k)) || !['open','overview','customize','refresh'].includes(params.do)) throw Error('Unsupported homepage link.');
+      if(params.vault!==this.plugin.app.vault.getName() || Object.keys(params).some(k=>!['action','vault','page','id','do'].includes(k)) || !['open','overview','customize','refresh','analyze'].includes(params.do)) throw Error('Unsupported homepage link.');
       const loaded=await this.store.read(params.page);
       if(loaded.manifest.id!==params.id) throw Error('This homepage link is out of date. Open it from its folder in VCC.');
       this.store.invalidate(); const found=await this.store.find(loaded.manifest.folder);
@@ -159,6 +164,7 @@ export class HomepageController {
       if(params.do==='open') await this.open(params.page);
       else if(params.do==='overview') await this.overview(loaded.manifest.folder);
       else if(params.do==='customize') await this.customize(loaded.manifest.folder);
+      else if(params.do==='analyze') openHomepageAnalysis(this,loaded);
       else {
         const modal=new Modal(this.plugin.app); modal.titleEl.setText('Refresh this homepage?');
         modal.contentEl.createEl('p',{text:loaded.manifest.title+' · Refresh the file list and keep your pins and wording.'});
@@ -172,6 +178,7 @@ export class HomepageController {
     const m={...loaded.manifest,vault:this.plugin.app.vault.getName()};
     const action=homepageAction(m,href);
     if(action?.kind==='refresh') {await this.refresh(loaded);return;}
+    if(action?.kind==='analyze') {openHomepageAnalysis(this,loaded);return;}
     if(action?.kind==='customize') {await this.customize(m.folder);return;}
     if(action?.kind==='overview') {await this.overview(m.folder);return;}
     if(action?.kind!=='file'||!eligibleHomePath(action.path))return;
@@ -213,6 +220,7 @@ export class HomepageController {
     const local={...loaded.manifest,vault:this.plugin.app.vault.getName()};
     const surface=mountHomepageSurface(parent,local,{
       mobile:Platform.isMobile,state:state??this.sessions.get(local.page),
+      onMountObjectives:host=>mountSavedHomepageObjectives(host,this.plugin.app,local.folder),
       onState:next=>{this.sessions.set(local.page,next);onState?.();},
       onReload:async()=>{const current=await this.store.read(local.page);await this.changed(current);},
       onAction:async (action,position)=>{
@@ -237,6 +245,7 @@ export class HomepageController {
       else {
         createButton(bar,{label:'Open homepage',icon:'external-link',onClick:()=>void this.open(loaded.manifest.page,owner)});
         createButton(bar,{label:'Refresh homepage',icon:'refresh-cw',onClick:()=>void this.refresh(loaded)});
+        createButton(bar,{label:'Analyze contents',icon:'sparkles',onClick:()=>openHomepageAnalysis(this,loaded)});
         createButton(bar,{label:'Customize homepage',icon:'sliders-horizontal',onClick:()=>void this.customize(folder)});
         createButton(bar,{label:'Live overview',icon:'folder-open',onClick:()=>void this.overview(folder)});
         bar.createEl('small',{text:'Folder clicks: '+(loaded.manifest.defaultView==='saved'?'Saved homepage':'Live overview')});

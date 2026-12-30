@@ -14,7 +14,7 @@ describe('saved homepage navigation',()=>{
     expect(n.current).toEqual({section:'home',top:0,expanded:[],nav:false});expect(n.past).toHaveLength(32);expect(n.go('outside')).toBe(false);
   });
   it('maps only exact generated actions and safe inventory file links',()=>{
-    const m=fixture();expect(homepageAction(m,homepageUri(m,'refresh'))).toEqual({kind:'refresh'});
+    const m=fixture();expect(homepageAction(m,homepageUri(m,'refresh'))).toEqual({kind:'refresh'});expect(homepageAction(m,homepageUri(m,'analyze'))).toEqual({kind:'analyze'});expect(homepageAction(m,homepageUri(m,'analyze')+'&extra=1')).toBeNull();
     expect(homepageAction(m,fileUri(m.vault,m.entries[0].path))).toEqual({kind:'file',path:m.entries[0].path});
     for(const href of ['javascript:alert(1)','https://example.com','#outside',fileUri('Other',m.entries[0].path),fileUri(m.vault,m.entries[0].path)+'&command=delete',homepageUri(m,'refresh')+'&extra=1'])expect(homepageAction(m,href)).toBeNull();
   });

@@ -1,0 +1,81 @@
+// Run only in obsidian-books-test, using the actual Objective Manager plugin.
+// Invocation: obsidian vault=obsidian-books-test eval "code=$(cat tests/saved-homepage-objectives-obsidian.js)"
+// Requires the integrated VCC build already installed, and Objective Manager 0.30.80+.
+(async()=>{
+  const vault=app.vault,w=app.workspace;
+  if(vault.getName()!=='obsidian-books-test')throw Error('Synthetic test vault required.');
+  const vcc=app.plugins.getPlugin('vault-control-center'),om=app.plugins.getPlugin('fjg-task-manager'),service=om?.workspaceService;
+  const must=(v,m)=>{if(!v)throw Error(m)},wait=(ms=100)=>new Promise(r=>setTimeout(r,ms));
+  const until=async(fn,label)=>{for(let i=0;i<100;i++){const r=fn();if(r)return r;await wait()}throw Error(label)};
+  must(vcc?.homepages?.store&&service&&typeof om.openObjectiveWorkspace==='function'&&typeof om.openCaptureActionV1==='function','Actual VCC and Objective Manager integration required.');
+  const stamp=Date.now().toString(),base='03 Areas',topic=base+'/Homepage Objectives QA '+stamp,nested=topic+'/Career Services Tasks',outside=topic+' East',other=outside+'/Career Services Tasks';
+  const title='Review career resources '+stamp,actionTitle='Verify arrangements '+stamp,notes='Exact synthetic primary action notes '+stamp;
+  const created=[],leafList=()=>{const all=[];w.iterateRootLeaves(l=>all.push(l));return all};
+  const earlier=leafList();
+  // Obsidian can host a native modal in the active popout document rather than
+  // the CLI evaluator's main document. Inspect both, only matching this fixture.
+  const modal=()=>[...new Set([document,typeof activeDocument!=='undefined'?activeDocument:document,homeLeaf?.view.contentEl.ownerDocument||document])]
+    .flatMap(doc=>[...doc.querySelectorAll('.modal.fjg-objective-workspace-shell')]).find(m=>m.textContent.includes(stamp));
+  const close=m=>m?.querySelector('.modal-close-button, .modal-header-button:has(.lucide-x)')?.click();
+  const ensure=async(path)=>{if(!vault.getAbstractFileByPath(path)){await vault.createFolder(path);created.push(path)}};
+  const btn=(host,label)=>[...host.querySelectorAll('button')].find(e=>e.textContent.trim()===label);
+  let homeLeaf;
+  try{
+    for(const folder of [base,topic,nested,outside,other])await ensure(folder);
+    await vault.create(topic+'/Ordinary notes.md','# Synthetic capture\n\n- [ ] This ordinary bullet must never be promoted.');
+    await service.refresh();
+    const primary=await service.createTask({title,status:'do-soon',due:'2027-01-09',scheduledFor:'2027-01-05',destination:nested,details:'Synthetic canonical objective'});
+    const different=await service.createTask({title,status:'do-soon',destination:other,details:'Competing sibling objective excluded'});
+    const action=await service.addSubtask(primary.record.task_id,actionTitle,{due:'2027-01-08',status:'waiting',notes});
+    await service.addSubtask(different.record.task_id,actionTitle,{status:'do-first',notes:'Competing sibling action, must never be opened'});
+    // Reload canonical records from the manager, not a stub, after synthetic writes.
+    await service.refresh();
+    const parent=service.getById(primary.record.task_id);
+    must(parent.taskFile.path.startsWith(nested+'/'),'Expected objective in nested task folder.');
+    const result=await vcc.homepages.store.save(vcc.homepages.store.fresh(topic),null);
+    const page=result.loaded.manifest.page;
+    await vcc.homepages.open(page);
+    homeLeaf=await until(()=>w.getLeavesOfType('fjg-vcc-saved-homepage').find(l=>l.view.page===page),'Saved homepage not opened.');
+    const shadow=await until(()=>homeLeaf.view.contentEl.querySelector('.fjg-vcc-homepage-document')?.shadowRoot,'Homepage shadow missing.');
+    const section=await until(()=>shadow.querySelector('.fjg-homepage-objectives'),'Objectives section missing. Install integrated VCC build in the fixture before running.');
+    must(section.textContent.includes('1 open objective · 1 open action'),'Recursive scope or counts failed.');
+    must([...section.querySelectorAll('button')].filter(e=>e.textContent.trim()===title).length===1,'Sibling folder leaked or canonical objective missing.');
+    must(!section.textContent.includes('This ordinary bullet'),'Ordinary Markdown checkbox incorrectly promoted.');
+    must(section.textContent.includes('When: 2027-01-05')&&section.textContent.includes('Due: 2027-01-09'),'Dates missing.');
+    const baseline=leafList(),activeFile=w.getActiveFile()?.path;
+    const noMarkdown=()=>{const current=leafList();must(current.length===baseline.length&&current.every(l=>baseline.includes(l)),'Objective opened a new workspace tab.');must(w.getActiveFile()?.path===activeFile,'Objective click opened a Markdown file.');};
+    const objectiveButton=btn(section,title);must(objectiveButton&&!objectiveButton.disabled,'Objective link unavailable.');
+    objectiveButton.click();
+    const objectiveModal=await until(()=>modal()?.querySelector('.modal-title')?.textContent.trim()===title&&modal(),'Actual ObjectiveManager workspace did not open.');
+    must(!objectiveModal.classList.contains('fjg-action-workspace'),'Objective routed to action modal.');
+    must(objectiveModal.textContent.includes('Do Soon')||objectiveModal.querySelector('button'),'Actual manager workspace controls not rendered.');
+    noMarkdown();
+    close(objectiveModal);await until(()=>!modal(),'Objective modal did not close.');
+    const actionButton=btn(section,actionTitle);must(actionButton&&!actionButton.disabled,'Action link unavailable.');
+    actionButton.closest('details').open=true;
+    actionButton.click();
+    const actionModal=await until(()=>modal()?.classList.contains('fjg-action-workspace')&&modal(),'Actual ActionWorkspaceModal did not open.');
+    must(actionModal.querySelector('.modal-title')?.textContent.trim()===actionTitle,'Wrong action title.');
+    must(actionModal.querySelector('.fjg-action-workspace-fields textarea')?.value===notes,'Wrong action opened (exact notes identity mismatch).');
+    must(actionModal.textContent.includes('Action in '+title),'Action missing parent objective context.');
+    noMarkdown();
+    close(actionModal);await until(()=>!modal(),'Action modal did not close.');
+    const beforeRefresh=await vault.read(vault.getFileByPath(page));
+    await service.updateSubtask(primary.record.task_id,action.id,{status:'completed'});
+    const refresh=btn(section,'Refresh objectives');must(refresh&&!refresh.disabled,'Refresh objectives control missing.');
+    refresh.click();
+    await until(()=>shadow.querySelector('.fjg-homepage-objectives')?.textContent.includes('1 open objective · 0 open actions'),'Refresh did not update live action counts.');
+    must(await vault.read(vault.getFileByPath(page))===beforeRefresh,'Refresh objectives rewrote the saved homepage.');
+    noMarkdown();
+    return JSON.stringify({pass:true,refreshOnly:true,actualObjectiveManager:om.manifest.version,vcc:vcc.manifest.version,nestedTaskFolder:true,canonicalScope:true,exactObjectiveModal:true,exactActionModal:true,detailsIdentity:true,dates:true,noMarkdown:true,noNewTabs:true});
+  }finally{
+    close(modal());
+    if(homeLeaf&&!earlier.includes(homeLeaf))homeLeaf.detach();
+    // Allow asynchronous fixture-vault metadata observers to finish before cleanup.
+    await wait(1000);
+    // Only delete newly created, synthetic QA paths. Never touch the parent area or pre-existing records.
+    for(const path of [topic,outside])if(created.includes(path)){const ownFixture=vault.getFolderByPath(path);if(ownFixture)await vault.trash(ownFixture,true)}
+    if(created.includes(base)){const f=vault.getFolderByPath(base);if(f&&!f.children.length)await vault.trash(f,true)}
+    await service.refresh();
+  }
+})().catch(e=>{throw Error(e.stack||e.message)})
