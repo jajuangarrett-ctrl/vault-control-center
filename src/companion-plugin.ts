@@ -374,10 +374,10 @@ const GLOBAL_SHORTCUTS: ReadonlyArray<[GlobalAction,string,string,string]> = [
   ["omni","search","Omnisearch","Search indexed file content"],
   ["agenda","calendar-days","Agenda Center","Open Agenda Center"],
 ];
-function renderPersistentShortcuts(host: HTMLElement, dispatch: (action:GlobalAction)=>void, sheet=false): void {
-  const home=host.createEl("button",{cls:sheet?"fjg-vcca-sheet-home fjg-vcca-sheet-action":"fjg-vcca-global-home",attr:{type:"button","aria-label":HOME_LABEL,title:HOME_LABEL,"data-global-action":"home"}});
+function renderPersistentShortcuts(host: HTMLElement, dispatch: (action:GlobalAction)=>void, sheet=false, homeHost=host): HTMLElement {
+  const home=homeHost.createEl("button",{cls:sheet?"fjg-vcca-sheet-home fjg-vcca-sheet-action":"fjg-vcca-global-home",attr:{type:"button","aria-label":HOME_LABEL,title:HOME_LABEL,"data-global-action":"home"}});
   setIcon(home.createSpan({attr:{"aria-hidden":"true"}}),"house");
-  home.createSpan({text:HOME_LABEL});
+  if (sheet) home.createSpan({text:HOME_LABEL});
   home.addEventListener("click",()=>dispatch("home"));
   const grid=host.createDiv({cls:"fjg-vcca-global-shortcuts",attr:{role:"toolbar","aria-label":"Persistent Vault Center shortcuts"}});
   for(const [action,icon,label,title] of GLOBAL_SHORTCUTS){
@@ -386,6 +386,7 @@ function renderPersistentShortcuts(host: HTMLElement, dispatch: (action:GlobalAc
     button.createSpan({text:label});
     button.addEventListener("click",()=>dispatch(action));
   }
+  return grid;
 }
 
 class CompanionView extends ItemView {
@@ -580,18 +581,20 @@ class ActionPanel {
     host.addClass("fjg-vcca-sidebar-host");
     const frame = host.createDiv({ cls: "fjg-vcca-panel fjg-vcca-follow-panel" });
     const header = this.header = frame.createDiv({ cls: "fjg-vcca-home-bar" });
-    if (!dismiss) header.createEl("h3", { text: "Quick Actions" });
-    renderPersistentShortcuts(header, action=>{this.dismiss?.();void this.plugin.globalShortcut(action);});
-    const shortcuts = header.querySelector<HTMLElement>(".fjg-vcca-global-shortcuts")!;
-    const utility=header.createDiv({cls:"fjg-vcca-header-utility"});
-    // Keep the collapse control reachable even on extremely short sidebars.
-    header.insertBefore(utility, shortcuts);
+    const titleRow=header.createDiv({cls:"fjg-vcca-title-row"});
+    if (!dismiss) titleRow.createEl("h3", { text: "Quick Actions", attr:{title:"Quick Actions"} });
+    const shortcuts=renderPersistentShortcuts(header, action=>{this.dismiss?.();void this.plugin.globalShortcut(action);},false,titleRow);
+    shortcuts.id=this.folderHeadingId+"-shortcuts";
     this.button(shortcuts,"square-pen","Quick Capture",()=>this.plugin.capture(),!this.plugin.canCapture);
-    const collapse = utility.createEl("button",{cls:"fjg-vcca-shortcut-toggle",text:"Show shortcuts",attr:{type:"button","aria-expanded":"false"}});
+    // Both global controls remain reachable in the title row, even when collapsed.
+    const collapse = titleRow.createEl("button",{cls:"fjg-vcca-shortcut-toggle",attr:{type:"button","aria-expanded":"false","aria-controls":shortcuts.id}});
+    setIcon(collapse.createSpan({attr:{"aria-hidden":"true"}}),"layout-grid");
     const showShortcuts=(visible:boolean)=>{
       this.layout.shortcuts=visible;
       shortcuts.hidden=!visible;
-      collapse.textContent=visible?"Collapse shortcuts":"Show shortcuts";
+      const label=visible?"Collapse shortcuts":"Show shortcuts";
+      collapse.setAttribute("aria-label",label);
+      collapse.setAttribute("title",label);
       collapse.setAttribute("aria-expanded",String(visible));
     };
     // Start file-first at every size. The toggle stays at the top and manual

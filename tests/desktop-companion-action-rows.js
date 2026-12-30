@@ -11,7 +11,7 @@
   await q.openBrowserFile(app.vault.getFileByPath(file));await q.openActions();await wait(400);
   host=w.getLeavesOfType("fjg-vcc-companion-actions")[0].view.contentEl;
   oldStyle=host.getAttribute("style");wasMobile=host.classList.contains("is-mobile");host.classList.remove("is-mobile");
-  const find=(label)=>[...host.querySelectorAll("button")].find(b=>b.textContent.trim()===label);
+  const find=(label)=>[...host.querySelectorAll("button")].find(b=>(b.textContent.trim()===label||b.getAttribute("aria-label")===label));
   wasShortcuts=host.querySelector(".fjg-vcca-global-shortcuts").hidden;
   if(!wasShortcuts)find("Collapse shortcuts").click();
   wasBrowser=!!host.querySelector(".fjg-vcca-browser.is-collapsed");

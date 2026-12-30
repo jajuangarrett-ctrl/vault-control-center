@@ -8,7 +8,7 @@
   const wait = (time = 100) => new Promise(r => setTimeout(r, time));
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const homeButton = root => [...(root?.querySelectorAll('button') ?? [])]
-    .find(b => b.textContent.trim() === 'Vault Control Center Home');
+    .find(b => b.getAttribute('aria-label') === 'Vault Control Center Home');
   const tap = root => {
     const b = homeButton(root);
     assert(b && !b.disabled && b.isShown(), 'Home not visible and enabled');

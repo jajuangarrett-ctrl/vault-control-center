@@ -18,7 +18,7 @@
  try{
   dock.collapse();await until(()=>dock.collapsed,'Start collapsed');
   await click();await until(visible,'VCC first click did not reveal Quick Actions');verify();
-  const show=[...panel.querySelectorAll('button')].find(b=>b.textContent.trim()==='Show shortcuts');
+  const show=[...panel.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Show shortcuts');
   if(show)show.click();const oldShortcuts=panel.querySelector('.fjg-vcca-global-shortcuts').hidden;
   await click();await until(()=>dock.collapsed,'VCC second click failed to collapse sidebar');verify();
   await click();await until(visible,'VCC third click failed to reopen sidebar');verify();

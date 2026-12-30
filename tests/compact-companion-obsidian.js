@@ -5,7 +5,7 @@
  await p.openDashboard();const leaf=w.getLeavesOfType("fjg-vault-control-center")[0],view=leaf.view,old=view.getState();
  const root="02 Programs/Compact Sidebar QA "+Date.now(),a=root+"/Active project folder",b=root+"/Pinned folder",file=a+"/A long file name that must remain fully readable in a narrow sidebar.md";
  const all=["Folder actions","Current note actions"],getPanel=()=>w.getLeavesOfType("fjg-vcc-companion-actions")[0]?.view.contentEl;
- const btn=(root,label)=>[...root.querySelectorAll("button")].find(e=>e.textContent.trim()===label),click=(root,l)=>{const e=btn(root,l);check(e&&!e.disabled,"Missing "+l);e.click()};
+ const btn=(root,label)=>[...root.querySelectorAll("button")].find(e=>(e.textContent.trim()===label||e.getAttribute("aria-label")===label)),click=(root,l)=>{const e=btn(root,l);check(e&&!e.disabled,"Missing "+l);e.click()};
  const selector="[data-path]",browser=()=>getPanel().querySelector(".fjg-vcca-browser"),rows=()=>browser().querySelector(".fjg-vcca-rows");
  const summary=n=>[...getPanel().querySelectorAll("summary")].find(e=>e.textContent===n);
  const target=()=>getPanel().querySelector("[data-global-action=new-note]");
