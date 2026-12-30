@@ -17,3 +17,7 @@ describe("mobile navigation taps",()=>{
  it("preserves keyboard activation even immediately after a touch",()=>{const {activate,send}=button();send('pointerdown');send('pointerup');send('click',{detail:0});expect(activate).toHaveBeenCalledTimes(2);});
  it("leaves desktop pointer and click behavior unchanged",()=>{const {activate,send}=button(false);send('pointerdown');send('pointerup');expect(activate).not.toHaveBeenCalled();send('click');expect(activate).toHaveBeenCalledTimes(1);});
 });
+it("passes a real Shift-click modifier through to the activated file handler",()=>{
+ const {activate,send}=button(false);send('click',{shiftKey:true,pointerType:'mouse'});
+ expect(activate).toHaveBeenCalledWith(expect.objectContaining({shiftKey:true}));
+});

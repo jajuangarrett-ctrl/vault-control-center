@@ -45,6 +45,10 @@ Choose a featured document or any file in a folder, **All files** or **Recently 
 - **Objectives and actions** is a separate live section inside the saved homepage. It queries Objective Manager's canonical index for the actual folder and its descendants, including topic task folders; displays statuses, people, When and Due, and calls the manager's native objective workspace or action modal by validated exact IDs. It does not open the underlying Markdown, invent objectives from checkbox notes, or change task records. **Refresh objectives** reloads that live section without an AI request or saving the HTML. Objective Manager 0.30.80 or later is recommended; absent/unsupported bridges show a clear unavailable message.
 - Older homepages remain byte-identical until explicitly reviewed. Update VCC on every device before opening newly analyzed homepages; older plugin releases may reject the added review data. Existing custom title, introduction, pins, section order and default-view settings are preserved.
 
+## Shift-click a source or file (0.3.98)
+
+Normal file clicks still open in the VCC reader. **Shift-click** a source citation, featured document, recent file or file-index item to open the exact file in a native vertical editor split to the right of the current homepage. The homepage stays visible. Subsequent Shift-clicks reuse the right-hand pane created for that homepage if it is still on the right, unpinned and showing the previous file. Unrelated or pinned panes are not replaced. The modifier does not change objective/action links, folder navigation, or saved HTML; no new AI request is made.
+
 ## Validation
 
 `npm test` and `npm run build` cover existing VCC behavior plus manifest, escaping, metadata, collision, stale-write, rename/delete/conflict and link-boundary cases. Run `tests/saved-homepage-browser.cjs` with an available Playwright installation and browser; optional environment variables are `PLAYWRIGHT_MODULE`, `BROWSER_EXECUTABLE`, and `HOMEPAGE_EVIDENCE`. Fixtures are synthetic. The browser check covers 390, 740, 1280 and 1920 px, sections, folder Back, links, overflow, touch targets and zero network requests.

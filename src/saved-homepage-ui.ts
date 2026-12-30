@@ -109,6 +109,7 @@ export class HomepageController {
   private sessions=new Map<string,HomepageNavigationState>();
   private surfaces=new Set<HomepageSurface>();
   private origins=new WeakMap<WorkspaceLeaf,WorkspaceLeaf>();
+  private rightSplits=new WeakMap<WorkspaceLeaf,{leaf:WorkspaceLeaf;path:string}>();
   private opening:Promise<void>|null=null;
   private openingPage='';
   constructor(readonly plugin:VaultControlCenterPlugin) { this.store=new HomepageStore(plugin.app); }
@@ -174,7 +175,7 @@ export class HomepageController {
     } catch(e) {new Notice(message(e));}
   }
   /** Only exact generated links are accepted. No executable messages or page JS. */
-  async handleLink(href:string,loaded:LoadedHomepage,source:HomepagePreviewSource):Promise<void> {
+  async handleLink(href:string,loaded:LoadedHomepage,source:HomepagePreviewSource,splitOwner?:WorkspaceLeaf):Promise<void> {
     const m={...loaded.manifest,vault:this.plugin.app.vault.getName()};
     const action=homepageAction(m,href);
     if(action?.kind==='refresh') {await this.refresh(loaded);return;}
@@ -184,7 +185,34 @@ export class HomepageController {
     if(action?.kind!=='file'||!eligibleHomePath(action.path))return;
     const file=this.plugin.app.vault.getAbstractFileByPath(action.path);
     if(!(file instanceof TFile)||file.path!==action.path) {new Notice('This file moved or was removed. Refresh the homepage.');return;}
+    if(splitOwner){await this.openFileInRightSplit(splitOwner,file);return;}
     if(!await this.plugin.previewHomepageFile(file,source))new Notice('Could not preview this file in VCC. Refresh the homepage and try again.');
+  }
+  /** Explicit Shift-click only. Keep the homepage mounted; never replace an unrelated or pinned pane. */
+  private async openFileInRightSplit(owner:WorkspaceLeaf,file:TFile):Promise<void> {
+    const workspace=this.plugin.app.workspace,path=file.path;
+    const attached=(leaf:WorkspaceLeaf)=>{let found=false;workspace.iterateAllLeaves(l=>{if(l===leaf)found=true;});return found||(typeof workspace.getLeavesOfType==='function'&&workspace.getLeavesOfType(leaf.getViewState().type).includes(leaf));};
+    const live=()=>file.path===path&&this.plugin.app.vault.getAbstractFileByPath(path)===file;
+    if(!attached(owner)||!live())throw Error('The homepage or file moved. Reopen it and try again.');
+    let leaf:WorkspaceLeaf|undefined,created=false;
+    const previous=this.rightSplits.get(owner);
+    if(previous&&attached(previous.leaf)&&previous.leaf!==owner&&previous.leaf.getRoot()===owner.getRoot()){
+      const state=previous.leaf.getViewState();
+      const origin=owner.view.containerEl.getBoundingClientRect(),other=previous.leaf.view.containerEl.getBoundingClientRect();
+      if(!state.pinned&&state.state?.file===previous.path&&other.width>0&&origin.width>0&&other.left>=origin.right-2)leaf=previous.leaf;
+    }
+    try{
+      if(!leaf){leaf=workspace.createLeafBySplit(owner,'vertical',false);created=true;}
+      if(!live()||!attached(owner)||!attached(leaf)||leaf===owner)throw Error('The file moved while the split was opening.');
+      await leaf.openFile(file,{active:true});
+      if(!live())throw Error('The file moved while the split was opening.');
+      if(leaf.getViewState().state?.file!==path)throw Error('Obsidian could not open this file type in the right split.');
+      this.rightSplits.set(owner,{leaf,path});
+      await workspace.revealLeaf(leaf);
+    }catch(e){
+      if(created&&leaf&&attached(leaf)&&leaf.getViewState().type==='empty')leaf.detach();
+      throw e instanceof Error?e:Error('Could not open the right split.');
+    }
   }
   selectPreview(owner:WorkspaceLeaf,path:string):void {
     for(const surface of this.surfaces)if(owner.view.containerEl.contains(surface.element))surface.select(path);
@@ -223,9 +251,9 @@ export class HomepageController {
       onMountObjectives:host=>mountSavedHomepageObjectives(host,this.plugin.app,local.folder),
       onState:next=>{this.sessions.set(local.page,next);onState?.();},
       onReload:async()=>{const current=await this.store.read(local.page);await this.changed(current);},
-      onAction:async (action,position)=>{
+      onAction:async (action,position,split)=>{
         const href=action.kind==='file'?fileUri(local.vault,action.path):homepageUri(local,action.kind);
-        await this.handleLink(href,loaded,this.previewSource(owner,local.page,position));
+        await this.handleLink(href,loaded,this.previewSource(owner,local.page,position),split&&action.kind==='file'?owner:undefined);
       },
     });
     this.surfaces.add(surface);return surface;

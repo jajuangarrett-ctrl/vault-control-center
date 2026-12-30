@@ -5,7 +5,7 @@ import { HomepageNavigation, homepageAction, homepageBreadcrumbs, parentSection,
 export interface HomepageSurfaceOptions {
   mobile:boolean;
   state?:unknown;
-  onAction:(action:Exclude<HomepageAction,{kind:'section'}>,state:HomepageNavigationState)=>Promise<void>;
+  onAction:(action:Exclude<HomepageAction,{kind:'section'}>,state:HomepageNavigationState,split?:boolean)=>Promise<void>;
   onReload:()=>Promise<void>;
   onState:(state:HomepageNavigationState)=>void;
   onMountObjectives?:(host:HTMLElement)=>void;
@@ -77,7 +77,7 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   };
   // A section change can put a different button under the finger before
   // the browser synthesizes click. Cancel only the handled tap's touchend.
-  function bind(button:HTMLButtonElement,action:()=>void){
+  function bind(button:HTMLButtonElement,action:(event:MouseEvent)=>void){
     bindNavigationTap(button,options.mobile,action);
     if(!options.mobile)return;
     let handled=false;
@@ -87,15 +87,15 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
       handled=false;
     },{passive:false});
   }
-  const activate=(action:HomepageAction)=>{
+  const activate=(action:HomepageAction,split=false)=>{
     if(action.kind==='section'){remember();if(navigation.go(action.section)){if(host.clientWidth<=760)navigation.current.nav=false;show();}}
-    else void run(state=>options.onAction(action,state));
+    else void run(state=>options.onAction(action,state,action.kind==='file'&&split));
   };
   for(const anchor of Array.from(doc.querySelectorAll<HTMLAnchorElement>('a'))){
     const href=anchor.getAttribute('href')??'',action=homepageAction(manifest,href);
     const button=owner.createElement('button');button.type='button';button.className=anchor.className+' hp-link';button.dataset.ignoreSwipe='true';
     while(anchor.firstChild)button.append(anchor.firstChild);
-    if(action){actions.set(button,action);button.dataset.homepageAction=action.kind;bind(button,()=>activate(action));}
+    if(action){actions.set(button,action);button.dataset.homepageAction=action.kind;bind(button,event=>activate(action,action.kind==='file'&&event.shiftKey===true));if(action.kind==='file')button.title='Open in VCC · Shift-click to open in the right split';}
     else button.disabled=true;
     button.addEventListener('click',e=>e.stopPropagation());anchor.replaceWith(button);
   }

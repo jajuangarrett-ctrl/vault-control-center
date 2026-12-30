@@ -42,3 +42,38 @@ describe('homepage link boundary',()=>{
     expect(read).not.toHaveBeenCalled();
   });
 });
+describe('homepage Shift-click splits',()=>{
+  function splitFixture(){
+    const f=setup(),workspace=(f.controller.plugin.app as any).workspace,root={};
+    const pane=(left:number,right:number)=>{
+      const state={type:'empty',state:{file:undefined as string|undefined},pinned:false};
+      const leaf:any={getRoot:()=>root,view:{containerEl:{getBoundingClientRect:()=>({left,right,width:right-left})}},getViewState:()=>state,openFile:vi.fn(async(file:TFile)=>{state.type='markdown';state.state.file=file.path;}),detach:vi.fn()};
+      return {leaf,state};
+    };
+    const owner=pane(0,500),first=pane(500,1000),second=pane(500,1000),leaves=[owner.leaf];
+    workspace.iterateAllLeaves=(cb:any)=>leaves.forEach(cb);
+    workspace.createLeafBySplit=vi.fn(()=>{const leaf=leaves.includes(first.leaf)?second.leaf:first.leaf;leaves.push(leaf);return leaf;});
+    const uri=fileUri(f.loaded.manifest.vault,f.file.path);
+    const shift=()=>f.controller.handleLink(uri,f.loaded,f.source,owner.leaf);
+    return {...f,workspace,owner,first,second,leaves,uri,shift};
+  }
+  it('opens the exact file in a new vertical pane to the right and retains the default normal click',async()=>{
+    const f=splitFixture();await f.shift();
+    expect(f.workspace.createLeafBySplit).toHaveBeenCalledWith(f.owner.leaf,'vertical',false);
+    expect(f.first.leaf.openFile).toHaveBeenCalledWith(f.file,{active:true});
+    expect(f.previewHomepageFile).not.toHaveBeenCalled();
+    await f.controller.handleLink(f.uri,f.loaded,f.source);
+    expect(f.previewHomepageFile).toHaveBeenCalledWith(f.file,f.source);
+  });
+  it('reuses its right split without replacing a pinned or unrelated file',async()=>{
+    const f=splitFixture();await f.shift();await f.shift();
+    expect(f.workspace.createLeafBySplit).toHaveBeenCalledTimes(1);expect(f.first.leaf.openFile).toHaveBeenCalledTimes(2);
+    f.first.state.pinned=true;await f.shift();
+    expect(f.workspace.createLeafBySplit).toHaveBeenCalledTimes(2);expect(f.second.leaf.openFile).toHaveBeenCalledTimes(1);
+  });
+  it('blocks forged or moved links even with Shift, and never opens outside the homepage',async()=>{
+    const f=splitFixture();await f.controller.handleLink(f.uri+'&command=untrusted',f.loaded,f.source,f.owner.leaf);
+    f.file.path='Moved.md';await f.shift();
+    expect(f.workspace.createLeafBySplit).not.toHaveBeenCalled();expect(f.previewHomepageFile).not.toHaveBeenCalled();
+  });
+});

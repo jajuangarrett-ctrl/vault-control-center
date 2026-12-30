@@ -1,7 +1,7 @@
 /** Complete mobile taps without relying on a delayed compatibility click.
  * Keep scrolling, cancelled touches, mouse input and keyboard activation native.
  */
-export function bindNavigationTap(button: HTMLButtonElement, mobile: boolean, activate: () => void): void {
+export function bindNavigationTap(button: HTMLButtonElement, mobile: boolean, activate: (event: MouseEvent) => void): void {
   let touch: {id:number; x:number; y:number} | null = null;
   let ignoreClickUntil = 0;
   if (mobile) {
@@ -20,11 +20,11 @@ export function bindNavigationTap(button: HTMLButtonElement, mobile: boolean, ac
       if(event.clientX<bounds.left || event.clientX>bounds.right || event.clientY<bounds.top || event.clientY>bounds.bottom)return;
       event.preventDefault();
       ignoreClickUntil=performance.now()+750;
-      activate();
+      activate(event);
     });
   }
   button.addEventListener("click", event => {
     if (mobile && event.detail!==0 && performance.now()<ignoreClickUntil) {event.preventDefault();return;}
-    activate();
+    activate(event);
   });
 }

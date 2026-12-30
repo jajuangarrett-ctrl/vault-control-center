@@ -1,3 +1,7 @@
+## 0.3.98 — Saved homepage file Shift-click
+
+- Shift-click a file link (featured, recent, file index, or AI source) to open the exact file in a native Obsidian split immediately to the right of the homepage. Normal clicks still use VCC; a tracked, unpinned right pane is reused without replacing unrelated panes or writing the homepage.
+
 ## 0.3.97 — Content-aware saved folder homepages
 
 - Add optional Astra High (GPT-6.3, high reasoning) source-linked folder analysis with explicit document selection, incremental review, coverage and stale indicators. Preserve older homepage bytes and custom layout.
