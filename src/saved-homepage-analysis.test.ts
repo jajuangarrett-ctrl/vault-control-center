@@ -4,7 +4,7 @@ const mock=vi.hoisted(()=>({post:vi.fn(),TFile:class{constructor(public path:str
 vi.mock('obsidian',()=>({TFile:mock.TFile,TFolder:class{},Modal:class{},Notice:class{},requestUrl:mock.post,setIcon:vi.fn(),Platform:{}}));
 import {fixture} from '../tests/saved-homepage-fixture';
 import {renderHomepage,parseHomepage,type HomeEntry,type SavedHomepage} from './saved-homepage';
-import {analysisRequest,parseAnalysisResponse,CODEX_ANALYSIS_MODEL,type FolderAnalysis,type AnalysisInput} from './saved-homepage-analysis';
+import {analysisRequest,parseAnalysisResponse,InvalidReviewResult,CODEX_ANALYSIS_MODEL,type FolderAnalysis,type AnalysisInput} from './saved-homepage-analysis';
 import {analysisEligible,runHomepageAnalysis,reviewCandidates,requestAnalysis} from './saved-homepage-analysis-ui';
 import {codexArgs,codexPayload,type ReviewEngine} from './saved-homepage-codex';
 import type {HomepageController} from './saved-homepage-ui';
@@ -120,6 +120,23 @@ describe('critical folder review',()=>{
    expect(f.loaded.manifest.analysis?.provider).toBe('codex');expect(f.loaded.raw).toContain('GPT-6 Astra · Codex plan');expect(parseHomepage(f.loaded.raw)?.analysis?.model).toBe(CODEX_ANALYSIS_MODEL);
    const before=f.loaded.raw;await expect(f.run([f.third],false,{request:async()=>{throw Error('Codex quota reached');}})).rejects.toThrow('Codex quota');
    expect(f.loaded.raw).toBe(before);expect(mock.post).not.toHaveBeenCalled();
+ });
+ it('retries only the failed Codex batch once, with safe diagnostics, and preserves prior completed batches',async()=>{
+   const f=harness();
+   f.files.clear();for(let i=0;i<8;i++){const n=new mock.TFile(folder+'/Note '+i+'.md','Fictional '+i);f.files.set(n.path,n);}
+   const engine:ReviewEngine={request:vi.fn(async (sources:AnalysisInput[],_title:string,req?:ReturnType<typeof analysisRequest>):Promise<FolderAnalysis>=>{
+     const call=vi.mocked(engine.request).mock.calls.length;
+     if(call===2)throw new InvalidReviewResult('missing or extra evidence records');
+     if(call===3)expect(req?.instructions).toContain('preceding response failed validation');
+     return {...parseAnalysisResponse(response(sources.filter(x=>x.evidence===undefined).map(x=>x.id),[sources[0].id]).json,sources),model:CODEX_ANALYSIS_MODEL,provider:'codex'};
+   })};
+   expect(await f.run([...f.files.values()],false,engine)).toEqual({reviewed:8,used:8,api:true});
+   expect(vi.mocked(engine.request).mock.calls.map(([sources])=>sources.filter(x=>x.evidence===undefined).length)).toEqual([6,2,2,0]);
+   expect(f.key).not.toHaveBeenCalled();expect(mock.post).not.toHaveBeenCalled();
+   const prev=f.loaded.raw;const newFile=new mock.TFile(folder+'/New.md','Synthetic');f.files.set(newFile.path,newFile);
+   const rejected=vi.fn(async()=>{throw new InvalidReviewResult('unknown citation ID');});
+   await expect(f.run([newFile],false,{request:rejected})).rejects.toThrow('failed validation after one retry');
+   expect(rejected).toHaveBeenCalledTimes(2);expect(f.loaded.raw).toBe(prev);
  });
  it('constructs a scoped no-shell subscription invocation and converts only approved attachments to local text',async()=>{
    const args=codexArgs('/tmp/safe','/tmp/safe/schema','/tmp/safe/result');

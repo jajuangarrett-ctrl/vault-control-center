@@ -4,7 +4,7 @@ import {createButton} from './dom';
 import {homeChild,type HomeEntry} from './saved-homepage';
 import type {HomepageController} from './saved-homepage-ui';
 import type {LoadedHomepage} from './saved-homepage-store';
-import {ANALYSIS_MAX_NEW,ANALYSIS_MAX_SOURCES,ANALYSIS_MAX_TEXT,ANALYSIS_MAX_FILE,ANALYSIS_MAX_BATCH,analysisRequest,groupAnalysisRequest,parseAnalysisResponse,type AnalysisInput,type FolderAnalysis} from './saved-homepage-analysis';
+import {InvalidReviewResult,ANALYSIS_MAX_NEW,ANALYSIS_MAX_SOURCES,ANALYSIS_MAX_TEXT,ANALYSIS_MAX_FILE,ANALYSIS_MAX_BATCH,analysisRequest,groupAnalysisRequest,parseAnalysisResponse,type AnalysisInput,type FolderAnalysis} from './saved-homepage-analysis';
 import {createCodexReview,type ReviewEngine} from './saved-homepage-codex';
 export const ANALYSIS_URL='https://api.openai.com/v1/responses';
 const TEXT=new Set(['md','txt','csv','tsv']);
@@ -41,7 +41,7 @@ export async function requestAnalysis(apiKey:string,sources:AnalysisInput[],titl
 }
 function base64(bytes:Uint8Array):string{let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(raw);}
 const digest=async(bytes:ArrayBuffer)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-export type ReviewProgress={stage:'reading'|'reviewing'|'consolidating';done:number;total:number;requests:number};
+export type ReviewProgress={stage:'reading'|'reviewing'|'consolidating'|'retrying';done:number;total:number;requests:number};
 export async function runHomepageAnalysis(controller:HomepageController,loaded:LoadedHomepage,selected:HomeEntry[],inventory:HomeEntry[],force=false,transport:Transport=requestUrl,onProgress?:(p:ReviewProgress)=>void,cancelled:()=>boolean=()=>false,engine?:ReviewEngine){
   const app=controller.plugin.app,folder=loaded.manifest.folder,allowed=new Map(inventory.map(e=>[e.path,e]));
   const active=locks.get(app)??new Set<string>();locks.set(app,active);
@@ -67,10 +67,19 @@ export async function runHomepageAnalysis(controller:HomepageController,loaded:L
     let key:string|undefined;
     const progress=(stage:ReviewProgress['stage'])=>onProgress?.({stage,done,total:selected.length,requests});
     const identify=(items:AnalysisInput[])=>items.sort((a,b)=>a.path.localeCompare(b.path)).map((s,i)=>({...s,id:'source-'+(i+1)}));
-    const ask=async(items:AnalysisInput[],stage:ReviewProgress['stage'])=>{
-      await check();if(!engine)key??=await keyFor(app);await check();requests++;progress(stage);
-      const ordered=identify(items);const result=engine?await engine.request(ordered,loaded.manifest.title):await requestAnalysis(key!,ordered,loaded.manifest.title,transport);await check();return result;
+    const askRequest=async(ordered:AnalysisInput[],stage:ReviewProgress['stage'],request:ReturnType<typeof analysisRequest>)=>{
+      await check();if(!engine)key??=await keyFor(app);await check();
+      const call=async(req:typeof request,phase:ReviewProgress['stage'])=>{requests++;progress(phase);const result=engine?await engine.request(ordered,loaded.manifest.title,req):await requestAnalysis(key!,ordered,loaded.manifest.title,transport,req);await check();return result;};
+      try{return await call(request,stage);}catch(error){
+        if(!engine||!(error instanceof InvalidReviewResult))throw error;
+        // Retry ONLY a malformed Codex response, once, keeping completed batches.
+        await check();
+        const expected=ordered.filter(s=>s.evidence===undefined).map(s=>s.id);
+        try{return await call({...request,instructions:request.instructions+'\nThe preceding response failed validation: '+error.reason+'. Correct that issue. Return exactly '+expected.length+' source_updates with IDs '+JSON.stringify(expected)+', each once, and exactly one overview. Keep evidence under 1800 characters and findings under 800. Cite 1–12 distinct valid IDs per finding. Omit nonessential findings.'},'retrying');}
+        catch(e){if(e instanceof InvalidReviewResult)throw Error('Codex request '+requests+' failed validation after one retry ('+e.reason+'). Previous homepage kept.');throw e;}
+      }
     };
+    const ask=async(items:AnalysisInput[],stage:ReviewProgress['stage'])=>{const ordered=identify(items);return askRequest(ordered,stage,analysisRequest(ordered,loaded.manifest.title));};
     const flush=async()=>{
       if(!batch.length)return;
       const result=await ask(batch,'reviewing');
@@ -101,7 +110,7 @@ export async function runHomepageAnalysis(controller:HomepageController,loaded:L
       if(!prior)throw Error('Choose at least one eligible document to review.');
       // All previously reviewed files were deleted or became ineligible. Clear only the analysis.
       await check();const {analysis:removed,...draft}=loaded.manifest;
-      const result=await controller.store.save(draft,loaded,inventoryStamp);await controller.changed(result.loaded);
+      const result=await controller.store.save(draft,loaded,inventoryStamp,"review");await controller.changed(result.loaded);
       return {reviewed:0,used:0,api:false};
     }
     const sameEvidence=prior&&!batch.length&&sources.length===prior.evidence.length&&sources.every(s=>s.evidence!==undefined&&old.get(s.path)?.digest===s.digest);
@@ -120,8 +129,8 @@ export async function runHomepageAnalysis(controller:HomepageController,loaded:L
         const next:FolderAnalysis[]=[];
         for(let i=0;i<groups.length;i+=6){
           const part=groups.slice(i,i+6);if(part.length===1){next.push(part[0]);continue;}
-          await check();if(!engine)key??=await keyFor(app);const merge=groupAnalysisRequest(part,loaded.manifest.title);requests++;progress('consolidating');
-          const result=engine?await engine.request(merge.sources,loaded.manifest.title,merge.request):await requestAnalysis(key!,merge.sources,loaded.manifest.title,transport,merge.request);await check();
+          await check();const merge=groupAnalysisRequest(part,loaded.manifest.title);
+          const result=await askRequest(merge.sources,'consolidating',merge.request);
           next.push({...result,evidence:part.flatMap(g=>g.evidence)});
         }
         groups=next;
@@ -131,7 +140,7 @@ export async function runHomepageAnalysis(controller:HomepageController,loaded:L
     const eligible=inventory.filter(e=>analysisEligible(e,folder)).length;
     analysis={...analysis,coverage:{eligible,excluded:inventory.filter(e=>e.kind==='file').length-eligible}};
     await check();
-    const result=await controller.store.save({...loaded.manifest,analysis},loaded,inventoryStamp);
+    const result=await controller.store.save({...loaded.manifest,analysis},loaded,inventoryStamp,"review");
     await controller.changed(result.loaded);
     return {reviewed:rawCount,used:analysis.evidence.length,api:requests>0};
   }finally{active.delete(folder);}
@@ -142,7 +151,7 @@ export function openHomepageAnalysis(controller:HomepageController,loaded:Loaded
     onClose(){this.cancelled=true;}
     onOpen(){
       this.titleEl.setText('Analyze folder contents · Astra High');
-      const e=this.contentEl;e.addClass('fjg-vcc-hp-analysis-picker');const folder=loaded.manifest.folder;
+      const e=this.contentEl;e.addClass('fjg-vcc-hp-analysis-picker','fjg-vcc-summary-picker');const folder=loaded.manifest.folder;
       let inventory:HomeEntry[];
       try{inventory=controller.store.inventory(folder,loaded.manifest.page);}catch(err){e.createEl('p',{text:err instanceof Error?err.message:'Cannot read folder inventory.'});return;}
       const {eligible,changed,unchanged}=reviewCandidates(inventory,folder,loaded.manifest.analysis);changed.sort((a,b)=>b.mtime-a.mtime||a.path.localeCompare(b.path));
@@ -162,7 +171,7 @@ export function openHomepageAnalysis(controller:HomepageController,loaded:Loaded
       const run=async(entries:HomeEntry[],force=false)=>{
         if(busy)return;this.cancelled=false;busy=true;sync();status.setText('Preparing review. Your previous homepage stays safe until the entire review succeeds.');
         try{const result=await runHomepageAnalysis(controller,loaded,entries,inventory,force,requestUrl,p=>{
-          status.setText(p.stage==='consolidating'? `Consolidating folder evidence · ${p.requests} AI requests started · ${p.done}/${p.total} files checked`: `Reviewing files · ${p.done}/${p.total} checked · ${p.requests} AI requests started`);
+          status.setText(p.stage==='retrying'? `Retrying invalid Codex response · ${p.requests} AI requests started · ${p.done}/${p.total} files checked`:p.stage==='consolidating'? `Consolidating folder evidence · ${p.requests} AI requests started · ${p.done}/${p.total} files checked`: `Reviewing files · ${p.done}/${p.total} checked · ${p.requests} AI requests started`);
         },()=>this.cancelled,provider.value==='codex'?createCodexReview(()=>this.cancelled):undefined);this.close();new Notice(result.api?`Folder review updated from ${result.used} sources (${result.reviewed} newly read).`:result.used?'Source contents unchanged; no AI request made.':'No eligible reviewed sources remain; analysis cleared.');}
         catch(err){if(!this.cancelled)status.setText(err instanceof Error?err.message:'Review failed; previous homepage kept.');}
         finally{busy=false;if(!this.cancelled)sync();}

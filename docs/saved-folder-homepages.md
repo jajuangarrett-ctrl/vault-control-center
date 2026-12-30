@@ -63,3 +63,9 @@ Run `python3 tests/saved-homepage-obsidian.py` with python-docx and reportlab to
 ## Release isolation
 
 The 0.3.81 BRAT assets are built on `release/homepage-0.3.81` from the homepage-only 0.3.80 tag, whose baseline is released 0.3.78. Previously held Talk to Vault folder-context and new-folder work remains excluded from this release and installation. Source integration on main is separate from the release assets; future releases must respect any remaining hold.
+
+### Refresh history
+
+The top of the page distinguishes the last successful dashboard refresh from the last successful AI review run (including checks with no new material). Opening or customizing a page does not falsely advance those timestamps. Before tracking begins, older pages show their last saved date and, if available, last AI analysis date. The newest 20 detected change runs (up to 12,000 file-path records; page size limit still applies) list added, changed and removed file names from each saved inventory. A removal means it is no longer visible in the folder, not necessarily deleted; renames appear as removal plus addition. Historical removed names are not links. A folder refresh updates the inventory, and an AI refresh excludes removed evidence and resynthesizes if needed. A failed/cancelled run leaves the previous timestamps, file history and analysis intact. Install VCC 0.4.1 or later on all devices reading refreshed homepages.
+
+Codex structured responses are checked for complete evidence, exactly one overview and valid bounded source citations. If a response fails validation, the same request is retried once with a targeted correction while keeping completed batches; no API fallback. If that fails, the run stops with the validation category and request number.

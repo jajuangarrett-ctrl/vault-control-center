@@ -1,3 +1,8 @@
+## 0.4.1
+
+- Show last successful dashboard refresh and AI review run, including unchanged runs; persist a bounded detected file change history (added, modified, removed names). Existing pages remain readable and older timestamps are explicitly labeled.
+- Retry an invalid Codex structured response once per failed request without rereading completed batches. Identify safe validation failures, keep last successful homepage on failure, and restore a scrollable file selector.
+
 ## 0.3.98 — Saved homepage file Shift-click
 
 ## 0.4.0

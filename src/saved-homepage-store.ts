@@ -1,6 +1,6 @@
 import { TFile, TFolder, type App } from 'obsidian';
 import { isOfficeLockFile, isSensitivePath } from './data';
-import { HOME_LIMIT, HOME_MARKER, changedEntries, homeChild, homeName, homeParent, parseHomepage, renderHomepage, safeHomePath, validateHomepage, type HomeEntry, type SavedHomepage } from './saved-homepage';
+import { HOME_LIMIT, HOME_MARKER, changedEntries, fileChanges, appendFileChanges, changeCount, homeChild, homeName, homeParent, parseHomepage, renderHomepage, safeHomePath, validateHomepage, type HomeEntry, type SavedHomepage } from './saved-homepage';
 
 export type LoadedHomepage = { file: TFile; raw: string; manifest: SavedHomepage };
 export function eligibleHomePath(path: string): boolean {
@@ -80,7 +80,7 @@ export class HomepageStore {
     };
     return {...m,documents:m.documents.map(p=>({...p,path:remap(p.path)})),folders:m.folders.map(p=>({...p,path:remap(p.path)}))};
   }
-  async save(draft:SavedHomepage, expected:LoadedHomepage|null, expectedInventory?:string):Promise<{loaded:LoadedHomepage; unchanged:boolean; changes:ReturnType<typeof changedEntries>}> {
+  async save(draft:SavedHomepage, expected:LoadedHomepage|null, expectedInventory?:string, mode?:"refresh"|"review"):Promise<{loaded:LoadedHomepage; unchanged:boolean; changes:ReturnType<typeof changedEntries>}> {
     const folder=this.folder(draft.folder);
     if(this.locks.has(draft.folder)) throw Error('This homepage is already being updated. Wait for it to finish.');
     this.locks.add(draft.folder);
@@ -94,8 +94,17 @@ export class HomepageStore {
       if(expectedInventory!==undefined && inventoryStamp!==expectedInventory) throw Error("The folder changed during analysis. Nothing was overwritten.");
       const changes=changedEntries(expected?.manifest.entries??[],entries);
       const next=this.reconcile({...draft,entries,vault:this.app.vault.getName()});
+      const at=new Date().toISOString();
+      // Track successful explicit refreshes, including zero-change runs; never update on open.
+      if(!expected||mode)next.lastRefresh=at;
+      if(mode==='review')next.lastReviewRun=at;
+      if(expected){
+        const run=fileChanges(expected.manifest.entries,entries,at);
+        if(changeCount(run))next.fileChanges=appendFileChanges(expected.manifest.fileChanges??[],run);
+      }
+
       if(expected && JSON.stringify({...next,generated:'',revision:0})===JSON.stringify({...expected.manifest,generated:'',revision:0})) return {loaded:expected,unchanged:true,changes};
-      next.generated=new Date().toISOString(); next.revision=(expected?.manifest.revision??0)+1;
+      next.generated=at; next.revision=(expected?.manifest.revision??0)+1;
       validateHomepage(next);
       const raw=renderHomepage(next);
       if(new TextEncoder().encode(raw).length>HOME_LIMIT) throw Error('This homepage is too large. Choose a smaller folder.');

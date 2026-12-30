@@ -118,9 +118,9 @@ export class HomepageController {
   }
   async refresh(loaded:LoadedHomepage):Promise<void> {
     try {
-      const result=await this.store.save(loaded.manifest,loaded); await this.changed(result.loaded);
+      const result=await this.store.save(loaded.manifest,loaded,undefined,"refresh"); await this.changed(result.loaded);
       const {added,updated,removed}=result.changes;
-      new Notice(result.unchanged?'Homepage already up to date.':`Homepage refreshed: ${added} added, ${updated} updated, ${removed} removed. Pins and wording kept.`);
+      new Notice(!added&&!updated&&!removed?'No file changes; last refresh recorded.':`Homepage refreshed: ${added} added, ${updated} updated, ${removed} removed. Pins and wording kept.`);
     } catch(e) {new Notice(message(e));}
   }
   async changed(loaded:LoadedHomepage):Promise<void> {

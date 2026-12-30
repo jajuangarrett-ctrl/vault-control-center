@@ -26,6 +26,34 @@ describe('saved homepage writes',()=>{
     expect(parseHomepage(result.loaded.raw)?.documents).toEqual(draft.documents);
     expect((await f.store.save(result.loaded.manifest,result.loaded)).unchanged).toBe(true);expect(f.process).not.toHaveBeenCalled();
   });
+  it('records a successful refresh even with no file changes and keeps review timestamps separate',async()=>{
+    const f=fixture();vi.useFakeTimers();
+    try{
+      vi.setSystemTime(new Date('2026-12-30T20:00:00Z'));const initial=(await f.store.save(f.store.fresh(f.root.path),null)).loaded;
+      vi.setSystemTime(new Date('2026-12-30T20:10:00Z'));const review=(await f.store.save(initial.manifest,initial,undefined,'review')).loaded;
+      expect(review.manifest.lastRefresh).toBe('2026-12-30T20:10:00.000Z');expect(review.manifest.lastReviewRun).toBe(review.manifest.lastRefresh);
+      vi.setSystemTime(new Date('2026-12-30T20:11:00Z'));const again=(await f.store.save(review.manifest,review,undefined,'refresh')).loaded;
+      expect(again.manifest.lastRefresh).toBe('2026-12-30T20:11:00.000Z');expect(again.manifest.lastReviewRun).toBe(review.manifest.lastReviewRun);
+      expect(again.raw).toContain('Last dashboard refresh');expect(again.raw).toContain('Last AI review run');
+      const saved=(await f.store.save({...again.manifest,title:'Edited title'},again)).loaded;
+      expect(saved.manifest.lastRefresh).toBe(again.manifest.lastRefresh);
+      expect(parseHomepage(saved.raw)?.lastReviewRun).toBe(review.manifest.lastReviewRun);
+    }finally{vi.useRealTimers();}
+  });
+  it('persists recorded added, modified, and removed names across refreshes and never makes a removed link clickable',async()=>{
+    const f=fixture(),first=(await f.store.save(f.store.fresh(f.root.path),null)).loaded;
+    const root=f.items.get('Programs/Example/Root.md') as TFile,guide=f.items.get('Programs/Example/Forms/Guide.md') as TFile;
+    f.edit(root,'# Root updated');f.items.delete(guide.path);const parent=f.items.get('Programs/Example/Forms') as TFolder;parent.children=parent.children.filter(x=>x!==guide);
+    f.add('Programs/Example/New.md','# New');
+    const next=(await f.store.save(first.manifest,first,undefined,'refresh')).loaded;
+    expect(next.manifest.fileChanges?.[0]).toEqual({at:next.manifest.lastRefresh,added:['Programs/Example/New.md'],modified:[root.path],removed:[guide.path]});
+    expect(next.raw).toContain('−1 removed');expect(next.raw).toContain('Forms/Guide.md');expect(next.raw).not.toContain('file=Programs%2FExample%2FForms%2FGuide.md');
+    const again=(await f.store.save(next.manifest,next,undefined,'review')).loaded;
+    expect(parseHomepage(again.raw)?.fileChanges).toEqual(next.manifest.fileChanges);
+    const before=f.texts.get(again.file.path);f.setBeforeProcess(()=>{throw Error('Write failed');});
+    await expect(f.store.save({...again.manifest,title:'Not saved'},again,undefined,'review')).rejects.toThrow('Write failed');
+    expect(f.texts.get(again.file.path)).toBe(before);
+  });
   it('blocks collisions with ordinary HTML and leaves it untouched',async()=>{
     const f=fixture();f.add('Programs/Example/Example Home.html','original');
     await expect(f.store.save(f.store.fresh(f.root.path),null)).rejects.toThrow(/filename already exists/);expect(f.texts.get('Programs/Example/Example Home.html')).toBe('original');

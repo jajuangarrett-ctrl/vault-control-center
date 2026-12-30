@@ -29,7 +29,7 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   const status=element.appendChild(owner.createElement('p'));status.className='fjg-vcc-homepage-status';status.setAttribute('role','status');status.hidden=true;
   const host=element.appendChild(owner.createElement('div'));host.className='fjg-vcc-homepage-document';
   const shadow=host.attachShadow({mode:'open'});
-  const parsed=new view.DOMParser().parseFromString(renderHomepage(manifest),'text/html');
+  const parsed=new view.DOMParser().parseFromString(renderHomepage(manifest,true),'text/html');
   if(parsed.body.querySelector('script,iframe,object,embed,link,form,base,img,video,audio') || Array.from(parsed.body.querySelectorAll('*')).some(e=>Array.from(e.attributes).some(a=>/^on|^(?:src|srcset)$/i.test(a.name))))throw Error('Unsupported homepage markup. Open the live overview.');
   const style=owner.createElement('style');
   style.textContent=(parsed.querySelector('style')?.textContent??'')
@@ -60,6 +60,11 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   const doc=owner.createElement('div');doc.className='homepage-document';
   for(const child of Array.from(parsed.body.childNodes))doc.append(owner.importNode(child,true));
   shadow.append(doc);
+  for(const clock of Array.from(doc.querySelectorAll<HTMLTimeElement>('time.hp-run-time'))){
+    const date=new Date(clock.dateTime);
+    clock.title=clock.textContent??'';
+    clock.textContent=date.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+  }
   let navigation=new HomepageNavigation(manifest,options.state);
   let disposed=false,busy=false;
   const actions=new WeakMap<HTMLElement,HomepageAction>();
