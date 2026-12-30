@@ -1,3 +1,7 @@
+## 0.3.96 — Hide Office temporary lock files
+
+- Hide Microsoft Office owner files (reserved `~$` prefix with an Office extension) from VCC, Quick Actions, search, path picker and new/refresh folder homepage inventories. Retain original documents and all temporary files on disk. Companion 0.1.22 applies the same rule independently.
+
 ## 0.3.93 — Connected object tabs in note reader
 
 - Optional Capture & Relate reader toggle exposes linked captures and Objective Manager action views within the same preview. Preserve note reader/editor and existing navigation.

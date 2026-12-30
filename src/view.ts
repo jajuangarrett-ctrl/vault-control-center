@@ -38,6 +38,7 @@ import {
 import {
   buildDashboardData,
   isExcludedPath,
+  isOfficeLockFile,
   isSensitivePath,
   normalizeFileTitle,
   normalizeVaultPath,
@@ -1588,7 +1589,7 @@ export class VaultControlCenterView extends ItemView {
   }
 
   private canPreviewPath(path: string): boolean {
-    if (!path || isSensitivePath(path)) return false;
+    if (!path || isOfficeLockFile(path) || isSensitivePath(path)) return false;
     if (!isExcludedPath(path)) return true;
     // Retain the existing HTML catalog/mobile eligibility and the narrow
     // File Review inbox exception; never widen general vault search.

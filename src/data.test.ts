@@ -4,6 +4,7 @@ import {
   buildDashboardData,
   countMarkdownTasks,
   isExcludedPath,
+  isOfficeLockFile,
   isSensitivePath,
   normalizeFileTitle,
   normalizeVaultPath,
@@ -57,6 +58,17 @@ describe("vault path helpers", () => {
     expect(isSensitivePath("Wiki/Tokenization Research.md")).toBe(false);
     expect(isExcludedPath("Programs/Alpha/Archived/old.md")).toBe(true);
     expect(isExcludedPath("Programs/Alpha/current.md")).toBe(false);
+  });
+
+  it("hides only Microsoft Office owner files, at any depth and case", () => {
+    for (const path of ["~$anklin.docx", "Drafts/~$anklin - Revised.DOCX", "Work/~$Forecast.xlsx", "Work/~$Deck.pptx", "Work/~$Template.dotm", "Work\\~$Old.doc"]) {
+      expect(isOfficeLockFile(path)).toBe(true);
+      expect(isExcludedPath(path)).toBe(true);
+    }
+    for (const path of ["Drafts/Franklin - Revised.docx", "Drafts/Franklin ~$ notes.docx", "Drafts/~$personal.md", "Drafts/normal.xlsx", "Drafts/normal.pptx"]) {
+      expect(isOfficeLockFile(path)).toBe(false);
+      expect(isExcludedPath(path)).toBe(false);
+    }
   });
 
   it("strips Notion IDs from display titles without changing paths", () => {

@@ -67,7 +67,7 @@ describe('saved homepage writes',()=>{
     const first=f.store.save(draft,null);await expect(f.store.save(draft,null)).rejects.toThrow(/already being updated/);release();await first;expect(f.create).toHaveBeenCalledTimes(1);
   });
   it('excludes hidden, system and credential filenames',()=>{
-    const f=fixture();f.add('Programs/Example/secrets.txt','secret');f.add('Programs/Example/.hidden.md','hidden');
-    expect(f.store.fresh(f.root.path).entries.map(e=>e.path)).not.toContain('Programs/Example/secrets.txt');
+    const f=fixture();f.add('Programs/Example/secrets.txt','secret');f.add('Programs/Example/.hidden.md','hidden');f.add('Programs/Example/~$Revised.docx','lock');f.add('Programs/Example/Revised.docx','real');
+    const paths=f.store.fresh(f.root.path).entries.map(e=>e.path); expect(paths).not.toContain('Programs/Example/secrets.txt');expect(paths).not.toContain('Programs/Example/~$Revised.docx');expect(paths).toContain('Programs/Example/Revised.docx');
   });
 });

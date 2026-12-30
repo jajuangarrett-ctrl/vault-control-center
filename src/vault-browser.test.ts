@@ -27,14 +27,14 @@ describe("All Files folder listing", () => {
     const root = folder("/", [
       folder("Folder 11"), artifacts, folder("Folder 2"), inbox, folder("tmp"),
       folder(".obsidian"), folder("Passwords"), folder("Users"), folder("copilot"),
-      file("Root archive.zip"), file("Root note.md"), file("api_keys.txt"),
+      file("Root archive.zip"), file("Root note.md"), file("api_keys.txt"), file("~$Revised.docx"), file("Revised.docx"),
     ]);
     const directories = new Map([inbox, artifacts, nested].map((item) => [item.path, item]));
     const vault = { getRoot: () => root, getFolderByPath: (path: string) => directories.get(path) } as Vault;
     const snapshot = buildVaultFolderListing(vault, "", toItem);
     expect(snapshot.breadcrumbs).toEqual([{ name: "Vault root", path: "" }]);
     expect(snapshot.folders.map(({ name }) => name)).toEqual(["00 Inbox", "Artifacts", "Folder 2", "Folder 11", "tmp"]);
-    expect(snapshot.files.map(({ name }) => name)).toEqual(["Root archive.zip", "Root note.md"]);
+    expect(snapshot.files.map(({ name }) => name)).toEqual(["Revised.docx", "Root archive.zip", "Root note.md"]);
     const child = buildVaultFolderListing(vault, nested.path, toItem);
     expect(child.breadcrumbs.map(({ name }) => name)).toEqual(["Vault root", "Artifacts", "Project 2"]);
     expect(child.files.map(({ name }) => name)).toEqual(["Asset.zip"]);

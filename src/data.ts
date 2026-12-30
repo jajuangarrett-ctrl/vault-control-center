@@ -290,7 +290,15 @@ export function isSensitivePath(path: string): boolean {
   );
 }
 
+/** Microsoft Office owner/lock files are transient metadata, not documents.
+ * Match only the reserved ~$ prefix with an Office document/template extension. */
+export function isOfficeLockFile(path: string): boolean {
+  const name = String(path ?? "").replace(/\\/g, "/").split("/").pop() ?? "";
+  return /^~\$.*\.(?:doc[xm]?|dot[xm]?|xls[xmb]?|xlt[xm]?|ppt[xm]?|pot[xm]?|pps[xm]?)$/i.test(name);
+}
+
 export function isExcludedPath(path: string): boolean {
+  if (isOfficeLockFile(path)) return true;
   // Keep the established conservative filters for aliases that contain padding.
   const normalized = normalizePathSegments(path, true);
   if (isRemoteMailPath(normalized)) return true;

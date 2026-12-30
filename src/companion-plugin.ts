@@ -51,7 +51,7 @@ export default class CompanionPlugin extends Plugin {
 
   async previewResult(source: Source, path: string, fromNavigator = false): Promise<boolean> {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!this.enabled || this.bridge !== source.bridge || !(file instanceof TFile)) return false;
+    if (!this.enabled || this.bridge !== source.bridge || !(file instanceof TFile) || !this.liveEntry(file)) return false;
     if (!fromNavigator) return source.bridge.preview(source.leaf, file);
     if (source.bridge.previewFromNavigator) return source.bridge.previewFromNavigator(source.leaf, file);
     // Compatible fallback for a companion that updates before its dashboard.
@@ -206,7 +206,11 @@ export default class CompanionPlugin extends Plugin {
   get sidebarSelection(): CompanionSelection | null {
     const leaf = this.readingLeaf;
     if (!this.isReadingLeaf(leaf) || !leaf) return null;
-    if (leaf.view.getViewType() === DASHBOARD_VIEW_TYPE) return this.bridge?.context(leaf) ?? null;
+    if (leaf.view.getViewType() === DASHBOARD_VIEW_TYPE) {
+      const selection = this.bridge?.context(leaf);
+      if (!selection || !this.liveEntry(selection.folder)) return null;
+      return selection.file && !this.liveEntry(selection.file) ? {file:null, folder:selection.folder} : selection;
+    }
     const file = leaf.view instanceof FileView ? leaf.view.file : null;
     return file && file.parent && this.liveEntry(file) && this.liveEntry(file.parent) ? {file, folder:file.parent} : null;
   }
@@ -512,7 +516,7 @@ class CompanionSearchModal extends Modal {
           const visibleByFolder = new Map<TFolder, Set<unknown>>();
           for (const match of matches) {
             const file = this.plugin.app.vault.getAbstractFileByPath(match.path);
-            if (!(file instanceof TFile) || !file.parent || seen.has(file.path)) continue;
+            if (!(file instanceof TFile) || !file.parent || !this.plugin.liveEntry(file) || seen.has(file.path)) continue;
             let visible = visibleByFolder.get(file.parent);
             if (!visible) {
               visible = new Set(this.source.bridge.list(this.source.leaf, file.parent) ?? []);

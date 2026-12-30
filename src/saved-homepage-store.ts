@@ -1,10 +1,10 @@
 import { TFile, TFolder, type App } from 'obsidian';
-import { isSensitivePath } from './data';
+import { isOfficeLockFile, isSensitivePath } from './data';
 import { HOME_LIMIT, HOME_MARKER, changedEntries, homeChild, homeName, homeParent, parseHomepage, renderHomepage, safeHomePath, validateHomepage, type HomeEntry, type SavedHomepage } from './saved-homepage';
 
 export type LoadedHomepage = { file: TFile; raw: string; manifest: SavedHomepage };
 export function eligibleHomePath(path: string): boolean {
-  return safeHomePath(path) && !isSensitivePath(path) && !path.split('/').some(p=>/^(node_modules|vendor|dist|build|coverage)$/i.test(p));
+  return safeHomePath(path) && !isOfficeLockFile(path) && !isSensitivePath(path) && !path.split('/').some(p=>/^(node_modules|vendor|dist|build|coverage)$/i.test(p));
 }
 export class HomepageStore {
   private cache = new Map<string,{stamp:string; value:LoadedHomepage|null}>();
