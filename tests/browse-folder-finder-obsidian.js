@@ -13,7 +13,7 @@
  const browser=()=>pane()?.querySelector(".fjg-vcca-browser");
  const buttons=(host,label)=>[...(host?.querySelectorAll("button")??[])].find(x=>x.textContent.trim()===label);
  const click=(host,label)=>{const x=buttons(host,label);check(x&&!x.disabled,"Missing "+label);x.click()};
- const displayed=()=>browser()?.querySelector(".fjg-vcca-browser-heading strong")?.title;
+ const displayed=()=>pane()?.querySelector(".fjg-vcca-title-row h3")?.title;
  const row=path=>[...(browser()?.querySelectorAll("[data-path]")??[])].find(x=>x.dataset.path===path);
  const group=name=>pane()?.querySelector(name);
  const shell=window.require("electron").shell,original=shell.openPath,originalShow=shell.showItemInFolder;
@@ -25,11 +25,11 @@
   await vault.createFolder(root);await vault.createFolder(a);await vault.createFolder(b);await vault.create(file,"# Synthetic note");
   await v.refresh();await v.openPreview(file);w.setActiveLeaf(leaf,{focus:true});await q.openActions(true);
   await until(()=>q.sidebarSelection?.file?.path===file&&browser(),"Active note sidebar missing");
-  if(browser().classList.contains("is-collapsed"))click(browser(),"Show files");
+  if(browser().classList.contains("is-collapsed"))click(pane(),"Show files");
   // Recover a possible previously pinned fixture context, then choose another
   // folder while retaining the original note.
-  click(browser(),"Follow active note");await until(()=>displayed()===a,"Active folder not followed");
-  click(browser(),"Pin folder");click(browser(),"Up");await until(()=>row(b),"Pinned folder row missing");row(b).click();await until(()=>displayed()===b,"Pinned folder not displayed");
+  if(browser().querySelector(".fjg-vcca-browser-controls").hidden)click(pane(),"Folder controls");click(browser(),"Follow active note");await until(()=>displayed()===a,"Active folder not followed");
+  click(browser(),"Pin folder");click(pane(),"Parent folder");await until(()=>row(b),"Pinned folder row missing");row(b).click();await until(()=>displayed()===b,"Pinned folder not displayed");
   const folders=()=>group(".fjg-vcca-folder-actions"),notes=()=>group(".fjg-vcca-target-actions");
   if(!folders().open)folders().querySelector("summary").click();
   if(!notes().open)notes().querySelector("summary").click();

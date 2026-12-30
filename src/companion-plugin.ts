@@ -573,6 +573,9 @@ class ActionPanel {
   private filter = "";
   private readonly root: HTMLElement;
   private readonly header: HTMLElement;
+  private readonly title: HTMLElement;
+  private readonly folderButtons: HTMLElement;
+  private folderControlsOpen = false;
   private readonly folderHeadingId = "fjg-vcca-folder-heading-" + ++nextFolderHeadingId;
   private get openActionGroups() { return this.layout.actionGroups; }
   private browserScroll = 0;
@@ -582,7 +585,7 @@ class ActionPanel {
     const frame = host.createDiv({ cls: "fjg-vcca-panel fjg-vcca-follow-panel" });
     const header = this.header = frame.createDiv({ cls: "fjg-vcca-home-bar" });
     const titleRow=header.createDiv({cls:"fjg-vcca-title-row"});
-    if (!dismiss) titleRow.createEl("h3", { text: "Quick Actions", attr:{title:"Quick Actions"} });
+    this.title=titleRow.createEl("h3", { text: "Vault root", attr:{id:this.folderHeadingId,title:"Vault root"} });
     const shortcuts=renderPersistentShortcuts(header, action=>{this.dismiss?.();void this.plugin.globalShortcut(action);},false,titleRow);
     shortcuts.id=this.folderHeadingId+"-shortcuts";
     this.button(shortcuts,"square-pen","Quick Capture",()=>this.plugin.capture(),!this.plugin.canCapture);
@@ -601,6 +604,7 @@ class ActionPanel {
     // choices survive context changes and resizes for the lifetime of the panel.
     showShortcuts(this.layout.shortcuts);
     collapse.onclick=()=>showShortcuts(shortcuts.hidden);
+    this.folderButtons=titleRow.createDiv({cls:"fjg-vcca-folder-toolbar"});
     this.root = frame.createDiv({ cls: "fjg-vcca-panel-body" });
     this.header.querySelector("[data-global-action=new-note] span:last-child")?.setText("New note · active");
   }
@@ -663,32 +667,39 @@ class ActionPanel {
     }
     const browser=this.root.createEl("section",{cls:"fjg-vcca-browser",attr:{"aria-labelledby":this.folderHeadingId}});
     browser.toggleClass("is-collapsed",this.collapsed);
-    const heading=browser.createDiv({cls:"fjg-vcca-browser-heading"});
-    heading.createEl("strong",{text:folder.isRoot()?"Vault root":folder.name,attr:{id:this.folderHeadingId,title:this.textFor(folder)}});
+    browser.hidden=this.collapsed&&!this.folderControlsOpen;
+    // The browsed folder names the single persistent toolbar, including while
+    // the file list is hidden. Home and shortcuts stay mounted independently.
+    this.title.setText(folder.isRoot()?"Vault root":folder.name);
+    this.title.title=this.textFor(folder);
     const up=()=>{if(folder.parent&&this.valid(folder.parent))this.visit(folder.parent);};
     const cannotGoUp=folder.isRoot()||!folder.parent||!this.valid(folder.parent);
-    if(!this.collapsed){
-      const mobileUp=this.button(heading,"corner-left-up","Parent folder",up,cannotGoUp,"Go to parent folder");
-      mobileUp.addClass("fjg-vcca-mobile-heading-action");mobileUp.setAttribute("aria-label","Parent folder");
-    }
-    let controls: HTMLElement | undefined;
-    if(!this.collapsed){
-      const more=this.button(heading,"more-horizontal","Folder controls",()=>{
-        if(!controls)return;
-        const open=!controls.hasClass("is-open");
-        controls.toggleClass("is-open",open);more.setAttribute("aria-expanded",String(open));
-      },false,this.pinned?"Folder controls · pinned folder":"Folder controls · following active note");
-      more.addClass("fjg-vcca-mobile-heading-action");
-      more.setAttribute("aria-expanded","false");
-      more.setAttribute("aria-label",this.pinned?"Folder controls (pinned)":"Folder controls (following active note)");
-      if(this.pinned)more.addClass("is-pinned");
-    }
-    const toggle=this.button(heading,this.collapsed?"panel-left-open":"panel-left-close",this.collapsed?"Show files":"Hide files",()=>{this.collapsed=!this.collapsed;this.render(true);});
+    const heading=this.folderButtons;
+    heading.empty();
+    const parent=this.button(heading,"corner-left-up","Parent folder",up,cannotGoUp,"Go to parent folder");
+    parent.setAttribute("aria-label","Parent folder");
+    const more=this.button(heading,"more-horizontal","Folder controls",()=>{
+      this.folderControlsOpen=!this.folderControlsOpen;
+      const focused=more.ownerDocument.activeElement===more;
+      this.render(true);
+      if(focused)this.folderButtons.querySelector<HTMLButtonElement>('[aria-controls$="-controls"]')?.focus({preventScroll:true});
+    },false,this.pinned?"Folder controls · pinned folder":"Folder controls · following active note");
+    more.setAttribute("aria-expanded",String(this.folderControlsOpen));
+    more.setAttribute("aria-controls",this.folderHeadingId+"-controls");
+    more.setAttribute("aria-label",this.pinned?"Folder controls (pinned)":"Folder controls (following active note)");
+    if(this.pinned)more.addClass("is-pinned");
+    const toggle=this.button(heading,this.collapsed?"panel-left-open":"panel-left-close",this.collapsed?"Show files":"Hide files",()=>{
+      this.collapsed=!this.collapsed;
+      if(this.collapsed)this.folderControlsOpen=false;
+      this.render(true);
+    });
     toggle.addClass("fjg-vcca-browser-toggle");
     toggle.setAttribute("aria-label",this.collapsed?"Show files":"Hide files");
     toggle.setAttribute("aria-expanded",String(!this.collapsed));
-    if(!this.collapsed){
-      controls=browser.createDiv({cls:"fjg-vcca-browser-controls"});
+    const controls=browser.createDiv({cls:"fjg-vcca-browser-controls",attr:{id:this.folderHeadingId+"-controls"}});
+    controls.hidden=!this.folderControlsOpen;
+    controls.toggleClass("is-open",this.folderControlsOpen);
+    if(this.folderControlsOpen){
       const context=controls.createDiv({cls:"fjg-vcca-current-context",attr:{"aria-live":"polite"}});
       context.createEl("small",{text:this.textFor(folder),attr:{title:this.textFor(folder)}});
       // The active file is already highlighted in the file list. Avoid repeating
@@ -702,9 +713,10 @@ class ActionPanel {
       const follow=this.button(modes,"locate-fixed","Follow active note",()=>this.follow());follow.setAttribute("aria-pressed",String(!this.pinned));
       const pin=this.button(modes,this.pinned?"pin-off":"pin",this.pinned?"Unpin folder":"Pin folder",()=>{if(this.pinned)this.follow();else{this.pinned=true;this.render(true);}});pin.setAttribute("aria-pressed",String(this.pinned));
       const nav=controls.createDiv({cls:"fjg-vcca-history"});
-      this.button(nav,"corner-left-up","Up",up,cannotGoUp).addClass("fjg-vcca-desktop-parent");
       const go=(dir:"back"|"forward")=>{const next=this.history.step(dir,target=>this.valid(target));if(next)this.visit(next,false);else this.render(true);};
       this.button(nav,"chevron-left","Back",()=>go("back"),!this.history.canBack);this.button(nav,"chevron-right","Forward",()=>go("forward"),!this.history.canForward);
+    }
+    if(!this.collapsed){
       const input=browser.createEl("input",{cls:"fjg-vcca-folder-filter",attr:{type:"search",placeholder:"Filter this folder", "aria-label":"Filter this folder"}});input.value=this.filter;
       const rows=browser.createDiv({cls:"fjg-vcca-rows",attr:{role:"group","aria-labelledby":this.folderHeadingId}});
       const paint=()=>{rows.empty();const matches=entries.filter(e=>e.name.toLocaleLowerCase().includes(this.filter.toLocaleLowerCase().trim()));

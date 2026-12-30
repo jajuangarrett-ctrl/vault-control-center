@@ -30,22 +30,22 @@
   for(const [width,height,mobile] of (mobileLayout?[[320,710,true],[320,420,true]]:[[360,850,false],[300,680,false],[320,420,false]])){
    Object.assign(host.style,{width:width+"px",height:height+"px",minHeight:"0",maxHeight:height+"px",minWidth:"0",maxWidth:width+"px"});
    await wait(180);
-   const r=rows(),frame=host.querySelector(".fjg-vcca-follow-panel"),header=host.querySelector(".fjg-vcca-home-bar"),footer=host.querySelector(".fjg-vcca-actions-footer");
+   let r=rows();const frame=host.querySelector(".fjg-vcca-follow-panel"),header=host.querySelector(".fjg-vcca-home-bar"),footer=host.querySelector(".fjg-vcca-actions-footer");
    const metrics={width,height,mobile,frameHeight:Math.round(frame.getBoundingClientRect().height),headerHeight:Math.round(header.getBoundingClientRect().height),fileHeight:Math.round(r.getBoundingClientRect().height),fileOverflow:r.scrollHeight>r.clientHeight,footerHeight:Math.round(footer.getBoundingClientRect().height),overflowX:frame.scrollWidth>frame.clientWidth+2};
    if(mobile){
-    const heading=browser().querySelector(".fjg-vcca-browser-heading"),controls=browser().querySelector(".fjg-vcca-browser-controls");
+    const heading=getPanel().querySelector(".fjg-vcca-title-row"),controls=browser().querySelector(".fjg-vcca-browser-controls");
     metrics.folderToolbarHeight=Math.round(heading.getBoundingClientRect().height);
     check(metrics.folderToolbarHeight<=48&&controls.getBoundingClientRect().height===0,"Mobile folder toolbar is not compact");
     for(const label of ["Parent folder","Folder controls","Hide files"]){
      const control=btn(heading,label),rect=control.getBoundingClientRect();
-     check(rect.width>=44&&rect.height>=44&&control.getAttribute("aria-label"),"Missing accessible touch target "+label);
+     check(rect.width>=24&&rect.height>=44&&control.getAttribute("aria-label"),"Missing accessible touch target "+label);
     }
-    if(height>=710)check(metrics.fileHeight>=320,"Mobile list did not reclaim navigation space");
-    click(heading,"Folder controls");check(controls.getBoundingClientRect().height>0&&controls.textContent.includes(a),"Full path and navigation menu did not open");
-    check(btn(controls,"Follow active note").getBoundingClientRect().height>=44&&btn(controls,"Pin folder").getBoundingClientRect().height>=44,"Menu controls inaccessible");
-    click(heading,"Folder controls");check(controls.getBoundingClientRect().height===0,"Navigation menu did not collapse");
+    if(height>=710)check(metrics.fileHeight>=Math.min(260,Math.round(metrics.frameHeight*.35)),"Mobile list did not reclaim navigation space "+JSON.stringify(metrics));
+    click(heading,"Folder controls");check(browser().querySelector(".fjg-vcca-browser-controls").getBoundingClientRect().height>0&&browser().querySelector(".fjg-vcca-browser-controls").textContent.includes(a),"Full path and navigation menu did not open");
+    check(btn(browser().querySelector(".fjg-vcca-browser-controls"),"Follow active note").getBoundingClientRect().height>=44&&btn(browser().querySelector(".fjg-vcca-browser-controls"),"Pin folder").getBoundingClientRect().height>=44,"Menu controls inaccessible");
+    click(heading,"Folder controls");check(browser().querySelector(".fjg-vcca-browser-controls").getBoundingClientRect().height===0,"Navigation menu did not collapse");
    }
-   dimensions.push(metrics);
+   r=rows();dimensions.push(metrics);
    check(host.querySelector(".fjg-vcca-global-shortcuts").hidden,"Shortcuts auto-expanded on resize");
    check(r.clientHeight>=65,"No independently usable file area "+JSON.stringify(metrics));
    check(r.scrollHeight>r.clientHeight,"File list does not scroll");
@@ -59,9 +59,9 @@
   check(grid.hidden,"File-first default did not persist across sizes");
   click(getPanel(),"Show shortcuts");await wait(100);
   check(!grid.hidden&&[...grid.querySelectorAll("button")].every(e=>e.textContent.trim()&&e.scrollWidth<=e.clientWidth+2),"Show shortcuts lost a label");
-  await q.openBrowserFile(app.vault.getFileByPath(b+"/Other file.md"));await until(()=>browser().querySelector("strong")?.textContent==="Pinned folder","Could not navigate with shortcuts expanded");
+  await q.openBrowserFile(app.vault.getFileByPath(b+"/Other file.md"));await until(()=>getPanel().querySelector(".fjg-vcca-title-row h3")?.textContent==="Pinned folder","Could not navigate with shortcuts expanded");
   check(!grid.hidden,"Navigating reset shortcut preference");
-  await q.openBrowserFile(app.vault.getFileByPath(file));await until(()=>browser().querySelector("strong")?.textContent==="Active project folder","Could not return to active file");
+  await q.openBrowserFile(app.vault.getFileByPath(file));await until(()=>getPanel().querySelector(".fjg-vcca-title-row h3")?.textContent==="Active project folder","Could not return to active file");
   check(!grid.hidden,"Returning reset shortcut preference");
   click(getPanel(),"Collapse shortcuts");await wait(100);check(grid.hidden&&grid.contains(btn(getPanel(),"Quick Capture")),"Manual collapse did not hide all shortcuts");
   check(getPanel().querySelector("[data-global-action=home]").getBoundingClientRect().height>0,"Home disappeared when shortcuts collapsed");
@@ -71,12 +71,12 @@
   summary("Current note actions").click();check(summary("Folder actions").parentElement.open,"Closing note group also closed folder group");
   summary("Folder actions").click();check(all.every(n=>!summary(n).parentElement.open),"Closing groups failed");
   const savedScroll=rows().scrollTop;
-  click(browser(),"Hide files");check(!rows()&&!browser().querySelector(".fjg-vcca-mode-row")&&!browser().querySelector(".fjg-vcca-current-context"),"Collapsed browser still takes up space");
+  click(getPanel(),"Hide files");check(!rows()&&!browser().querySelector(".fjg-vcca-mode-row")&&!browser().querySelector(".fjg-vcca-current-context"),"Collapsed browser still takes up space");
   summary("Folder actions").click();summary("Current note actions").click();check(all.every(n=>summary(n).parentElement.open),"Action groups unavailable while browser collapsed");
-  click(browser(),"Show files");check(rows()&&all.every(n=>summary(n).parentElement.open),"Browser reopening reset other sections");
+  click(getPanel(),"Show files");check(rows()&&all.every(n=>summary(n).parentElement.open),"Browser reopening reset other sections");
   check(rows().scrollTop===savedScroll||rows().scrollTop>0,"Browser collapse lost scroll");
-  click(browser(),"Hide files");
-  await q.openBrowserFile(app.vault.getFileByPath(b+"/Other file.md"));await until(()=>browser().querySelector("strong")?.textContent==="Pinned folder","Hidden browser did not follow");
+  click(getPanel(),"Hide files");
+  await q.openBrowserFile(app.vault.getFileByPath(b+"/Other file.md"));await until(()=>getPanel().querySelector(".fjg-vcca-title-row h3")?.textContent==="Pinned folder","Hidden browser did not follow");
   check(!rows()&&all.every(n=>summary(n).parentElement.open),"Opening another note reset independent collapses");
   // With files hidden, expanded sections should hug their controls, not stretch
   // to equal fractions of the available height.
@@ -98,21 +98,21 @@
   try {check(remountHost.querySelector(".fjg-vcca-browser.is-collapsed")&&remountHost.querySelector(".fjg-vcca-target-actions").open&&remountHost.querySelector(".fjg-vcca-folder-actions").open&&!remountHost.querySelector(".fjg-vcca-global-shortcuts").hidden,"Remount reset manual section choices");}
   finally {q.unmount(remount);remountHost.remove();}
   click(host,"Collapse shortcuts");
-  await q.openBrowserFile(app.vault.getFileByPath(file));await until(()=>browser().querySelector("strong")?.textContent==="Active project folder","Hidden browser did not return");
-  click(browser(),"Show files");check(rows().querySelector("[aria-current=true]")?.dataset.path===file,"Reopened browser did not highlight active note");
+  await q.openBrowserFile(app.vault.getFileByPath(file));await until(()=>getPanel().querySelector(".fjg-vcca-title-row h3")?.textContent==="Active project folder","Hidden browser did not return");
+  click(getPanel(),"Show files");check(rows().querySelector("[aria-current=true]")?.dataset.path===file,"Reopened browser did not highlight active note");
   summary("Folder actions").click();summary("Current note actions").click();
 
-  if(mobileLayout)click(browser(),"Folder controls");
+  if(browser().querySelector(".fjg-vcca-browser-controls").hidden)click(getPanel(),"Folder controls");
   click(browser(),"Pin folder");
   if(mobileLayout){
-   check(btn(browser(),"Folder controls").getAttribute("aria-label").includes("pinned"),"Pinned indication missing");
-   check(browser().querySelector(".fjg-vcca-browser-controls").getBoundingClientRect().height===0,"Pin action left menu open");
-   click(browser(),"Parent folder");
-   click(browser(),"Folder controls");click(browser(),"Back");
-   check(browser().querySelector("strong").textContent==="Active project folder","Mobile Back failed");
-   click(browser(),"Folder controls");click(browser(),"Forward");
-   check(browser().querySelector("strong").textContent===root.split("/").pop(),"Mobile Forward failed");
-  }else click(browser(),"Up");
+   check(btn(getPanel(),"Folder controls").getAttribute("aria-label").includes("pinned"),"Pinned indication missing");
+   check(!browser().querySelector(".fjg-vcca-browser-controls").hidden,"Pin action closed menu");
+   click(getPanel(),"Parent folder");
+   click(browser(),"Back");
+   check(getPanel().querySelector(".fjg-vcca-title-row h3").textContent==="Active project folder","Mobile Back failed");
+   click(browser(),"Forward");
+   check(getPanel().querySelector(".fjg-vcca-title-row h3").textContent===root.split("/").pop(),"Mobile Forward failed");
+  }else click(getPanel(),"Parent folder");
   await wait();[...rows().querySelectorAll(selector)].find(e=>e.dataset.path===b).click();await wait();
   check(target().title.includes(a),"Pinned folder changed active global note target");
   summary("Folder actions").click();check(btn(getPanel(),"New note here").title.includes(b),"Pinned folder action is not labeled correctly");

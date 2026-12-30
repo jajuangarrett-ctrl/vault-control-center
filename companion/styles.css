@@ -247,7 +247,7 @@
   width:32px; min-width:32px; height:32px; min-height:32px; padding:0; gap:0;
 }
 .fjg-vcca-follow-panel .fjg-vcca-title-row button svg {width:17px;height:17px;}
-.fjg-vcca-follow-panel .fjg-vcca-title-row button[aria-expanded="true"] {
+.fjg-vcca-follow-panel .fjg-vcca-title-row button[aria-expanded="true"]:not(.fjg-vcca-browser-toggle) {
   color:var(--text-accent); outline:1px solid var(--interactive-accent);
 }
 .is-mobile .fjg-vcca-follow-panel .fjg-vcca-title-row button {
@@ -589,3 +589,27 @@ body:not(.is-mobile) .fjg-vcca-sidebar-host:not(.is-mobile) .fjg-vcca-follow-pan
   overflow-wrap:anywhere;
   line-height:1.25;
 }
+
+/* Single folder header: five icon controls on one line, with the live folder
+   title taking the remaining width. Narrow Duo panes keep 44px tap height
+   while letting icon widths shrink before the title would disappear. */
+.fjg-vcca-follow-panel .fjg-vcca-title-row { gap:3px; }
+.fjg-vcca-follow-panel .fjg-vcca-title-row h3 {
+  flex:1 1 0; font-weight:700; min-width:0;
+}
+.fjg-vcca-follow-panel .fjg-vcca-folder-toolbar { display:contents; }
+.fjg-vcca-follow-panel .fjg-vcca-title-row button {
+  flex:0 0 clamp(24px,10cqw,32px); width:clamp(24px,10cqw,32px);
+  min-width:0;
+}
+.fjg-vcca-follow-panel .fjg-vcca-folder-toolbar button > span:last-child {display:none;}
+.is-mobile .fjg-vcca-follow-panel .fjg-vcca-title-row button {
+  flex-basis:clamp(25px,11cqw,44px); width:clamp(25px,11cqw,44px);
+  min-width:0; height:44px; min-height:44px;
+}
+.fjg-vcca-follow-panel .fjg-vcca-title-row button.is-pinned {
+  color:var(--text-accent); outline:1px solid var(--interactive-accent);
+}
+.fjg-vcca-follow-panel .fjg-vcca-browser[hidden] {display:none;}
+
+.fjg-vcca-follow-panel .fjg-vcca-browser-controls[hidden] {display:none;}
