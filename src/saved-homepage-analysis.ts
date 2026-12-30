@@ -2,7 +2,9 @@
 export const ANALYSIS_MODEL = 'gpt-6.3-astra';
 export const ANALYSIS_EFFORT = 'high';
 export const ANALYSIS_MAX_NEW = 12;
+// Maximum sources in a single model request, not the whole folder.
 export const ANALYSIS_MAX_SOURCES = 120;
+export const ANALYSIS_MAX_FOLDER_SOURCES = 6000;
 export const ANALYSIS_MAX_TEXT = 80_000;
 export const ANALYSIS_MAX_FILE = 2_000_000;
 export const ANALYSIS_MAX_BATCH = 4_000_000;
@@ -11,7 +13,7 @@ export const ANALYSIS_KINDS = ['overview','theme','decision','development','ques
 export type AnalysisKind = typeof ANALYSIS_KINDS[number];
 export type AnalysisEvidence = {path:string; revision:string; digest:string; evidence:string; reviewed:string};
 export type AnalysisFinding = {kind:AnalysisKind; title:string; detail:string; confidence:'documented'|'interpretation'|'recommendation'; sources:string[]};
-export type FolderAnalysis = {format:'vcc-folder-analysis/1'; model:typeof ANALYSIS_MODEL; effort:typeof ANALYSIS_EFFORT; reviewed:string; evidence:AnalysisEvidence[]; findings:AnalysisFinding[]};
+export type FolderAnalysis = {format:'vcc-folder-analysis/1'; model:typeof ANALYSIS_MODEL; effort:typeof ANALYSIS_EFFORT; reviewed:string; evidence:AnalysisEvidence[]; findings:AnalysisFinding[]; coverage?:{eligible:number;excluded:number}};
 export type AnalysisInput = {id:string; path:string; revision:string; digest:string; text?:string; file?:{filename:string; data:string; pdf:boolean}; evidence?:string; reviewed?:string};
 const bounded=(value:unknown,max:number):value is string=>typeof value==='string'&&value.trim().length>0&&value.length<=max;
 const date=(value:unknown)=>typeof value==='string'&&value.length<=40&&Number.isFinite(Date.parse(value));
@@ -19,7 +21,8 @@ const confidence=['documented','interpretation','recommendation'] as const;
 export function validateAnalysis(raw:unknown,pathAllowed:(path:string)=>boolean):FolderAnalysis {
   const bad=()=>{throw Error('The saved folder review has invalid settings. Nothing was changed.');};
   const a=raw as FolderAnalysis;
-  if(!a||a.format!=='vcc-folder-analysis/1'||a.model!==ANALYSIS_MODEL||a.effort!==ANALYSIS_EFFORT||!date(a.reviewed)||!Array.isArray(a.evidence)||!a.evidence.length||a.evidence.length>ANALYSIS_MAX_SOURCES||!Array.isArray(a.findings)||!a.findings.length||a.findings.length>22)bad();
+  if(!a||a.format!=='vcc-folder-analysis/1'||a.model!==ANALYSIS_MODEL||a.effort!==ANALYSIS_EFFORT||!date(a.reviewed)||!Array.isArray(a.evidence)||!a.evidence.length||a.evidence.length>ANALYSIS_MAX_FOLDER_SOURCES||!Array.isArray(a.findings)||!a.findings.length||a.findings.length>22)bad();
+  if(a.coverage!==undefined&&(!a.coverage||!Number.isSafeInteger(a.coverage.eligible)||a.coverage.eligible<a.evidence.length||!Number.isSafeInteger(a.coverage.excluded)||a.coverage.excluded<0||a.coverage.eligible+a.coverage.excluded>6000))bad();
   const paths=new Set<string>();
   for(const e of a.evidence){if(!e||!bounded(e.path,2000)||!pathAllowed(e.path)||paths.has(e.path)||!/^\d+:\d+$/.test(e.revision)||!/^([0-9a-f]{64})$/.test(e.digest)||!bounded(e.evidence,2600)||!date(e.reviewed))bad();paths.add(e.path);}
   if(a.findings.filter(f=>f?.kind==='overview').length!==1)bad();
@@ -41,6 +44,22 @@ export function analysisRequest(sources:AnalysisInput[],folderTitle:string){
       findings:{type:'array',items:{type:'object',additionalProperties:false,required:['kind','title','detail','confidence','source_ids'],properties:{kind:{type:'string',enum:ANALYSIS_KINDS},title:{type:'string'},detail:{type:'string'},confidence:{type:'string',enum:confidence},source_ids:{type:'array',items:{type:'string',enum:sourceIds}}}}}
     }}}}
   };
+}
+/** Combine bounded group reviews, carrying real source IDs instead of synthetic citations. */
+export function groupAnalysisRequest(groups:FolderAnalysis[],folderTitle:string){
+  const cited=new Set(groups.flatMap(g=>g.findings.flatMap(f=>f.sources)));
+  const sources:AnalysisInput[]=[];
+  for(const g of groups)for(const e of g.evidence)if(cited.has(e.path)&&!sources.some(s=>s.path===e.path))sources.push({...e,id:'source-'+(sources.length+1)});
+  if(!sources.length)throw Error('No source-linked group reviews to consolidate.');
+  const ids=new Map(sources.map(s=>[s.path,s.id]));
+  const prototype=analysisRequest(sources.slice(0,1),folderTitle);
+  // The final citations are validated against actual group citations, not a model-generated path.
+  const schema=prototype.text.format.schema;
+  Object.assign(schema.properties.source_updates.items.properties.id,{enum:undefined});
+  Object.assign(schema.properties.findings.items.properties.source_ids.items,{enum:undefined});
+  prototype.instructions += ' This is a consolidation of group reviews spanning the folder, not a new document read. Compare the complete supplied groups, identify cross-group patterns and contradictions, prioritize material findings, and only cite original source IDs supplied with group findings. Return no source updates. Do not claim every finding cites every document.';
+  prototype.input=[{role:'user',content:[{type:'input_text',text:JSON.stringify({folder:folderTitle,sources:sources.map(s=>({id:s.id,path:s.path})),groups:groups.map(g=>({reviewed_sources:g.evidence.length,findings:g.findings.map(f=>({kind:f.kind,title:f.title,detail:f.detail,confidence:f.confidence,source_ids:f.sources.map(p=>ids.get(p))}))}))})}]}];
+  return {request:prototype,sources};
 }
 export function parseAnalysisResponse(body:unknown,sources:AnalysisInput[],now=new Date().toISOString()):FolderAnalysis{
   const bad=()=>Error('Astra did not return a complete, source-linked review. The previous homepage was kept.');

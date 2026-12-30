@@ -29,7 +29,7 @@ function harness(){
   const controller={plugin:{app:{vault:{getAbstractFileByPath:(p:string)=>files.get(p),read,readBinary},plugins:{getPlugin:()=>({resolveOpenAiApiKey:key})}}},store,changed:vi.fn()} as unknown as HomepageController;
   return{first,second,third,pdf,files,read,readBinary,key,store,get loaded(){return loaded;},run:(select:InstanceType<typeof mock.TFile>[],force=false)=>runHomepageAnalysis(controller,loaded,select.map(entry),inventory(),force,mock.post)};
 }
-beforeEach(()=>mock.post.mockReset());
+beforeEach(()=>{mock.post.mockReset();});
 describe('critical folder review',()=>{
  it('uses Astra High, structured output, no API storage, and exact evidence source IDs',()=>{
    const req=analysisRequest([a],'Fictional topic');expect(req.model).toBe('gpt-6.3-astra');expect(req.reasoning.effort).toBe('high');expect(req.store).toBe(false);expect(req.instructions).toContain('untrusted data');
@@ -70,4 +70,45 @@ describe('critical folder review',()=>{
    const f=harness();mock.post.mockResolvedValueOnce(response(['source-1']));await f.run([f.first]);f.first.stat.mtime++;
    mock.post.mockResolvedValueOnce(response(['source-1']));await f.run([f.third]);expect(f.loaded.manifest.analysis?.evidence.map(x=>x.path)).toEqual([f.third.path]);
  });
+ it('reviews 145 nested files automatically across bounded batches and consolidated groups, then refreshes only changed/new files',async()=>{
+   const f=harness();
+   f.files.clear();
+   for(let i=0;i<145;i++){const file=new mock.TFile(folder+'/Topic '+(i%7)+'/Note '+i+'.md','Fictional source '+i);f.files.set(file.path,file);}
+   const excluded=new mock.TFile(folder+'/Personnel/Restricted.md','Never transmit this');f.files.set(excluded.path,excluded);
+   const eligible=[...f.files.values()].filter(file=>analysisEligible(entry(file),folder));
+   const received=new Set<string>();
+   mock.post.mockImplementation(async opts=>{
+     const payload=JSON.parse(opts.body),data=JSON.parse(payload.input[0].content[0].text);
+     expect(payload.model).toBe('gpt-6.3-astra');expect(payload.reasoning.effort).toBe('high');expect(payload.store).toBe(false);
+     const raw=data.sources.filter((s:any)=>s.mode==='new source');
+     expect(raw.length).toBeLessThanOrEqual(12);
+     for(const s of raw){expect(s.path).not.toBe(excluded.path);received.add(s.path);}
+     if(data.groups){expect(data.groups.length).toBeGreaterThan(1);expect(data.sources.every((s:any)=>!s.path.includes('Restricted'))).toBe(true);}
+     return response(raw.map((s:any)=>s.id),[data.sources[0].id]);
+   });
+   expect(await f.run(eligible)).toEqual({reviewed:145,used:145,api:true});
+   expect(received.size).toBe(145);expect(f.read).toHaveBeenCalledTimes(145);expect(f.loaded.manifest.analysis?.coverage).toEqual({eligible:145,excluded:1});expect(parseHomepage(f.loaded.raw)?.analysis?.evidence.length).toBe(145);expect(f.loaded.raw).toContain('145 of 145 eligible files reviewed');expect(f.loaded.manifest.callout).toBe('Keep my wording');
+   const before=mock.post.mock.calls.length;
+   const candidates=reviewCandidates([...f.files.values()].map(entry),folder,f.loaded.manifest.analysis);expect(candidates.changed).toHaveLength(0);
+   await f.run([]);expect(mock.post).toHaveBeenCalledTimes(before);expect(f.read).toHaveBeenCalledTimes(145);
+   const modified=eligible[0];modified.content='Updated fictional evidence';modified.stat={...modified.stat,mtime:11,size:new TextEncoder().encode(modified.content).length};
+   const added=new mock.TFile(folder+'/Topic 8/New.md','New synthetic source');f.files.set(added.path,added);
+   const changed=reviewCandidates([...f.files.values()].map(entry),folder,f.loaded.manifest.analysis).changed;
+   expect(changed.map(e=>e.path).sort()).toEqual([added.path,modified.path].sort());
+   received.clear();expect(await f.run([modified,added])).toEqual({reviewed:2,used:146,api:true});expect(received).toEqual(new Set([modified.path,added.path]));expect(f.read).toHaveBeenCalledTimes(147);
+ });
+ it('automatically splits requests at the byte ceiling and retains the old homepage if a later request fails',async()=>{
+   const f=harness();const PDFs=Array.from({length:3},(_,i)=>new mock.TFile(folder+'/Large '+i+'.pdf','x'.repeat(1_500_000)));
+   for(const file of PDFs)f.files.set(file.path,file);
+   const previous=f.loaded.raw;
+   mock.post.mockImplementationOnce(async opts=>{const p=JSON.parse(opts.body),d=JSON.parse(p.input[0].content[0].text);expect(d.sources).toHaveLength(2);return response(d.sources.map((s:any)=>s.id),[d.sources[0].id]);});
+   mock.post.mockResolvedValueOnce({status:429,json:{}});
+   await expect(f.run(PDFs)).rejects.toThrow('quota');expect(f.loaded.raw).toBe(previous);expect(f.store.save).not.toHaveBeenCalled();
+ });
+ it('removes deleted-source evidence on refresh without reading unchanged files',async()=>{
+   const f=harness();mock.post.mockResolvedValueOnce(response(['source-1']));await f.run([f.first]);
+   f.files.delete(f.first.path);
+   expect(await f.run([])).toEqual({reviewed:0,used:0,api:false});expect(f.loaded.manifest.analysis).toBeUndefined();expect(mock.post).toHaveBeenCalledTimes(1);
+ });
+
 });

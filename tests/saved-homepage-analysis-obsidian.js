@@ -4,12 +4,12 @@
  const vault=app.vault,w=app.workspace;if(vault.getName()!=='obsidian-books-test')throw Error('Synthetic test vault required.');
  const must=(v,m)=>{if(!v)throw Error(m)},wait=(ms=100)=>new Promise(r=>setTimeout(r,ms));
  const until=async(fn,label)=>{for(let i=0;i<80;i++){const r=fn();if(r)return r;await wait()}throw Error(label)};
- const host=app.plugins.getPlugin('vault-control-center');must(host.manifest.version==='0.3.97','Wrong VCC build');
+ const host=app.plugins.getPlugin('vault-control-center');must(host.manifest.version==='0.3.99','Wrong VCC build');
  const folder='Homepage AI QA '+Date.now();let leaf;
  try{
   await vault.createFolder(folder);await vault.createFolder(folder+'/Planning');
   const source=await vault.create(folder+'/Planning/Approved note.md','# Fictional plan\nThe pilot is waiting for an approval.');
-  await vault.create(folder+'/New note.md','# A second fictional note');await vault.createFolder(folder+'/Personnel');await vault.create(folder+'/Personnel/Restricted.md','# Must be excluded');
+  await vault.create(folder+'/New note.md','# A second fictional note');for(let i=0;i<15;i++)await vault.create(folder+'/Planning/Fictional '+i+'.md','# Synthetic note '+i);await vault.createFolder(folder+'/Personnel');await vault.create(folder+'/Personnel/Restricted.md','# Must be excluded');
   const draft=host.homepages.store.fresh(folder);draft.callout='Keep this curated introduction';draft.documents=[{path:source.path,label:'Pinned note',description:'Keep this pin'}];
   let {loaded}=await host.homepages.store.save(draft,null);
   const analysis={format:'vcc-folder-analysis/1',model:'gpt-6.3-astra',effort:'high',reviewed:new Date().toISOString(),evidence:[{path:source.path,revision:source.stat.mtime+':'+source.stat.size,digest:'a'.repeat(64),evidence:'Fictional plan approval pending.',reviewed:new Date().toISOString()}],findings:[{kind:'overview',title:'Fictional pilot',detail:'Approval is pending. <script>not executable</script>',confidence:'documented',sources:[source.path]},{kind:'risk',title:'Approval gap',detail:'No date appears in the source.',confidence:'interpretation',sources:[source.path]},{kind:'next-step',title:'Confirm approval',detail:'Check the timeline without assuming it.',confidence:'recommendation',sources:[source.path]}]};
@@ -27,6 +27,9 @@
   const picker=await until(()=>(globalThis.activeDocument||leaf.view.contentEl.ownerDocument).querySelector('.fjg-vcc-hp-analysis-picker')||document.querySelector('.fjg-vcc-hp-analysis-picker'),'Analysis picker did not open');
   must(picker.textContent.includes('New note.md')&&!picker.textContent.includes('Restricted.md')&&!picker.textContent.includes('Approved note.md'),'Picker scope, unchanged cache, or sensitivity failed.');
   must(picker.textContent.includes('OpenAI API charges apply'),'Missing billing disclosure');must(!picker.querySelector('input[type=checkbox]:checked'),'Files auto-selected');
+  must([...picker.querySelectorAll('button')].some(b=>b.textContent.trim()==='Refresh new or changed files'),'Missing full incremental review option');
+  [...picker.querySelectorAll('button')].find(b=>b.textContent.trim()==='Select all matching files').click();
+  must(picker.querySelectorAll('input[type=checkbox]:checked').length===16,'Manual selection still limited to 12');
   const modal=picker.closest('.modal');(modal.querySelector('.modal-close-button')||modal.querySelector('.modal-header-button:has(.lucide-x)')).click();await wait(200);
   // A source opens in the VCC reader, not as an external website/file or new workspace tab.
   const sourceButton=review.querySelector('.analysis-sources [data-homepage-action=file]');must(sourceButton,'Missing exact source link');

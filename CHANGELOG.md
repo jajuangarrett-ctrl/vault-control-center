@@ -1,5 +1,9 @@
 ## 0.3.98 — Saved homepage file Shift-click
 
+## 0.3.99
+
+- Review every eligible nested file in one manually approved workflow with automatic bounded batches and consolidated sources; refresh only new or changed files, with progress, cancellation, coverage and safe failure handling.
+
 - Shift-click a file link (featured, recent, file index, or AI source) to open the exact file in a native Obsidian split immediately to the right of the homepage. Normal clicks still use VCC; a tracked, unpinned right pane is reused without replacing unrelated panes or writing the homepage.
 
 ## 0.3.97 — Content-aware saved folder homepages
