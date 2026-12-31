@@ -1,3 +1,7 @@
+## 0.4.6
+
+- Start Home and saved homepages with a compact header. Show or hide header and tabs independently of Obsidian sidebars and file preview settings.
+
 ## 0.4.5
 
 - Restore the native Obsidian header and sidebar toggles on mobile saved homepages. Keep the six VCC controls in the collapsible menu.

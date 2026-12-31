@@ -225,6 +225,7 @@ export class VaultControlCenterView extends ItemView {
   private readonly nativeMarkdownEditor: NativeMarkdownEditorSession;
   private markdownPaneMode: MarkdownPaneMode = "preview";
   private previewBrowserCollapsed = true;
+  private homeHeaderHidden = true;
   private previewDashboardHidden = false;
   private folderRailCollapsed = true;
   private folderContentsChoice: { path: string; tab: FolderContentsTab } | null = null;
@@ -623,6 +624,19 @@ export class VaultControlCenterView extends ItemView {
       attr: { role: "tablist", "aria-label": "Dashboard views", id: `${this.browserRegionId}-tabs` },
     });
     this.renderRouteTabs();
+    const homeToggle=createButton(navigation,{
+      label:'Show header & tabs',icon:'panel-top',className:'fjg-vcc-button fjg-vcc-home-header-toggle',
+      onClick:()=>{this.homeHeaderHidden=!this.homeHeaderHidden;syncHomeHeader();}
+    });
+    const syncHomeHeader=()=>{
+      const label=this.homeHeaderHidden?'Show header & tabs':'Hide header & tabs';
+      this.rootEl?.toggleAttribute('data-home-header-hidden',this.homeHeaderHidden);
+      homeToggle.setAttribute('aria-expanded',String(!this.homeHeaderHidden));
+      homeToggle.setAttribute('aria-label',label);
+      homeToggle.title=label;
+      if(homeToggle.lastElementChild)homeToggle.lastElementChild.textContent=label;
+    };
+    syncHomeHeader();
     const readingControls = navigation.createDiv({ cls: "fjg-vcc-reading-controls" });
     const chat = createControlButton(readingControls, {
       cls: "fjg-vcc-preview-talk-to-vault",

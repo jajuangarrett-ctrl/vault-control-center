@@ -5636,3 +5636,13 @@ body.is-mobile .fjg-vcc .fjg-vcc-preview-connections>span:last-child{display:non
 .hp-side-menu>.fjg-vcc-homepage-navigation>button{flex:none;min-height:44px;white-space:normal;height:auto}
 .is-mobile .hp-side-menu>.fjg-vcc-homepage-navigation .fjg-vcc-folder-breadcrumbs{order:-1;flex:none;min-width:0;max-width:100%}
 /* Keep the native view header intact: it also hosts Duo sidebar controls. */
+
+/* Home has its own reading preference. Never target the native workspace header. */
+.fjg-vcc .fjg-vcc-home-header-toggle{display:none}
+.fjg-vcc:not([data-preview-open="true"]):has(.fjg-vcc-route-view[data-route="home"]) > .fjg-vcc-navigation > .fjg-vcc-home-header-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:44px;margin:0 6px}
+.fjg-vcc:not([data-preview-open="true"])[data-home-header-hidden]:has(.fjg-vcc-route-view[data-route="home"]) > :is(.fjg-vcc-header,.fjg-vcc-global-search,.fjg-vcc-mobile-dock),
+.fjg-vcc:not([data-preview-open="true"])[data-home-header-hidden]:has(.fjg-vcc-route-view[data-route="home"]) > .fjg-vcc-navigation > .fjg-vcc-route-tabs,
+.fjg-vcc-homepage-surface.hp-header-hidden:not(.hp-side-menu)>.fjg-vcc-homepage-navigation,
+.fjg-vcc:not([data-preview-open="true"]):has(.fjg-vcc-homepage-mount .hp-header-hidden) > :is(.fjg-vcc-header,.fjg-vcc-global-search,.fjg-vcc-mobile-dock),
+.fjg-vcc:not([data-preview-open="true"]):has(.fjg-vcc-homepage-mount .hp-header-hidden) > .fjg-vcc-navigation > .fjg-vcc-route-tabs,
+.fjg-vcc-homepage-mount:has(>.hp-header-hidden)>.fjg-vcc-homepage-controls{display:none!important}

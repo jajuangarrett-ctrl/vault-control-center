@@ -46,6 +46,10 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
     .hp-link:hover{background:var(--calm)}.hp-link.primary:hover{background:#244b40}
     .hp-link[aria-current="true"]{background:var(--calm);box-shadow:inset 3px 0 var(--accent)}
     .nav .hp-link{width:100%}.rows .hp-link{width:100%}.skip:not(:focus){display:none}
+    .homepage-document.hp-compact .topbar>:is(.actions,.crumb){display:none}
+    .homepage-document.hp-compact .topbar{margin-bottom:8px;gap:6px;justify-content:flex-start}
+    .topbar .hp-header-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:600 13px system-ui;padding:5px 10px;white-space:nowrap}
+    .topbar{flex-wrap:wrap}
     .nav-close,.nav-open{user-select:none;-webkit-user-select:none}
     @container vcc-homepage (max-width:760px){.nav{height:auto}.hero h1{font-size:30px}}
     .fjg-homepage-objectives{border:1px solid var(--line);border-radius:13px;background:var(--paper);padding:16px;margin:18px 0;color:var(--ink)}
@@ -113,6 +117,17 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
     const b=owner.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.setAttribute('aria-label',label);b.dataset.ignoreSwipe='true';
     bind(b,click);toolbar.append(b);return b;
   };
+  const headerToggle=owner.createElement('button');
+  headerToggle.type='button';headerToggle.className='hp-header-toggle';headerToggle.dataset.ignoreSwipe='true';
+  doc.querySelector('.topbar')!.append(headerToggle);
+  function setCompact(compact:boolean){
+    doc.classList.toggle('hp-compact',compact);
+    element.classList.toggle('hp-header-hidden',compact);
+    headerToggle.textContent=compact?'Show header & tabs':'Hide header & tabs';
+    headerToggle.setAttribute('aria-expanded',String(!compact));
+  }
+  setCompact(true);
+  bind(headerToggle,()=>setCompact(!doc.classList.contains('hp-compact')));
   const back=button('Back',()=>{remember();if(navigation.back())show();});
   const up=button('Up',()=>{const section=parentSection(manifest,navigation.current.section);if(section)activate({kind:'section',section});});
   button('Home',()=>activate({kind:'section',section:'home'}));

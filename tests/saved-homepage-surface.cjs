@@ -35,9 +35,17 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
      window.mount();
     },mobile);
     const tap=async loc=>{
+      if(!mobile && await loc.evaluate(b=>!!b.closest('.hp-header-hidden .fjg-vcc-homepage-navigation'))){
+        await page.locator('.hp-header-toggle').click();
+      }
       if(mobile && await loc.evaluate(b=>!!b.closest('.fjg-vcc-homepage-navigation[hidden]')))await page.locator('.hp-side-toggle').tap();
       return mobile?loc.tap():loc.click();
     };
+    const headerButton=page.locator('.hp-header-toggle');
+    const topActions=page.locator('.topbar .actions');
+    assert(!await topActions.isVisible());assert.equal(await headerButton.innerText(),'Show header & tabs');
+    await tap(headerButton);assert(await topActions.isVisible());
+    await tap(headerButton);assert(!await topActions.isVisible());
     const toolbar=page.locator('.fjg-vcc-homepage-navigation');
     if(mobile){
       assert(!await toolbar.isVisible());
@@ -66,7 +74,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         const names=[],item={setSection(){return this},setIcon(){return this},setDisabled(){return this},setTitle(n){names.push(n);return this},onClick(){return this}};
         window.SavedHomepageView.prototype.onPaneMenu.call({currentSurface:window.surface},{addItem:f=>f(item)},'more-options');return names;
       }),['Back','Up','Home','Reload page','Analyze contents','Live overview']);
-    }else assert(await toolbar.isVisible());
+    }else {assert(!await toolbar.isVisible());await tap(headerButton);assert(await toolbar.isVisible());}
     const visible=()=>page.locator('.page').filter({visible:true});
     await tap(page.locator('#home .cards .hp-link').filter({hasText:'Program Overview'}));
     assert.equal(await visible().getAttribute('id'),'folder-Program%20Overview');
@@ -92,6 +100,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     // Dispatch both pointerup and compatibility click, as touch browsers do.
     await page.evaluate(()=>{const b=document.querySelector('.fjg-vcc-homepage-document').shadowRoot.querySelector('.actions [data-homepage-action="refresh"]');b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,pointerType:window.mobile?'touch':'mouse'}));b.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,pointerType:window.mobile?'touch':'mouse'}));b.click();b.click()});
     await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>window.actions.filter(a=>a.kind==='refresh').length),1);
+    if(!await topActions.isVisible())await tap(headerButton);
     await tap(page.locator('.topbar [data-homepage-action="customize"]'));await page.waitForTimeout(150);
     await tap(toolbar.getByRole('button',{includeHidden:true,name:'Live overview',exact:true}));await page.waitForTimeout(150);
     assert.equal(await page.evaluate(()=>window.actions.filter(a=>a.kind==='customize').length),1);assert.equal(await page.evaluate(()=>window.actions.filter(a=>a.kind==='overview').length),1);
