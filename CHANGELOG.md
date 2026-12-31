@@ -1,3 +1,7 @@
+## 0.4.5
+
+- Restore the native Obsidian header and sidebar toggles on mobile saved homepages. Keep the six VCC controls in the collapsible menu.
+
 ## 0.4.4
 
 - Open saved homepage files from VCC lists and the sidebar in the full interactive homepage view. Collapse mobile drawers on entry. Ordinary HTML still uses the file preview.

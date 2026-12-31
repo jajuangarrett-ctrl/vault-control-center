@@ -5635,4 +5635,4 @@ body.is-mobile .fjg-vcc .fjg-vcc-preview-connections>span:last-child{display:non
 .hp-side-menu>.fjg-vcc-homepage-navigation:not([hidden]){position:absolute;inset:50% 48px auto auto;transform:translateY(-50%);z-index:3;display:flex;flex-flow:column nowrap;align-items:stretch;box-sizing:border-box;width:min(264px,calc(100% - 54px));max-height:96%;overflow:auto;overscroll-behavior:contain;background:var(--background-primary);padding:10px;gap:6px;border:1px solid var(--background-modifier-border);border-radius:16px;box-shadow:0 6px 28px #0004}
 .hp-side-menu>.fjg-vcc-homepage-navigation>button{flex:none;min-height:44px;white-space:normal;height:auto}
 .is-mobile .hp-side-menu>.fjg-vcc-homepage-navigation .fjg-vcc-folder-breadcrumbs{order:-1;flex:none;min-width:0;max-width:100%}
-.is-mobile .workspace-leaf-content[data-type="fjg-vcc-saved-homepage"]:has(>.fjg-vcc-homepage-view>.hp-side-menu)>.view-header{display:none}
+/* Keep the native view header intact: it also hosts Duo sidebar controls. */

@@ -25,7 +25,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    for(const width of [390,740,1280]){
     const mobile=width<=740,page=await browser.newPage({viewport:{width,height:900},hasTouch:mobile});page.setDefaultTimeout(3000);const errors=[],network=[];
     page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())});
-    await page.setContent('<style>:root{--background-primary:#fff;--background-secondary:#eee;--text-normal:#222;--background-modifier-border:#ccc}body{margin:0;font:14px system-ui}button{font:inherit}#app{height:900px;width:100%}</style><div id="app" class="fjg-vcc-homepage-view"></div>');
+    await page.setContent('<style>:root{--background-primary:#fff;--background-secondary:#eee;--text-normal:#222;--background-modifier-border:#ccc}body{margin:0;font:14px system-ui}button{font:inherit}#app{height:900px;width:100%}</style><div class="workspace-leaf-content" data-type="fjg-vcc-saved-homepage"><div class="view-header" style="position:absolute;z-index:9;right:0;top:110px"><button id="left" aria-pressed="false">L</button><button id="right" aria-pressed="false">R</button></div><div id="app" class="fjg-vcc-homepage-view"></div></div>');
     await page.addStyleTag({content:styles});await page.addScriptTag({content:bundle});
     await page.evaluate(mobile=>{
      document.body.classList.toggle('is-mobile',mobile);window.mobile=mobile;window.actions=[];window.reloads=0;
@@ -41,6 +41,14 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     const toolbar=page.locator('.fjg-vcc-homepage-navigation');
     if(mobile){
       assert(!await toolbar.isVisible());
+      // Duo hosts sidebar controls inside the view header, outside the plugin surface.
+      await page.evaluate(()=>document.querySelectorAll('.view-header button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'))));
+      for(const id of ['left','right']){
+        const control=page.locator('#'+id);
+        assert(await control.isVisible(),'Host sidebar control hidden: '+id);
+        await control.tap();assert.equal(await control.getAttribute('aria-pressed'),'true');
+        await control.tap();assert.equal(await control.getAttribute('aria-pressed'),'false');
+      }
       const toggle=page.locator('.hp-side-toggle');
       await toggle.tap();assert(await toolbar.isVisible());
       assert.equal(await toolbar.locator(':scope > button').count(),6);
