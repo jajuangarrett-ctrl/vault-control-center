@@ -15,18 +15,19 @@ class Node {
   children:Node[]=[]; textContent=''; hidden=false; disabled=false; open=false; attrs:Record<string,string>={};
   listeners:Record<string,()=>unknown>={};
   constructor(public tag:string){}
+  isConnected=true; parentElement?:Node;
   ownerDocument={ createElement:(tag:string)=>new Node(tag) };
   setAttribute(k:string,v:string){this.attrs[k]=v;}
-  appendChild(x:Node){this.children.push(x); return x;}
+  appendChild(x:Node){x.parentElement=this;this.children.push(x); return x;}
   addEventListener(k:string,v:()=>unknown){this.listeners[k]=v;}
-  replaceChildren(){this.children=[];}
+  replaceChildren(){for(const c of this.children)c.parentElement=undefined;this.children=[];}
   all():Node[]{return [this,...this.children.reduce<Node[]>((s,c)=>s.concat(c.all()),[])];}
 }
 function fixture(){
   const one=rec('Outreach'),two=rec('Reporting',undefined,'completed');
   const index=[one,two,rec('Different',topic+' East/Career Services Tasks/Outside.md')];
   const manager={workspaceService:{list:()=>index,getById:(id:string)=>index.find(t=>t.record.task_id===id)},
-    openObjectiveWorkspace:vi.fn(),openCaptureActionV1:vi.fn()};
+    openHomepageObjectiveV1:vi.fn(),openHomepageActionV1:vi.fn(),openCaptureActionV1:vi.fn()};
   const getPlugin=vi.fn(()=>manager);
   const app={plugins:{getPlugin}} as unknown as App, host=new Node('div');
   const mount=()=>mountSavedHomepageObjectives(host as unknown as HTMLElement,app,topic);
@@ -56,8 +57,9 @@ describe('authoritative saved homepage tasks',()=>{
     expect(find('1 open objective · 1 open action · From Objective Manager')).toBeTruthy();
     expect(find('Completed objectives (1)')).toBeTruthy();expect(find('Actions (1 open of 2)')).toBeTruthy();
     await find('Outreach').listeners.click();await find('Confirm hours').listeners.click();
-    expect(f.manager.openObjectiveWorkspace).toHaveBeenCalledWith('Outreach');
-    expect(f.manager.openCaptureActionV1).toHaveBeenCalledWith('Outreach','s1');
+    expect(f.manager.openHomepageObjectiveV1).toHaveBeenCalledWith('Outreach',f.one.taskFile.path,expect.any(Function));
+    expect(f.manager.openHomepageActionV1).toHaveBeenCalledWith('Outreach',f.one.taskFile.path,'s1',expect.any(Function));
+    expect(f.manager.openCaptureActionV1).not.toHaveBeenCalled();
     expect(f.getPlugin).toHaveBeenCalledWith('fjg-task-manager');
   });
   it('rejects stale actions and moved objectives before opening',async()=>{
@@ -67,7 +69,7 @@ describe('authoritative saved homepage tasks',()=>{
     await buttons.find(n=>n.textContent==='Confirm hours')!.listeners.click();
     f.one.taskFile.path='Elsewhere/Same.md';
     await buttons.find(n=>n.textContent==='Outreach')!.listeners.click();
-    expect(f.manager.openObjectiveWorkspace).not.toHaveBeenCalled();expect(f.manager.openCaptureActionV1).not.toHaveBeenCalled();
+    expect(f.manager.openHomepageObjectiveV1).not.toHaveBeenCalled();expect(f.manager.openHomepageActionV1).not.toHaveBeenCalled();expect(f.manager.openCaptureActionV1).not.toHaveBeenCalled();
     expect(f.host.all().some(n=>!n.hidden&&n.textContent.includes('Could not open this item'))).toBe(true);
   });
   it('refreshes the live index without changing the saved homepage or invoking AI',async()=>{
@@ -79,8 +81,27 @@ describe('authoritative saved homepage tasks',()=>{
     expect(f.host.all().some(n=>n.textContent==='1 open objective · 0 open actions · From Objective Manager')).toBe(true);
     expect(f.host.all().find(n=>n.textContent==='Refresh objectives')?.disabled).toBe(false);
   });
+  it('re-reads canonical objective status on editor close without writing the homepage',async()=>{
+    const f=fixture();f.mount();
+    await f.host.all().find(n=>n.tag==='button'&&n.textContent==='Outreach')!.listeners.click();
+    f.one.record.status='waiting';
+    const onClosed=f.manager.openHomepageObjectiveV1.mock.calls[0][2] as ()=>void;
+    onClosed();
+    expect(f.host.all().some(n=>n.textContent.startsWith('Waiting · When:'))).toBe(true);
+  });
+  it('never sends an older manager to a limited objective preview, but preserves its complete action editor',async()=>{
+    const f=fixture();const limited=vi.fn();
+    Object.assign(f.manager,{openHomepageObjectiveV1:undefined,openHomepageActionV1:undefined,openObjectiveWorkspace:limited});
+    f.mount();
+    const find=(name:string)=>f.host.all().find(n=>n.textContent===name)!;
+    expect(find('Outreach').disabled).toBe(true);
+    expect(find('Confirm hours').disabled).toBe(false);
+    await find('Confirm hours').listeners.click();
+    expect(f.manager.openCaptureActionV1).toHaveBeenCalledWith('Outreach','s1');
+    expect(limited).not.toHaveBeenCalled();
+  });
   it('degrades to a read-only display for missing bridges; no fake navigation when absent',()=>{
-    const f=fixture(); Object.assign(f.manager,{openCaptureActionV1:undefined});f.mount();
+    const f=fixture(); Object.assign(f.manager,{openHomepageActionV1:undefined,openCaptureActionV1:undefined});f.mount();
     expect(f.host.all().find(n=>n.textContent==='Confirm hours')?.disabled).toBe(true);
     expect(f.host.all().find(n=>n.textContent==='Outreach')?.disabled).toBe(false);
     expect(f.host.all().some(n=>/Some links are unavailable/.test(n.textContent))).toBe(true);

@@ -13,7 +13,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  window.opens=[];
  const rec={task_id:'obj1',title:'Verify the new career workshop schedule',status:'do-soon',scheduled_for:'2027-01-05',due:'2027-01-09',people:['Synthetic person'],subtasks:[{id:'act1',title:'Confirm room availability and staffing',status:'waiting',due:'2027-01-08'}]};
  const item={record:rec,taskFile:{path:m.folder+'/Tasks/Objective.md'},archived:false};
- const manager={workspaceService:{list:()=>[item],getById:()=>item},openObjectiveWorkspace:id=>opens.push(['objective',id]),openCaptureActionV1:(id,a)=>opens.push(['action',id,a])};
+ const manager={workspaceService:{list:()=>[item],getById:()=>item},openHomepageObjectiveV1:id=>opens.push(['objective',id]),openHomepageActionV1:(id,_path,a)=>opens.push(['action',id,a])};
  const app={plugins:{getPlugin:()=>manager}};
  window.surface=mountHomepageSurface(document.querySelector('#fixture'),m,{mobile:innerWidth<760,onState:()=>{},onReload:async()=>{},onAction:async(a)=>opens.push([a.kind,a.path]),onMountObjectives:host=>mountSavedHomepageObjectives(host,app,m.folder)});
  };

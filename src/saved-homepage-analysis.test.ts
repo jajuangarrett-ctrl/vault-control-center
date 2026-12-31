@@ -44,6 +44,15 @@ describe('critical folder review',()=>{
    m.analysis.findings[0].detail='<script>bad()</script>';const raw=renderHomepage(m);
    expect(raw).toContain('&lt;script&gt;bad()&lt;/script&gt;');expect(raw).not.toContain('<script>bad()');expect(raw).toContain('AI recommendation');expect(raw).toContain('Analyze contents');expect(parseHomepage(raw)?.analysis).toEqual(m.analysis);
  });
+ it('shows the same evidence in semantic callouts with risk and recommended step categories prioritized',()=>{
+   const m=fixture();m.visualTemplate='editorial-v1';m.analysis=parseAnalysisResponse(response(['source-1']).json,[a],now);
+   m.analysis.findings.push({kind:'risk',title:'Funding decision not confirmed',detail:'Synthetic risk.',confidence:'interpretation',sources:[a.path]});
+   const raw=renderHomepage(m);expect(parseHomepage(raw)?.analysis).toEqual(m.analysis);
+   expect(raw).toContain('data-kind="risk"');expect(raw).toContain('data-kind="next-step"');expect(raw).toContain('Funding decision not confirmed');
+   expect(raw.indexOf('data-kind="risk"')).toBeLessThan(raw.indexOf('data-kind="next-step"'));
+   expect(raw).toContain('AI-identified risks');expect(raw).toContain('Suggested next steps');
+   expect(raw).toContain('file=Programs%2FExample%2FRoot%20note.md');
+ });
  it('reads only chosen files, preserves custom wording, and reuses prior evidence without re-uploading raw documents',async()=>{
    const f=harness();mock.post.mockResolvedValueOnce(response(['source-1']));
    expect(await f.run([f.first])).toEqual({reviewed:1,used:1,api:true});

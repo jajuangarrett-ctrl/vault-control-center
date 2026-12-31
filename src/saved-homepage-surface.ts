@@ -29,7 +29,7 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   const status=element.appendChild(owner.createElement('p'));status.className='fjg-vcc-homepage-status';status.setAttribute('role','status');status.hidden=true;
   const host=element.appendChild(owner.createElement('div'));host.className='fjg-vcc-homepage-document';
   const shadow=host.attachShadow({mode:'open'});
-  const parsed=new view.DOMParser().parseFromString(renderHomepage(manifest,true),'text/html');
+  const parsed=new view.DOMParser().parseFromString(renderHomepage(manifest,true,true),'text/html');
   if(parsed.body.querySelector('script,iframe,object,embed,link,form,base,img,video,audio') || Array.from(parsed.body.querySelectorAll('*')).some(e=>Array.from(e.attributes).some(a=>/^on|^(?:src|srcset)$/i.test(a.name))))throw Error('Unsupported homepage markup. Open the live overview.');
   const style=owner.createElement('style');
   style.textContent=(parsed.querySelector('style')?.textContent??'')

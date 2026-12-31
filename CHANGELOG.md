@@ -1,3 +1,8 @@
+## 0.4.2
+
+- Make folder homepages an editorial dashboard with topic-specific offline illustrations, compact real inventory and reviewed-source metrics, and priority-ordered visual callouts with source links. Existing saved page data and legacy HTML remain valid; the new template applies in VCC immediately and on explicit save to portable HTML.
+- Folder-homepage objectives and actions open the full native Objective Manager editors using the exact canonical ID and path (requires Objective Manager 0.30.81 or later for full objective editing). Live rows refresh from the manager when the editor closes; no Markdown or AI write fallback.
+
 ## 0.4.1
 
 - Show last successful dashboard refresh and AI review run, including unchanged runs; persist a bounded detected file change history (added, modified, removed names). Existing pages remain readable and older timestamps are explicitly labeled.

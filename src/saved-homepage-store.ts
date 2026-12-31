@@ -93,7 +93,7 @@ export class HomepageStore {
       const entries=this.inventory(draft.folder,draft.page), inventoryStamp=JSON.stringify(entries);
       if(expectedInventory!==undefined && inventoryStamp!==expectedInventory) throw Error("The folder changed during analysis. Nothing was overwritten.");
       const changes=changedEntries(expected?.manifest.entries??[],entries);
-      const next=this.reconcile({...draft,entries,vault:this.app.vault.getName()});
+      const next=this.reconcile({...draft,entries,vault:this.app.vault.getName(),visualTemplate:'editorial-v1'});
       const at=new Date().toISOString();
       // Track successful explicit refreshes, including zero-change runs; never update on open.
       if(!expected||mode)next.lastRefresh=at;

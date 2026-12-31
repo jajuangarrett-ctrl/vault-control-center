@@ -7,7 +7,8 @@ type Row = { id: string; title: string; status: string; when: string; due: strin
 export type HomepageObjective = Row & { path: string; actions: Row[] };
 interface Manager {
   workspaceService?: { list?: () => unknown; getById?: (id: string) => unknown; refresh?: () => unknown };
-  openObjectiveWorkspace?: (id: string) => unknown;
+  openHomepageObjectiveV1?: (id: string, path: string, onClosed: () => void) => unknown;
+  openHomepageActionV1?: (id: string, path: string, action: string, onClosed: () => void) => unknown;
   openCaptureActionV1?: (id: string, action: string) => unknown;
 }
 type Dict = Record<string, unknown>;
@@ -97,10 +98,10 @@ export function mountSavedHomepageObjectives(host: HTMLElement, app: App, folder
   const plural = (n:number,word:string)=>n+' '+word+(n===1?'':'s');
   info.textContent = plural(active.length,'open objective')+' · '+plural(openActions,'open action')+' · From Objective Manager';
   const message = el(section,'p'); message.hidden = true; message.setAttribute('role','status');
-  const canOpenObj = typeof manager.openObjectiveWorkspace === 'function' && typeof manager.workspaceService?.getById === 'function';
-  const canOpenAct = typeof manager.openCaptureActionV1 === 'function' && typeof manager.workspaceService?.getById === 'function';
+  const canOpenObj = typeof manager.openHomepageObjectiveV1 === 'function' && typeof manager.workspaceService?.getById === 'function';
+  const canOpenAct = (typeof manager.openHomepageActionV1 === 'function' || typeof manager.openCaptureActionV1 === 'function') && typeof manager.workspaceService?.getById === 'function';
   if (!canOpenObj || !canOpenAct) {
-    message.textContent = 'Some links are unavailable. Update FJG Objective Manager to open these items in the manager.';
+    message.textContent = 'Some links are unavailable. Update FJG Objective Manager to 0.30.81 or later to open the full editable objective workspace.';
     message.hidden = false;
   }
   function itemButton(parent:HTMLElement, r:HomepageObjective, a?:Row) {
@@ -114,12 +115,19 @@ export function mountSavedHomepageObjectives(host: HTMLElement, app: App, folder
         if (!live || typeof service?.getById !== 'function' || typeof service.list !== 'function') throw Error();
         const fresh = folderObjectiveRows(service.list(),folderPath).find(x=>x.id === r.id && x.path === r.path);
         if (!fresh || str(obj(obj(service.getById(r.id)).taskFile).path) !== fresh.path) throw Error();
+        const onClosed = () => {
+          // The manager owns edits. Re-read its synchronous canonical index after close.
+          // An older/remounted homepage or disposed surface must not be redrawn.
+          if (section.parentElement === host && host.isConnected) mountSavedHomepageObjectives(host,app,folderPath);
+        };
         if (a) {
-          if (!fresh.actions.some(x=>x.id===a.id) || typeof live.openCaptureActionV1 !== 'function') throw Error();
-          await live.openCaptureActionV1(r.id,a.id);
+          if (!fresh.actions.some(x=>x.id===a.id)) throw Error();
+          if (typeof live.openHomepageActionV1 === 'function') await live.openHomepageActionV1(r.id,fresh.path,a.id,onClosed);
+          else if (typeof live.openCaptureActionV1 === 'function') await live.openCaptureActionV1(r.id,a.id);
+          else throw Error();
         } else {
-          if (typeof live.openObjectiveWorkspace !== 'function') throw Error();
-          await live.openObjectiveWorkspace(r.id);
+          if (typeof live.openHomepageObjectiveV1 !== 'function') throw Error();
+          await live.openHomepageObjectiveV1(r.id,fresh.path,onClosed);
         }
       } catch {
         message.textContent = 'Could not open this item in Objective Manager. Check that the plugin is enabled and reopen this homepage to refresh the list.';

@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { changedEntries, fileUri, homeChild, parseHomepage, renderHomepage, safeHomePath, validateHomepage, type SavedHomepage } from './saved-homepage';
+import {homepageTopic,topicIllustration} from './saved-homepage-visual';
 import {fixture} from '../tests/saved-homepage-fixture';
 describe('portable saved homepage',()=>{
   it('round trips its single sync unit, without script or network resources',()=>{
     const m=fixture(),html=renderHomepage(m); expect(parseHomepage(html)).toEqual(m);
     expect(html).not.toMatch(/<script|<iframe|https?:\/\//i); expect(html).toContain("script-src 'none'");
     expect(html).toContain('id="all-files"'); expect(html).toContain('Files at the top level');
+  });
+  it('renders a versioned editorial template with offline topic art and keeps legacy pages byte-compatible',()=>{
+    const legacy=fixture(),raw=renderHomepage(legacy);
+    expect(parseHomepage(raw)).toEqual(legacy);expect(raw).not.toContain('hp-editorial-hero');
+    expect(renderHomepage(legacy,true,true)).toContain('hp-editorial-hero');
+    const m={...legacy,title:'ISSP',visualTemplate:'editorial-v1' as const};
+    const html=renderHomepage(m);
+    expect(parseHomepage(html)).toEqual(m);
+    expect(html).toContain('data-topic="community"');expect(html).toContain('Community & support illustration');
+    expect(html).toContain('Folder snapshot');expect(html).toContain('Get a content-aware overview');
+    expect(html).not.toMatch(/<script|<iframe|<img|https?:\/\//i);
+    expect(homepageTopic({...m,title:'Career Services'})).toBe('career');
+    expect(homepageTopic({...m,title:'Budget and Funding'})).toBe('finance');
+    expect(homepageTopic({...m,title:'Curriculum'})).toBe('learning');
+    expect(homepageTopic({...m,title:'Obsidian plugins'})).toBe('technology');
+    expect(homepageTopic({...m,title:'Governance committee'})).toBe('planning');
+    expect(new Set(['community','career','finance','learning','technology','planning','general'].map(t=>topicIllustration(t as Parameters<typeof topicIllustration>[0]))).size).toBe(7);
   });
   it('escapes hostile title, labels and comment terminators',()=>{
     const m=fixture();m.title='</title><script>alert(1)</script>';m.documents[0].label='--><img src=x onerror=alert(1)>';
