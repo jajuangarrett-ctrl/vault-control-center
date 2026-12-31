@@ -82,8 +82,9 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   };
   // A section change can put a different button under the finger before
   // the browser synthesizes click. Cancel only the handled tap's touchend.
+  let closeMenu=()=>{};
   function bind(button:HTMLButtonElement,action:(event:MouseEvent)=>void){
-    bindNavigationTap(button,options.mobile,action);
+    bindNavigationTap(button,options.mobile,event=>{if(toolbar.contains(button))closeMenu();action(event);});
     if(!options.mobile)return;
     let handled=false;
     button.addEventListener('pointerup',e=>{handled=e.pointerType==='touch'&&e.defaultPrevented;});
@@ -119,6 +120,27 @@ export function mountHomepageSurface(parent:HTMLElement,manifest:SavedHomepage,o
   button('Reload page',()=>void run(options.onReload),'fjg-vcc-homepage-reload');
   button('Analyze contents',()=>void run(state=>options.onAction({kind:'analyze'},state)),'fjg-vcc-homepage-analysis');
   button('Live overview',()=>void run(state=>options.onAction({kind:'overview'},state)));
+  if(options.mobile){
+    element.classList.add('hp-side-menu');
+    const toggle=owner.createElement('button');
+    toggle.type='button';toggle.className='hp-side-toggle';toggle.dataset.ignoreSwipe='true';
+    element.prepend(toggle);
+    const expand=(open:boolean)=>{
+      toolbar.hidden=!open;
+      toggle.setAttribute('aria-expanded',String(open));
+      toggle.setAttribute('aria-label',open?'Close homepage menu':'Open homepage menu');
+      toggle.textContent=open?'×':'☰';
+    };
+    expand(false);
+    bind(toggle,()=>{toggle.focus({preventScroll:true});expand(toolbar.hidden);});
+    closeMenu=()=>expand(false);
+    element.addEventListener('pointerdown',event=>{
+      if(!toolbar.contains(event.target as Node)&&event.target!==toggle)expand(false);
+    },true);
+    element.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&!toolbar.hidden){event.stopPropagation();expand(false);toggle.focus();}
+    });
+  }
   function show(){
     if(disposed)return;
     for(const page of Array.from(doc.querySelectorAll<HTMLElement>('.pages > .page')))page.style.display=page.id===navigation.current.section?'block':'none';

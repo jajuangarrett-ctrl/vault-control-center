@@ -1,3 +1,7 @@
+## 0.4.3
+
+- Move mobile saved homepage navigation into a collapsible right-edge menu and expose all six controls in the native pane menu. Keep desktop navigation unchanged.
+
 ## 0.4.2
 
 - Make folder homepages an editorial dashboard with topic-specific offline illustrations, compact real inventory and reviewed-source metrics, and priority-ordered visual callouts with source links. Existing saved page data and legacy HTML remain valid; the new template applies in VCC immediately and on explicit save to portable HTML.

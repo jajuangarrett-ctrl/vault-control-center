@@ -2,7 +2,7 @@ import {openHomepageAnalysis} from './saved-homepage-analysis-ui';
 import {mountSavedHomepageObjectives} from './saved-homepage-objectives';
 import { mountHomepageSurface, type HomepageSurface } from './saved-homepage-surface';
 import { homepageAction, type HomepageNavigationState } from './saved-homepage-navigation';
-import { ItemView, Modal, Notice, Platform, SuggestModal, TFile, type App, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, Modal, Notice, Platform, SuggestModal, TFile, type App, type Menu, type WorkspaceLeaf } from 'obsidian';
 import type VaultControlCenterPlugin from './plugin';
 import { createButton } from './dom';
 import { DASHBOARD_VIEW_TYPE } from './types';
@@ -292,6 +292,15 @@ export class SavedHomepageView extends ItemView {
   getViewType():string {return SAVED_HOMEPAGE_VIEW;}
   getDisplayText():string {return this.page?homeName(this.page):'Saved homepage';}
   getIcon():string {return 'house';}
+  onPaneMenu(menu:Menu,source:string):void {
+    super.onPaneMenu(menu,source);
+    if(!Platform.isMobile || !this.currentSurface)return;
+    const controls=this.currentSurface.element.querySelectorAll<HTMLButtonElement>('.fjg-vcc-homepage-navigation > button');
+    const icons=['arrow-left','arrow-up','house','refresh-cw','sparkles','folder-open'];
+    controls.forEach((button,i)=>menu.addItem(item=>item.setSection('vcc-homepage')
+      .setTitle(button.textContent??'').setIcon(icons[i]??'house').setDisabled(button.disabled)
+      .onClick(()=>{if(button.isConnected)button.click();})));
+  }
   getState():Record<string,unknown> {return {...super.getState(),page:this.page,navigation:this.currentSurface?.state()??this.restoredNavigation};}
   async setState(state:unknown,result:Parameters<ItemView['setState']>[1]):Promise<void> {
     const s=state&&typeof state==='object'?state as {page?:unknown;navigation?:unknown}:{};
