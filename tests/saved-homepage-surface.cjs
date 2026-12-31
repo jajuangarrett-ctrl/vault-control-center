@@ -58,7 +58,22 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
         await control.tap();assert.equal(await control.getAttribute('aria-pressed'),'false');
       }
       const toggle=page.locator('.hp-side-toggle');
+      // Inline All Files uses the VCC folder styles, unlike a dedicated page.
+      await page.evaluate(()=>{
+        const root=document.querySelector('#app');
+        root.className='fjg-vcc fjg-vcc-homepage-mount';
+        root.style.cssText='display:block;padding:0;height:530px;width:100%;overflow:hidden';
+        document.querySelector('.fjg-vcc-homepage-surface').style.cssText='height:100%;min-height:0';
+        document.querySelector('.fjg-vcc-homepage-document').shadowRoot.querySelector('.homepage-document').scrollTop=90;
+      });
+      const layout=()=>page.evaluate(()=>{
+        const d=document.querySelector('.fjg-vcc-homepage-document');
+        return [d.offsetTop,d.clientHeight,d.shadowRoot.querySelector('.homepage-document').scrollTop];
+      });
+      const beforeMenu=await layout();
       await toggle.tap();assert(await toolbar.isVisible());
+      assert.equal(await toolbar.evaluate(el=>getComputedStyle(el).position),'absolute');
+      assert.deepEqual(await layout(),beforeMenu,'Opening menu moved dashboard');
       assert.equal(await toolbar.locator(':scope > button').count(),6);
       await page.setViewportSize({width:740,height:530});
       await page.locator('#app').evaluate(e=>e.style.height='530px');
@@ -67,6 +82,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       await toolbar.locator('.fjg-vcc-homepage-analysis').tap();
       assert(!await toolbar.isVisible());assert.equal(await page.evaluate(()=>actions.pop().kind),'analyze');
       await page.waitForTimeout(150);
+      await page.locator('#app').evaluate(e=>{e.className='fjg-vcc-homepage-view';e.style.cssText='';e.querySelector('.fjg-vcc-homepage-surface').style.cssText='';});
       await page.setViewportSize({width,height:900});await page.locator('#app').evaluate(e=>e.style.height='900px');
       await toggle.tap();
       await page.keyboard.press('Escape');assert(!await toolbar.isVisible());

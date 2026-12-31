@@ -4272,7 +4272,8 @@ body.is-mobile .fjg-vcc :is(.fjg-vcc-folder-chip, .fjg-vcc-folder-up, .fjg-vcc-f
   min-height: 44px;
   touch-action: manipulation;
 }
-body.is-mobile .fjg-vcc .fjg-vcc-folder-toolbar {
+/* The homepage menu floats above the page; sticky reserves a whole row. */
+body.is-mobile .fjg-vcc .fjg-vcc-folder-toolbar:not(.fjg-vcc-homepage-navigation) {
   position: sticky;
   top: 0;
   z-index: 2;

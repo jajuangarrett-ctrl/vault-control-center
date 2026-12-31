@@ -1,3 +1,7 @@
+## 0.4.7
+
+- Keep the mobile homepage menu beside its right-edge button inside All Files without moving the dashboard or clipping the first actions.
+
 ## 0.4.6
 
 - Start Home and saved homepages with a compact header. Show or hide header and tabs independently of Obsidian sidebars and file preview settings.
