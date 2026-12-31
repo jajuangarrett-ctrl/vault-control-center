@@ -1,3 +1,7 @@
+## 0.4.4
+
+- Open saved homepage files from VCC lists and the sidebar in the full interactive homepage view. Collapse mobile drawers on entry. Ordinary HTML still uses the file preview.
+
 ## 0.4.3
 
 - Move mobile saved homepage navigation into a collapsible right-edge menu and expose all six controls in the native pane menu. Keep desktop navigation unchanged.

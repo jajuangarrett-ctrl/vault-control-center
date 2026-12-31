@@ -34,7 +34,14 @@
     must(parent.taskFile.path.startsWith(nested+'/'),'Expected objective in nested task folder.');
     const result=await vcc.homepages.store.save(vcc.homepages.store.fresh(topic),null);
     const page=result.loaded.manifest.page;
-    await vcc.homepages.open(page);
+    await vcc.openDashboard();
+    const dashboard=w.getLeavesOfType('fjg-vault-control-center')[0];
+    must(dashboard,'VCC missing');
+    await dashboard.view.openHtml(page);
+    must(w.getLeavesOfType('fjg-vcc-saved-homepage').some(l=>l.view.page===page),'HTML catalog did not open full homepage');
+    await w.revealLeaf(dashboard);
+    must(await dashboard.view.companionPreviewFromSidebar(vault.getFileByPath(page)),'Sidebar route failed');
+    must(w.getLeavesOfType('fjg-vcc-saved-homepage').filter(l=>l.view.page===page).length===1,'Duplicate homepage');
     homeLeaf=await until(()=>w.getLeavesOfType('fjg-vcc-saved-homepage').find(l=>l.view.page===page),'Saved homepage not opened.');
     const shadow=await until(()=>homeLeaf.view.contentEl.querySelector('.fjg-vcc-homepage-document')?.shadowRoot,'Homepage shadow missing.');
     const section=await until(()=>shadow.querySelector('.fjg-homepage-objectives'),'Objectives section missing. Install integrated VCC build in the fixture before running.');

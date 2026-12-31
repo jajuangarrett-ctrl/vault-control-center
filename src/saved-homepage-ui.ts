@@ -139,6 +139,10 @@ export class HomepageController {
         if(origin)this.origins.set(leaf,origin);else this.origins.delete(leaf);
         await leaf.setViewState({type:SAVED_HOMEPAGE_VIEW,state:{page},active:true});
         await workspace.revealLeaf(leaf);
+        if(Platform.isMobile){
+          workspace.leftSplit?.collapse();
+          workspace.rightSplit?.collapse();
+        }
       } catch(e) {new Notice(message(e));}
     })();
     this.opening=operation;this.openingPage=page;

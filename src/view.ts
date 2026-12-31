@@ -1,3 +1,4 @@
+import { HOME_LIMIT, HOME_MARKER } from './saved-homepage';
 import type { HomepagePreviewSource } from "./saved-homepage-ui";
 import { mountGlobalSearch } from "./global-search";
 import { bindEditorKeyboardSwipe, hideEmbeddedEditorKeyboard } from "./mobile-editor-keyboard";
@@ -1033,7 +1034,9 @@ export class VaultControlCenterView extends ItemView {
   async companionPreviewFromNavigator(file: TFile): Promise<boolean> {
     const folder = file.parent;
     if (!folder || !this.companionEntryIsLive(file) || !this.companionEntryIsLive(folder)) return false;
-    if (!await this.companionPreview(file) || this.activePreviewFile !== file ||
+    if (!await this.companionPreview(file)) return false;
+    if (this.activePreviewFile !== file) return true; // Dedicated saved homepage.
+    if (
         file.parent !== folder || !this.companionEntryIsLive(file) || !this.companionEntryIsLive(folder)) return false;
     this.showCompanionFolder(folder, true);
     return true;
@@ -1043,7 +1046,7 @@ export class VaultControlCenterView extends ItemView {
     if (!this.companionEntryIsLive(file)) return false;
     if (!this.contentEl.isShown() || Platform.isMobile) await this.app.workspace.revealLeaf(this.leaf);
     if (!this.companionEntryIsLive(file)) return false;
-    if (this.activePreviewFile !== file) await this.openPreview(file.path, { focus: Platform.isMobile });
+    if (this.activePreviewFile !== file && await this.openPreview(file.path, { focus: Platform.isMobile }) === "saved") return true;
     return this.activePreviewFile === file;
   }
 
@@ -1053,7 +1056,7 @@ export class VaultControlCenterView extends ItemView {
     if (!this.contentEl.isShown() || Platform.isMobile) await this.app.workspace.revealLeaf(this.leaf);
     if (!this.companionEntryIsLive(file)) return false;
     if (this.activePreviewFile === file) return true;
-    await this.openPreview(file.path, { navigation: this.activePreviewFile ? "follow-link" : undefined, focus: Platform.isMobile });
+    if (await this.openPreview(file.path, { navigation: this.activePreviewFile ? "follow-link" : undefined, focus: Platform.isMobile }) === "saved") return true;
     return this.activePreviewFile === file;
   }
 
@@ -1892,7 +1895,7 @@ export class VaultControlCenterView extends ItemView {
   private async openPreview(
     path: string,
     options: PreviewOpenOptions = {}
-  ): Promise<void> {
+  ): Promise<void | "saved"> {
     if (
       options.htmlOpenRequestId !== undefined &&
       options.htmlOpenRequestId !== this.htmlOpenRequestId
@@ -1914,6 +1917,20 @@ export class VaultControlCenterView extends ItemView {
     if (!(target instanceof TFile)) {
       new Notice("That file is no longer available.");
       return;
+    }
+
+    // A saved homepage is an interactive VCC view, not an HTML attachment.
+    // Don't steal focus on session restore or when navigating preview history.
+    if (!options.homepage && options.recordHistory !== false && target.extension === "html" &&
+        target.stat.size <= HOME_LIMIT && this.plugin.homepages) {
+      const request = this.htmlOpenRequestId;
+      const marked = await this.app.vault.cachedRead(target).then(raw=>raw.startsWith(HOME_MARKER),()=>false);
+      if (request !== this.htmlOpenRequestId || target.path !== normalizedPath ||
+          this.app.vault.getAbstractFileByPath(normalizedPath) !== target) return;
+      if (marked) {
+        await this.plugin.homepages.open(normalizedPath, this.leaf);
+        return "saved";
+      }
     }
 
     const liveKey = options.homepage?.inline ? "inline-homepage" : this.currentLiveOverviewKey();
